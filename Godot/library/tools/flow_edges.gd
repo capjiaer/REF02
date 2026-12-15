@@ -1,0 +1,85 @@
+extends "res://library/tools/obstacles.gd"
+# Exercise the live approach, trajectory shortening, unexpected walls and
+# queued moves on the actual landing tick. These cases do not touch saves.
+func windup():
+    await place()
+    Input.action_press("sprint")
+    Input.action_press("forward")
+    await tick(41)
+    a.animator.seek(0,true)
+
+func launch():
+    await tap("flip_forward")
+    var i:=0
+    while a.action!="FrontFlip" and i<15:
+        i+=1
+        await tick()
+
+func run():
+    world=load("res://Playground.tscn").instantiate()
+    root.add_child(world)
+    a=world.get_node("Character")
+    await windup()
+    var near=obstacle("Limit",a.position+Vector3(0,1.85,-4.20),Vector3(4.,3.7,.2))
+    expect(a.clip=="Run" and absf(a.speed-5.4)<.02,"approach at measured sprint speed")
+    await tap("flip_forward")
+    expect(a.action=="FrontFlip" and a.flight.stride.active and a.flight.distance<a.flight.planned and a.flight.distance>=a.flight.planned*.8499,"moving path shortened")
+    await tick(65)
+    expect(a.is_on_floor() and a.position.z>near.position.z+.34,"no pass-through on shortened exit")
+    near.free()
+    await windup()
+    near=obstacle("TooNear",a.position+Vector3(0,1.85,-2.2),Vector3(4.,3.7,.2))
+    await tap("flip_forward")
+    expect(a.action=="" and not a.flight.active and not a.flight.stride.active,"refuse unsafe run-up")
+    near.free()
+    await windup()
+    await launch()
+    await tick(22)
+    var wall=obstacle("LateWall",Vector3(a.position.x,1.6,a.position.z-.95),Vector3(4.,3.2,.12))
+    await tick(17)
+    expect(a.flight.interrupted and "Drop" in visits and not a.flight.stride.resumed,"wall interrupts running flip")
+    await tick(50)
+    expect(a.position.z>wall.position.z+.29 and a.is_on_floor(),"land on original side")
+    wall.free()
+    for action in ["roll","jump"]:
+        await windup()
+        await launch()
+        var i:=0
+        while a._clock<a.flight.stride.landing_at-.08 and i<80:
+            await tick()
+            i+=1
+        await tap(action)
+        await tick(9)
+        expect(a.action=="Roll" if action=="roll" else a.clip=="Jump","running flip into "+action)
+    await windup()
+    a.tuning.put("FrontFlip","retention",.73)
+    await launch()
+    await tick(24)
+    expect(absf(a.speed-5.4*.73)<.02,"custom momentum applied")
+    await tick(49)
+    expect(a.clip=="Run" and absf(a.speed-5.4)<.015,"resume after custom speed")
+    a.tuning.changes.clear()
+    await windup()
+    await launch()
+    await tick(25)
+    Input.action_release("sprint")
+    await tick(49)
+    expect(a.clip=="Walk" and a.speed<1.4,"release sprint but keep forward")
+    await windup()
+    await launch()
+    await tick(25)
+    Input.action_release("forward")
+    Input.action_release("sprint")
+    await tick(32)
+    Input.action_press("forward")
+    Input.action_press("sprint")
+    await tick(19)
+    expect(a.clip=="Run" and a.speed>5.3,"recover input during braking")
+    for scale in [.5,1.75]:
+        await windup()
+        a.tuning.put("FrontFlip","rate",scale)
+        await launch()
+        await tick(ceili(56./scale)+12)
+        expect(a.clip=="Run" and a.speed>5.3 and a.is_on_floor(),"playback limit "+str(scale))
+    print("RUN EDGES ",n," FAILURES ",failures.size()," ",failures)
+    quit(int(not failures.is_empty()))

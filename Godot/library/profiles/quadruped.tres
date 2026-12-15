@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://library/creature_profile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://library/rigs/quadruped.tscn" id="2"]
+[ext_resource type="AnimationLibrary" path="res://library/motions/quadruped.res" id="3"]
+[ext_resource type="PackedScene" path="res://library/skins/quadruped.scn" id="4"]
+
+[resource]
+script = ExtResource("1")
+key = &"quadruped"
+label = "狐狸"
+rig = ExtResource("2")
+motions = ExtResource("3")
+skin = ExtResource("4")
+actions = {
+&"Idle": &"Survey",
+&"Walk": &"Walk",
+&"Run": &"Run"
+}
+sockets = {
+&"HeadSocket": &"b_Head_05",
+&"BackSocket": &"b_Spine02_03",
+&"TailSocket": &"b_Tail01_012"
+}
+height = 0.81
+radius = 0.225
+camera_height = 0.53
+walk_speed = 1.5
+run_speed = 5.25
+ground_offset = 0.002

@@ -1,0 +1,768 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://library/links/transition_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+air_flips = {
+    "BackFlip": {"entry": 9, "latest": 11, "strike": 29, "min_seconds": 0.38, "max_speedup": 1.66, "blend": 0.13,
+        "sweep": [
+            [0.54,0.92,-0.07,1.72,0.69], [0.67,1.09,-0.22,1.68,0.62],
+            [0.73,1.11,-0.23,1.70,0.65], [0.72,1.14,0.12,1.76,0.72],
+            [0.91,1.04,-0.09,1.70,0.74], [0.97,0.60,-0.18,1.71,0.75],
+            [0.94,0.89,-0.19,1.48,0.76], [0.92,0.93,-0.14,1.17,0.76],
+            [0.88,0.94,-0.15,1.44,0.76], [0.66,0.88,0.00,1.48,0.83]
+        ]
+    },
+    "FrontFlip": {"entry": 8, "latest": 10, "min_seconds": 0.36, "max_speedup": 1.55, "blend": 0.145,
+        "sweep": [
+            [0.51,1.17,-0.055,1.65,0.72], [0.66,1.20,0.00,1.40,0.54],
+            [0.53,0.77,0.05,1.39,0.35], [0.48,1.05,0.26,1.33,0.32],
+            [0.39,1.04,0.00,1.66,0.30]
+        ]
+    },
+    "FrontFlipB": {"entry": 6, "latest": 8, "min_seconds": 0.39, "max_speedup": 1.62, "blend": 0.148,
+        "sweep": [
+            [0.91,0.80,-0.15,1.66,0.70], [0.89,0.82,-0.38,1.38,0.55],
+            [0.92,0.66,-0.38,1.33,0.63], [0.88,0.84,-0.18,1.28,0.64],
+            [0.56,0.87,0.00,1.66,0.41]
+        ]
+    }
+}
+groups = {
+    "Idle": "Stand",
+    "Land": "Stand",
+    "TurnSmallL": "Stand",
+    "TurnSmallR": "Stand",
+    "Walk": "Forward",
+    "WalkLeft": "Forward",
+    "WalkRight": "Forward",
+    "Jog": "Forward",
+    "RunIn": "Forward",
+    "Run": "Forward",
+    "BackLeft": "Reverse",
+    "BackRight": "Reverse",
+    "Back": "Reverse",
+    "StepLeft": "Side",
+    "StepRight": "Side",
+    "RunOut": "Braking",
+    "Jump": "Air",
+    "Fall": "Air",
+    "Crouch": "Low",
+    "CrouchWalk": "Low",
+    "CrouchBack": "Low",
+    "CrouchLeft": "Low",
+    "CrouchRight": "Low",
+    "CrouchIn": "Low",
+    "CrouchOut": "Low",
+    "Cling": "Wall",
+    "Climb": "Wall",
+    "TraverseLeft": "Wall",
+    "TraverseRight": "Wall",
+    "Descend": "Wall"
+}
+entries = {
+    "SneakRoll": {"from": ["Low"]},
+    "FrontFlip": {
+        "from": [
+            "Stand",
+            "Forward",
+            "Air"
+        ]
+    },
+    "BackFlip": {
+        "from": [
+            "Stand",
+            "Reverse",
+            "Air"
+        ],
+        "ground_max_speed": 2
+    },
+    "Cartwheel": {
+        "from": [
+            "Stand",
+            "Side"
+        ],
+        "max_speed": 1.9
+    },
+    "Aerial": {
+        "from": [
+            "Stand",
+            "Side"
+        ],
+        "max_speed": 2.3
+    },
+    "Roll": {
+        "from": [
+            "Stand",
+            "Forward",
+            "Braking"
+        ]
+    },
+    "Dodge": {
+        "from": [
+            "Stand",
+            "Side"
+        ]
+    },
+    "Slide": {
+        "from": [
+            "Stand",
+            "Forward"
+        ]
+    },
+    "Jump": {
+        "from": [
+            "Stand",
+            "Forward",
+            "Reverse",
+            "Side",
+            "Braking",
+            "Low"
+        ]
+    },
+    "StepUp": {"from": ["Stand", "Forward", "Braking", "Air"]},
+    "LedgeUp": {"from": ["Stand", "Forward", "Braking", "Air"]},
+    "ReachUp": {"from": ["Stand", "Forward", "Braking", "Air"]},
+    "Vault": {"from": ["Stand", "Forward", "Braking", "Air"]},
+    "Grab": {
+        "from": [
+            "Stand",
+            "Forward",
+            "Side",
+            "Air"
+        ]
+    },
+    "Mantle": {
+        "from": [
+            "Wall"
+        ]
+    },
+    "WallRun": {
+        "from": [
+            "Forward"
+        ],
+        "min_speed": 0.65
+    },
+    "Pivot": {
+        "from": [
+            "Forward"
+        ],
+        "min_speed": 2.9
+    },
+    "Dance": {
+        "from": [
+            "Stand",
+            "Braking"
+        ]
+    },
+    "Turn": {
+        "from": [
+            "Stand",
+            "Forward",
+            "Side",
+            "Reverse",
+            "Braking"
+        ]
+    }
+}
+finishes = {
+    "Vault": {
+        "to": [
+            "Jump",
+            "FrontFlip",
+            "Slide",
+            "Roll"
+        ],
+        "after": 0.76,
+        "buffer": 0.16,
+        "carry": 0.78
+    },
+    "Mantle": {
+        "to": [
+            "Jump",
+            "Roll"
+        ],
+        "after": 0.84,
+        "buffer": 0.14,
+        "carry": 0.29
+    },
+    "Roll": {
+        "to": [
+            "Jump",
+            "FrontFlip"
+        ],
+        "after": 0.83,
+        "buffer": 0.14,
+        "carry": 0.52
+    },
+    "Slide": {
+        "to": [
+            "Jump",
+            "Roll"
+        ],
+        "after": 0.84,
+        "buffer": 0.15,
+        "carry": 0.48
+    },
+    "FrontFlip": {
+        "to": [
+            "Jump",
+            "Roll"
+        ],
+        "after": 0.86,
+        "buffer": 0.16,
+        "carry": 0.61
+    },
+    "BackFlip": {
+        "to": [
+            "Jump"
+        ],
+        "after": 0.87,
+        "buffer": 0.14,
+        "carry": 0.28
+    },
+    "Cartwheel": {
+        "to": [
+            "Jump"
+        ],
+        "after": 0.9,
+        "buffer": 0.12,
+        "carry": 0
+    },
+    "Aerial": {
+        "to": [
+            "Jump"
+        ],
+        "after": 0.9,
+        "buffer": 0.1,
+        "carry": 0.2
+    }
+}
+air_grab_buffer = 0.18
+max_shortening = 0.15
+max_drop = 4.5
+roll_drop = 1.85
+windows = {
+  "Run>FrontFlip": [
+    [
+      1,
+      1,
+      2,
+      2,
+      3,
+      "L",
+      false
+    ],
+    [
+      3,
+      3,
+      3,
+      3,
+      3,
+      "L",
+      false
+    ],
+    [
+      4,
+      4,
+      4,
+      4,
+      3,
+      "L",
+      false
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      3,
+      "L",
+      false
+    ],
+    [
+      11,
+      11,
+      12,
+      2,
+      3,
+      "R",
+      true
+    ],
+    [
+      13,
+      13,
+      13,
+      3,
+      3,
+      "R",
+      true
+    ],
+    [
+      14,
+      14,
+      14,
+      4,
+      3,
+      "R",
+      true
+    ],
+    [
+      15,
+      15,
+      15,
+      5,
+      3,
+      "R",
+      true
+    ]
+  ],
+  "Run>FrontFlipB": [
+    [
+      1,
+      2,
+      2,
+      1,
+      3,
+      "L",
+      false
+    ],
+    [
+      3,
+      3,
+      4,
+      3,
+      3,
+      "L",
+      false
+    ],
+    [
+      11,
+      12,
+      12,
+      1,
+      3,
+      "R",
+      true
+    ],
+    [
+      13,
+      13,
+      14,
+      3,
+      3,
+      "R",
+      true
+    ]
+  ],
+  "Jog>FrontFlip": [
+    [
+      1,
+      1,
+      1,
+      2,
+      3,
+      "L",
+      false
+    ],
+    [
+      2,
+      2,
+      2,
+      3,
+      3,
+      "L",
+      false
+    ],
+    [
+      3,
+      3,
+      4,
+      4,
+      3,
+      "L",
+      false
+    ],
+    [
+      5,
+      5,
+      7,
+      5,
+      3,
+      "L",
+      false
+    ],
+    [
+      8,
+      8,
+      8,
+      2,
+      3,
+      "R",
+      true
+    ],
+    [
+      12,
+      12,
+      13,
+      2,
+      3,
+      "R",
+      true
+    ],
+    [
+      14,
+      14,
+      14,
+      3,
+      3,
+      "R",
+      true
+    ],
+    [
+      15,
+      15,
+      16,
+      4,
+      3,
+      "R",
+      true
+    ],
+    [
+      17,
+      17,
+      19,
+      5,
+      3,
+      "R",
+      true
+    ],
+    [
+      20,
+      20,
+      20,
+      2,
+      3,
+      "L",
+      false
+    ],
+    [
+      24,
+      24,
+      24,
+      2,
+      3,
+      "L",
+      false
+    ]
+  ],
+  "Jog>FrontFlipB": [
+    [
+      1,
+      1,
+      2,
+      1,
+      3,
+      "L",
+      false
+    ],
+    [
+      3,
+      3,
+      4,
+      5,
+      3,
+      "L",
+      false
+    ],
+    [
+      8,
+      8,
+      8,
+      1,
+      3,
+      "R",
+      true
+    ],
+    [
+      12,
+      13,
+      14,
+      1,
+      3,
+      "R",
+      true
+    ],
+    [
+      15,
+      15,
+      16,
+      5,
+      3,
+      "R",
+      true
+    ],
+    [
+      20,
+      20,
+      20,
+      1,
+      3,
+      "L",
+      false
+    ],
+    [
+      24,
+      24,
+      24,
+      1,
+      3,
+      "L",
+      false
+    ]
+  ],
+  "Back>BackFlip": [
+    [
+      1,
+      3,
+      10,
+      1,
+      3,
+      "L",
+      true
+    ],
+    [
+      17,
+      23,
+      30,
+      1,
+      3,
+      "R",
+      false
+    ],
+    [
+      37,
+      39,
+      40,
+      1,
+      3,
+      "L",
+      true
+    ]
+  ],
+  "Run>Vault": [
+    [
+      1,
+      4,
+      10,
+      1,
+      2,
+      "L"
+    ],
+    [
+      11,
+      14,
+      20,
+      1,
+      2,
+      "R"
+    ]
+  ],
+  "Jump>Grab": [
+    [
+      1,
+      9,
+      21,
+      7,
+      3,
+      "hands"
+    ]
+  ],
+  "Fall>Grab": [
+    [
+      1,
+      4,
+      6,
+      9,
+      3,
+      "hands"
+    ]
+  ],
+  "Climb>Mantle": [
+    [
+      1,
+      8,
+      39,
+      1,
+      4,
+      "hands"
+    ]
+  ],
+  "Walk>FrontFlip": [
+    [
+      1,
+      1,
+      1,
+      5,
+      3,
+      "R",
+      true
+    ],
+    [
+      2,
+      4,
+      5,
+      2,
+      3,
+      "L",
+      false
+    ],
+    [
+      6,
+      7,
+      11,
+      3,
+      3,
+      "L",
+      false
+    ],
+    [
+      12,
+      13,
+      16,
+      4,
+      3,
+      "L",
+      false
+    ],
+    [
+      17,
+      20,
+      23,
+      5,
+      3,
+      "L",
+      false
+    ],
+    [
+      24,
+      25,
+      25,
+      2,
+      3,
+      "R",
+      true
+    ],
+    [
+      26,
+      27,
+      31,
+      3,
+      3,
+      "R",
+      true
+    ],
+    [
+      32,
+      33,
+      36,
+      4,
+      3,
+      "R",
+      true
+    ],
+    [
+      37,
+      40,
+      40,
+      5,
+      3,
+      "R",
+      true
+    ]
+  ],
+  "Walk>FrontFlipB": [
+    [
+      1,
+      7,
+      10,
+      1,
+      3,
+      "L",
+      false
+    ],
+    [
+      11,
+      11,
+      12,
+      2,
+      3,
+      "L",
+      false
+    ],
+    [
+      13,
+      13,
+      18,
+      3,
+      3,
+      "L",
+      false
+    ],
+    [
+      19,
+      19,
+      19,
+      4,
+      3,
+      "L",
+      false
+    ],
+    [
+      20,
+      27,
+      30,
+      1,
+      3,
+      "R",
+      true
+    ],
+    [
+      31,
+      31,
+      33,
+      2,
+      3,
+      "R",
+      true
+    ],
+    [
+      34,
+      34,
+      38,
+      3,
+      3,
+      "R",
+      true
+    ],
+    [
+      39,
+      39,
+      39,
+      4,
+      3,
+      "R",
+      true
+    ],
+    [
+      40,
+      40,
+      40,
+      1,
+      3,
+      "L",
+      false
+    ]
+  ]
+}

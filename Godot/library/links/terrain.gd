@@ -1,0 +1,342 @@
+extends RefCounted
+# Probe the physics surface, not a list of permitted objects. A climbable
+# material is only needed for sustained wall climbing. All distances in m.
+var kind:StringName=&""
+var top:=Vector3.ZERO
+var edge:=Vector3.ZERO
+var normal:=Vector3.ZERO
+var side:=Vector3.ZERO
+var finish:=Vector3.ZERO
+var rise:=0.
+var depth:=0.
+var across:=false
+var reason:=""
+var surface:StaticBody3D
+var contacts:Array[Dictionary]=[]
+var scale:=1.
+var launch_speed:=0.
+var entering_from_air:=false
+var entry_phase:=0.
+var base_y:=0.
+var routes:Array[Dictionary]=[]
+var origin:=Vector3.ZERO
+
+func clear():
+    kind=&""
+    reason=""
+    surface=null
+    contacts.clear()
+    entering_from_air=false
+    entry_phase=0.
+    across=false
+    routes.clear()
+
+# The face at ankle height may be the upright under a deck. Only lift
+# the contact to the upper shape when they meet and share the outside face.
+static func box_shape(hit:Dictionary) -> CollisionShape3D:
+    var body:=hit.collider as StaticBody3D
+    if not body:return null
+    var owner:int=body.shape_find_owner(hit.shape)
+    var node:=body.shape_owner_get_owner(owner) as CollisionShape3D
+    if not node or not node.shape is BoxShape3D or absf(node.global_basis.y.normalized().y)<.999:return null
+    return node
+
+static func joined_face(a:CharacterBody3D,hit:Dictionary) -> Dictionary:
+    if hit.is_empty() or absf(hit.normal.y)>.14 or hit.collider.is_in_group("no_traversal"):return hit
+    var lower:=box_shape(hit)
+    if not lower:return hit
+    var seam:float=lower.global_position.y+.5*lower.shape.size.y*absf(lower.global_basis.y.y)
+    var point:Vector3=hit.position
+    point.y=seam+.015
+    var face:Dictionary=a._ray(point+hit.normal*.07,point-hit.normal*.07)
+    if face.is_empty() or face.normal.dot(hit.normal)<.998:return hit
+    if absf((face.position-hit.position).dot(hit.normal))>.008:return hit
+    var upper:=box_shape(face)
+    if not upper or upper==lower:return hit
+    var bottom:float=upper.global_position.y-.5*upper.shape.size.y*absf(upper.global_basis.y.y)
+    if absf(bottom-seam)>.006:return hit
+    face.support={"rid":hit.rid,"shape":hit.shape}
+    return face
+
+# Look up inside the opening, then confirm the outside rim at the height
+# of its underside. No wall tags, assumed thickness or test-lane positions.
+static func open_rim(a:CharacterBody3D,from:Vector3,dir:Vector3,span:float,ground_y:float,air:=false) -> Dictionary:
+    var reach:float=a.tuning.get_value("ReachUp","max_wall")
+    if air:reach=maxf(reach,a.position.y-ground_y+air_reach(a))
+    var foot:Vector3=a._jump_origin if air else a.position
+    var base:=from
+    base.y=ground_y+.055
+    for frac in [1.,.62,.30]:
+        var sample:=base+dir*span*float(frac)
+        var under:Dictionary=a._ray(sample,sample+Vector3.UP*(reach+.30))
+        if under.is_empty() or under.normal.y>-.93 or not under.collider is StaticBody3D:continue
+        var src:=base
+        src.y=under.position.y+.012
+        var face:Dictionary=a._ray(src,src+dir*span)
+        if face.is_empty() or face.rid!=under.rid or face.shape!=under.shape:continue
+        if face.normal.dot(dir)>-.64 or absf(face.normal.y)>.14:continue
+        if (foot-face.position).dot(face.normal)<-.01:continue
+        face.open_rim=true
+        return face
+    return {}
+
+static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionary:
+    var f:float=a.fit.factor
+    var span:=1.68
+    var hip:=a.position+Vector3.UP*.11*f
+    # Use the take-off level even when the feet have passed the lip.
+    if air:
+        hip.y=a._jump_floor+.11*f
+        var crossed:=clampf((a.position-a._jump_origin).dot(front)+.025,.13*f,1.12*f)
+        hip-=front*crossed
+        span+=crossed
+    var hit:Dictionary=a._ray(hip,hip+front*span)
+    if hit.is_empty():
+        hip.y=(a._jump_floor if air else a.position.y)+.57*f
+        hit=a._ray(hip,hip+front*span)
+    if hit.is_empty():
+        hit=open_rim(a,hip,front,span,a._jump_floor if air else a.position.y,air)
+    else:
+        hit=joined_face(a,hit)
+    if hit.is_empty() or hit.normal.dot(front)>-.64 or absf(hit.normal.y)>.14:return {}
+    var other:=hit.collider as StaticBody3D
+    if not other or other.is_in_group("no_traversal"):return {}
+    return hit
+
+static func ground(a:CharacterBody3D,at:Vector3,above:float,below:float) -> Dictionary:
+    var hit:Dictionary=a._ray(at+Vector3.UP*above,at-Vector3.UP*below)
+    if hit.is_empty() or hit.normal.y<.93:return {}
+    return hit
+
+static func supported(a:CharacterBody3D,at:Vector3,forward:Vector3,clearance:=.03) -> bool:
+    if Vector2(at.x,at.z).length()>a.MAX_RADIUS-.20:return false
+    var side_dir:=forward.cross(Vector3.UP)
+    var f:float=a.fit.factor
+    for offset in [Vector3.ZERO,side_dir*.19,-side_dir*.19,forward*.215,-forward*.215]:
+        var foot:Vector3=at+offset*f
+        var h:=ground(a,foot,.098,.10)
+        if h.is_empty() or absf(foot.y-h.position.y)>clearance:return false
+    return a._room(at,0,a.model.rotation.y)
+
+# Measure from the supporting surface, independent of the solver's
+# sub-millimetre contact margin. Airborne checks still use current feet.
+static func floor_level(a:CharacterBody3D) -> float:
+    if a.is_on_floor():
+        var foot:=ground(a,a.position,.034,.058)
+        if not foot.is_empty():return foot.position.y
+    return a.position.y
+
+static func flat_at(a:CharacterBody3D,p:Vector3) -> bool:
+    var h:=ground(a,p,.069,.070)
+    return not h.is_empty() and absf(h.position.y-p.y)<.038
+
+static func jump_hint(a:CharacterBody3D,hit:Dictionary) -> String:
+    var peak:float=pow(a.JUMP_SPEED,2.)*a.fit.factor/(2.*a.GRAVITY)+a.JUMP_SPEED*sqrt(a.fit.factor)/120.
+    var ceiling:=air_reach(a)+peak
+    var p:Vector3=hit.position-hit.normal*.055
+    p.y=a.position.y
+    var high:=ground(a,p,maxf(ceiling+.06,3.9),.01)
+    if high.is_empty():return ""
+    var rise_m:float=high.position.y-floor_level(a)
+    if rise_m<a.tuning.get_value("ReachUp","max_wall"):return ""
+    if rise_m>ceiling+.001:return "台沿高 %.0f 厘米   当前体型跳抓约 %.0f 厘米" % [rise_m*100.,ceiling*100.]
+    return "空格跳跃    空中点 E 抓沿   %.0f 厘米" % (rise_m*100.)
+
+static func above_hand(a:CharacterBody3D,hit:Dictionary) -> float:
+    var p:Vector3=hit.position-hit.normal*.055
+    p.y=a._jump_floor
+    var high:=ground(a,p,3.95,.01)
+    if high.is_empty():return 0.
+    return maxf(0.,high.position.y-a.position.y-air_reach(a))
+
+static func air_reach(a:CharacterBody3D) -> float:
+    # span includes 15 cm of reserve for hanging. Recover it for a catch
+    # and include the reach of the hand beyond the wrist.
+    return minf(a.tuning.get_value("ReachUp","max_wall"),a.fit.span+.27*a.fit.factor)
+
+func _measure(a:CharacterBody3D,hit:Dictionary) -> bool:
+    surface=hit.collider as StaticBody3D
+    if not surface or surface.is_in_group("no_traversal"):return false
+    contacts.append({"rid":hit.rid,"shape":hit.shape})
+    if hit.has("support"):contacts.append(hit.support)
+    scale=a.fit.factor
+    normal=hit.normal.slide(Vector3.UP).normalized()
+    side=normal.cross(Vector3.UP)
+    edge=hit.position
+    # Use the nearest point in front of the body, so looking diagonally
+    # along a fence does not slide the player sideways to the ray endpoint.
+    edge+=side*(a.position-edge).dot(side)
+    edge.y=base_y
+    var limit:float=a.tuning.get_value("ReachUp","max_wall")
+    var max_y:float=maxf(limit,a.tuning.get_value("LedgeUp","max_wall"))
+    if entering_from_air:max_y=maxf(max_y,origin.y-base_y+air_reach(a))
+    var head:=ground(a,edge-normal*.045,max_y+.08,.01)
+    if head.is_empty() or head.collider.is_in_group("no_traversal"):return false
+    if hit.has("support") or hit.has("open_rim"):
+        if head.rid!=hit.rid or head.shape!=hit.shape:return false
+    top=edge
+    top.y=head.position.y
+    rise=top.y-base_y
+    if rise<.06 or rise>max_y+.00001:return false
+    var side_guard:=.265*scale
+    # Near the seam of two stair blocks, move the grip a little along
+    # this same edge until both hands and the landing fit on one tread.
+    var fits:=false
+    for offset in [0.,.12,-.12,.24,-.24,.36,-.36]:
+        var candidate:=top+side*float(offset)*scale
+        var anchor:=candidate-normal*.052
+        if not flat_at(a,anchor+side*side_guard) or not flat_at(a,anchor-side*side_guard):continue
+        if offset!=0. and not flat_at(a,anchor):continue
+        edge+=candidate-top
+        top=candidate
+        fits=true
+        break
+    if not fits:return false
+    # Follow the walkable top even when a single mesh holds multiple steps.
+    # Search only as far as the longest relevant landing zone.
+    var step:=.07
+    depth=step
+    while depth<2.22:
+        if not flat_at(a,top-normal*depth):break
+        depth+=step
+    var low:=depth-step
+    var high:=depth
+    for i in 5:
+        var middle:=(low+high)*.5
+        if flat_at(a,top-normal*middle):low=middle
+        else:high=middle
+    depth=low
+    return depth>.07
+
+func inspect(a:CharacterBody3D,hit:Dictionary,air:=false) -> bool:
+    clear()
+    origin=a.position
+    entering_from_air=air
+    base_y=a._jump_floor if air else floor_level(a)
+    if not _measure(a,hit):
+        reason="前方没有可落脚的边沿"
+        return false
+    var progressed:float=(origin-top).dot(-normal) if air else 0.
+    if air and (origin.y<base_y+.025 or progressed>depth+.08*scale):
+        reason="已经越过这个台沿"
+        return false
+    var tune=a.tuning
+    launch_speed=maxf(0.,a.get_real_velocity().dot(-normal))
+    var step:float=tune.get_value(&"StepUp","max_wall")
+    var vault:float=tune.get_value(&"Vault","max_wall")
+    var mid:float=tune.get_value(&"LedgeUp","max_wall")
+    var high:float=tune.get_value(&"ReachUp","max_wall")
+    if air:high=origin.y-base_y+air_reach(a)
+    var wants_ahead:=air or Input.get_axis("back","forward")>.25 or launch_speed>.95
+    var crossing:Dictionary={}
+    var mounting:Dictionary={}
+    var pass_limit:=vault if air else maxf(step,vault)
+    if depth<=1.12*scale+.09 and rise<=pass_limit+.00001:
+        var behind:=ground(a,edge-normal*(depth+.12*scale),.095,.14)
+        if not behind.is_empty() and absf(behind.position.y-base_y)<.081:
+            var low:=not air and rise<=step+.00001
+            var target:=edge-normal*(depth+(.81 if low else 1.11)*scale)
+            var exit_floor:=ground(a,target,.12,.15)
+            if not exit_floor.is_empty() and absf(exit_floor.position.y-base_y)<=.081 and supported(a,exit_floor.position,-normal):
+                crossing={"kind":&"StepUp" if low else &"Vault","end":exit_floor.position+Vector3.UP*.005,"across":true,"name":"跨过低栏" if low else ("空中撑越" if air else "单手撑越"),"where":"落在另一侧"}
+            else:reason="墙后没有安全落点"
+    if depth>=.55*scale+.012:
+        var mount:=&""
+        var remaining:float=top.y-origin.y if air else rise
+        if remaining<=step+.00001:mount=&"StepUp"
+        elif remaining<=mid+.00001:mount=&"LedgeUp"
+        elif rise<=high+.00001:mount=&"ReachUp"
+        if mount!=&"":
+            var aim:=minf(.78*scale,.5*depth)
+            if air:aim=clampf(maxf(aim,progressed+.24*scale),.26*scale,depth-.28*scale)
+            var candidate:=top-normal*aim
+            if progressed<=aim+.045 and supported(a,candidate,-normal):
+                var title:String={&"StepUp":"迈上台阶",&"LedgeUp":"扶沿登台",&"ReachUp":"跃起攀上高台"}[mount]
+                if air:title={&"StepUp":"借势翻上台面",&"LedgeUp":"空中扶沿登台",&"ReachUp":"跳起抓沿登顶"}[mount]
+                mounting={"kind":mount,"end":candidate+Vector3.UP*.005,"across":false,"name":title,"where":"落在顶面"}
+            elif reason=="":reason="台面或上方空间不足"
+    for route in ([crossing,mounting] if wants_ahead else [mounting,crossing]):
+        if not route.is_empty():routes.append(route)
+    if routes.is_empty():
+        if reason=="":reason="顶面太窄或超过当前动作的高度上限"
+        return false
+    choose(routes[0])
+    return true
+
+func choose(route:Dictionary):
+    kind=route.kind
+    across=route.across
+    finish=route.end
+    entry_phase=0.
+    if entering_from_air:
+        # Match the current jump height to a frame before hand contact.
+        # The path below is re-based at the current feet, with no second jump.
+        var lift:=clampf((origin.y-base_y)/maxf(rise,.08),0.,1.)
+        lift*=1.-.42*smoothstep(.64,1.66,(origin-edge).dot(normal)/scale)
+        if kind==&"StepUp":entry_phase=lerpf(.14,.36,lift)
+        elif kind==&"Vault":entry_phase=roundf(lerpf(3.,8.,lift))/22.
+        elif kind==&"LedgeUp":
+            # Keep the approach keys on a long catch. Skipping them leaves
+            # the supporting wrist in the air when the grip should lock.
+            var gap:float=(origin-edge).dot(normal)/scale
+            entry_phase=lerpf(.06,.225,lift)*(1.-smoothstep(1.12,1.84,gap))
+        elif kind==&"ReachUp":entry_phase=lerpf(.11,.257,lift)
+
+func air_vault(t:float) -> Vector3:
+    var p:=origin.lerp(finish,t)
+    var phase:=lerpf(entry_phase,1.,t)
+    var up:=smoothstep(entry_phase,.445,phase)
+    if origin.y>top.y:up=smoothstep(entry_phase,.54,phase)
+    p.y=lerpf(lerpf(origin.y,top.y+.022*scale,up),finish.y,smoothstep(.58,1.,phase))
+    return p
+
+func position_at(t:float) -> Vector3:
+    # Follow the source contact phases, scaling the lift to the measured top.
+    # The low step can continue over a fence and back down to the far floor.
+    var u:=clampf(t,0.,1.)
+    var p:=origin.lerp(finish,u)
+    if kind==&"StepUp":
+        if entering_from_air:
+            var arch:=clampf(.12*scale+.33*maxf(0.,top.y-origin.y),.07,.29)
+            p.y=lerpf(origin.y,finish.y,u)+4.*u*(1.-u)*arch
+            return p
+        var up:=smoothstep(.07,.58,u)
+        var down:=smoothstep(.67,1.,u) if across else 0.
+        p.y=lerpf(lerpf(origin.y,top.y,up),finish.y,down)
+        if not across:p.y-=.13*scale*smoothstep(.23,.60,u)*(1.-smoothstep(.60,.86,u))
+        if not across:p.y=lerpf(p.y,finish.y,smoothstep(.92,1.,u))
+        return p
+    if kind==&"LedgeUp":
+        var contact:=top+normal*.345*scale
+        var timing:=lerpf(entry_phase,1.,u)
+        p=origin.lerp(contact,smoothstep(entry_phase,.337 if entering_from_air else .40,timing)).lerp(finish,smoothstep(.32,1.,timing))
+        p.y=lerpf(origin.y,finish.y,.43*smoothstep(entry_phase,.36,timing)+.57*smoothstep(.28,.905,timing))
+        # A jump near the top leaves little rise to climb. Stay low during
+        # single-hand support so even shorter arms can reach down to the rim.
+        var shallow:=maxf(0.,.93*scale-(finish.y-origin.y))
+        p.y-=.28*shallow*smoothstep(entry_phase,.285,timing)*(1.-smoothstep(.52,.77,timing))
+        return p
+    var phase:=lerpf(entry_phase,1.,u)
+    var weight:=smoothstep(maxf(.02,entry_phase),maxf(.31,entry_phase+.12),phase)
+    var pull:=smoothstep(.51,.98,phase)
+    var grip:=top+normal*.371*scale
+    p=origin.lerp(grip,weight).lerp(finish,pull)
+    var gain:=clampf(1.-1.52*scale/maxf(.1,finish.y-origin.y),.07,.41)
+    p.y=lerpf(origin.y,finish.y,gain*smoothstep(maxf(.12,entry_phase),.36,phase)+(1.-gain)*(.30*smoothstep(.34,.66,phase)+.70*smoothstep(.535,.93,phase)))
+    # The leading leg extends during recovery. Get the feet up to the
+    # support plane before committing the pelvis over the rim.
+    var clearance:=finish.y-scale*lerpf(.82,0.,smoothstep(.59,.894,phase))
+    p.y=lerpf(p.y,maxf(p.y,clearance),smoothstep(.46,.64,phase))
+    return p
+
+func has_headroom(a:CharacterBody3D,p:Vector3) -> bool:
+    # A mesh may contain both the supporting face and an overhang. Check
+    # head space even if they are part of the same physics body.
+    var base:=maxf(p.y+.025,top.y+.02)
+    var y:float=p.y+a.fit.height+.045
+    if base>=y:return true
+    for sign_x in [-1.,0.,1.]:
+        var probe:=p+side*float(sign_x)*.19*scale
+        probe.y=base
+        if not a._ray(probe,probe+Vector3.UP*(y-base)).is_empty():return false
+    return true

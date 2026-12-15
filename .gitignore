@@ -1,0 +1,27 @@
+# Rebuilt when Godot imports the project
+.godot/
+.export/
+export_credentials.cfg
+# Keep persistent Godot .uid and .import sidecars
+# Local tools and backups
+*.blend[0-9]*
+*.blend@
+*.bak
+*.log
+*.tmp
+__pycache__/
+*.py[cod]
+.venv/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+# Local credentials and exported handoff bundles
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.zip
+交接清单.json

@@ -1,0 +1,32 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://character.gd" id="1"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule"]
+radius = 0.255
+height = 1.68
+
+[node name="Character" type="CharacterBody3D"]
+floor_snap_length = 0.26
+floor_constant_speed = true
+floor_max_angle = 0.890118
+script = ExtResource("1")
+
+[node name="Collider" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.84, 0)
+shape = SubResource("Capsule")
+
+[node name="Orbit" type="Node3D" parent="."]
+position = Vector3(0, 1.04, 0)
+
+[node name="Boom" type="SpringArm3D" parent="Orbit"]
+rotation = Vector3(-0.17, 0, 0)
+spring_length = 3.65
+margin = 0.12
+collision_mask = 1
+
+[node name="Camera" type="Camera3D" parent="Orbit/Boom"]
+current = false
+near = 0.055
+far = 240.0
+fov = 49.0

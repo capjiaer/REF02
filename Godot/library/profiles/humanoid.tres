@@ -1,0 +1,97 @@
+[gd_resource type="Resource" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://library/creature_profile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://library/rigs/humanoid.tscn" id="2"]
+[ext_resource type="AnimationLibrary" path="res://library/motions/humanoid.res" id="3"]
+[ext_resource type="PackedScene" path="res://library/skins/humanoid.scn" id="4"]
+
+[ext_resource type="AnimationLibrary" path="res://library/motions/flow.res" id="5"]
+
+[resource]
+script = ExtResource("1")
+flow = ExtResource("5")
+key = &"humanoid"
+label = "人形"
+rig = ExtResource("2")
+motions = ExtResource("3")
+skin = ExtResource("4")
+walk_speed = 1.34
+run_speed = 5.4
+actions = {
+&"Idle": &"Idle",
+&"Walk": &"Walk_Fwd",
+&"StepLeft": &"Walk_L",
+&"StepRight": &"Walk_R",
+&"Back": &"Walk_Bwd",
+&"WalkLeft": &"Walk_Fwd_L",
+&"WalkRight": &"Walk_Fwd_R",
+&"BackLeft": &"Walk_Bwd_L",
+&"BackRight": &"Walk_Bwd_R",
+&"Run": &"Sprint",
+&"RunIn": &"Sprint_Enter",
+&"RunOut": &"Sprint_Exit",
+&"Turn": &"Turn180_L",
+&"TurnRight": &"Turn180_R",
+&"TurnSmallL": &"Turn90_L",
+&"TurnSmallR": &"Turn90_R",
+&"Jump": &"NinjaJump_Start",
+&"Fall": &"NinjaJump_Fall",
+&"Land": &"NinjaJump_Land",
+&"Crouch": &"Crouch_Idle",
+&"CrouchIn": &"Crouch_Enter",
+&"CrouchOut": &"Crouch_Exit",
+&"CrouchWalk": &"Crouch_Fwd",
+&"CrouchBack": &"Crouch_Bwd",
+&"CrouchLeft": &"Crouch_Left",
+&"CrouchRight": &"Crouch_Right",
+&"Prone": &"Crawl_Idle",
+&"Crawl": &"Crawl_Fwd",
+&"CrawlBack": &"Crawl_Bwd",
+&"CrawlLeft": &"Crawl_Left",
+&"CrawlRight": &"Crawl_Right",
+&"GetDown": &"Crawl_Enter",
+&"GetUp": &"Crawl_Exit",
+&"Vault": &"SafetyVault",
+&"Cling": &"Climb_Idle",
+&"Grab": &"Climb_Enter",
+&"Release": &"Climb_Exit",
+&"Climb": &"Climb_Up",
+&"Descend": &"Climb_Down",
+&"TraverseLeft": &"Climb_Left",
+&"TraverseRight": &"Climb_Right",
+&"Mantle": &"ClimbUp_2m",
+&"FrontFlip": &"JogToFlip",
+&"BackFlip": &"BackFlip",
+&"Roll": &"Roll",
+&"Slide": &"Slide_Start",
+&"SlideHold": &"Slide",
+&"SlideOut": &"Slide_Exit",
+&"WallLeft": &"WallRun_L",
+&"WallRight": &"WallRun_R",
+&"LeapLeft": &"WallRun_Jump_L",
+&"LeapRight": &"WallRun_Jump_R",
+&"DodgeLeft": &"Dodge_Left",
+&"DodgeRight": &"Dodge_Right",
+&"Dance": &"Dance",
+&"CartwheelLeft": &"CartwheelLeft",
+&"CartwheelRight": &"CartwheelRight",
+&"AerialLeft": &"AerialLeft",
+&"AerialRight": &"AerialRight",
+&"Jog": &"RunCMU",
+&"FrontFlipB": &"ScissorFlip",
+&"StepUp": &"StepUp",
+&"LedgeUp": &"ClimbUp_1m",
+&"ReachUp": &"ReachUp",
+&"SneakRoll": &"SneakRoll"
+}
+sockets = {
+&"HeadSocket": &"Head",
+&"BackSocket": &"spine_03",
+&"WingLeftSocket": &"spine_03",
+&"WingRightSocket": &"spine_03",
+&"TailSocket": &"pelvis",
+&"LeftHandSocket": &"hand_l",
+&"RightHandSocket": &"hand_r",
+&"LeftFootSocket": &"foot_l",
+&"RightFootSocket": &"foot_r"
+}

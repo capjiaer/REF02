@@ -1,0 +1,31 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://Character.tscn" id="1"]
+[ext_resource type="Script" path="res://courtyard.gd" id="2"]
+[ext_resource type="Script" path="res://overlay.gd" id="3"]
+
+[ext_resource type="Script" path="res://movement_panel.gd" id="4"]
+
+[node name="Playground" type="Node3D"]
+
+[node name="Courtyard" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Character" parent="." instance=ExtResource("1")]
+position = Vector3(0, 0.01, 6.5)
+local_player = true
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+
+[node name="HUD" type="Control" parent="Overlay"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3")
+
+[node name="MotionPanel" type="CanvasLayer" parent="."]
+script = ExtResource("4")

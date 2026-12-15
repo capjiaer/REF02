@@ -1,0 +1,769 @@
+{
+  "Run>FrontFlip": {
+    "source": "Sprint",
+    "target": "JogToFlip",
+    "evaluated": 200,
+    "accepted": 50,
+    "top": [
+      {
+        "from": 1,
+        "entry": 2,
+        "foot": "L",
+        "pose_mm": 130.6,
+        "velocity": 2.77,
+        "offset_mm": 66.2,
+        "unlocked_mm": 259.3,
+        "score": 0.32105,
+        "mirrored": false
+      },
+      {
+        "from": 11,
+        "entry": 2,
+        "foot": "R",
+        "pose_mm": 132.3,
+        "velocity": 2.761,
+        "offset_mm": 65.4,
+        "unlocked_mm": 259.2,
+        "score": 0.32212,
+        "mirrored": true
+      },
+      {
+        "from": 2,
+        "entry": 2,
+        "foot": "L",
+        "pose_mm": 159.6,
+        "velocity": 2.743,
+        "offset_mm": 156.7,
+        "unlocked_mm": 75.5,
+        "score": 0.32673,
+        "mirrored": false
+      }
+    ],
+    "windows": [
+      [
+        1,
+        1,
+        2,
+        2,
+        3,
+        "L",
+        false
+      ],
+      [
+        3,
+        3,
+        3,
+        3,
+        3,
+        "L",
+        false
+      ],
+      [
+        4,
+        4,
+        4,
+        4,
+        3,
+        "L",
+        false
+      ],
+      [
+        5,
+        5,
+        5,
+        5,
+        3,
+        "L",
+        false
+      ],
+      [
+        11,
+        11,
+        12,
+        2,
+        3,
+        "R",
+        true
+      ],
+      [
+        13,
+        13,
+        13,
+        3,
+        3,
+        "R",
+        true
+      ],
+      [
+        14,
+        14,
+        14,
+        4,
+        3,
+        "R",
+        true
+      ],
+      [
+        15,
+        15,
+        15,
+        5,
+        3,
+        "R",
+        true
+      ]
+    ],
+    "raw_start_average_mm": 581.6
+  },
+  "Run>FrontFlipB": {
+    "source": "Sprint",
+    "target": "ScissorFlip",
+    "evaluated": 200,
+    "accepted": 50,
+    "top": [
+      {
+        "from": 12,
+        "entry": 1,
+        "foot": "R",
+        "pose_mm": 248.4,
+        "velocity": 2.711,
+        "offset_mm": 128.2,
+        "unlocked_mm": 198.7,
+        "score": 0.44468,
+        "mirrored": true
+      },
+      {
+        "from": 2,
+        "entry": 1,
+        "foot": "L",
+        "pose_mm": 251.2,
+        "velocity": 2.688,
+        "offset_mm": 129.4,
+        "unlocked_mm": 198.6,
+        "score": 0.44742,
+        "mirrored": false
+      },
+      {
+        "from": 11,
+        "entry": 1,
+        "foot": "R",
+        "pose_mm": 266.6,
+        "velocity": 2.768,
+        "offset_mm": 231.8,
+        "unlocked_mm": 93.8,
+        "score": 0.4753,
+        "mirrored": true
+      }
+    ],
+    "windows": [
+      [
+        1,
+        2,
+        2,
+        1,
+        3,
+        "L",
+        false
+      ],
+      [
+        3,
+        3,
+        4,
+        3,
+        3,
+        "L",
+        false
+      ],
+      [
+        11,
+        12,
+        12,
+        1,
+        3,
+        "R",
+        true
+      ],
+      [
+        13,
+        13,
+        14,
+        3,
+        3,
+        "R",
+        true
+      ]
+    ],
+    "raw_start_average_mm": 591.8
+  },
+  "Jog>FrontFlip": {
+    "source": "RunCMU",
+    "target": "JogToFlip",
+    "evaluated": 240,
+    "accepted": 95,
+    "top": [
+      {
+        "from": 24,
+        "entry": 2,
+        "foot": "L",
+        "pose_mm": 118.8,
+        "velocity": 2.618,
+        "offset_mm": 102.7,
+        "unlocked_mm": 296.5,
+        "score": 0.33533,
+        "mirrored": false
+      },
+      {
+        "from": 2,
+        "entry": 3,
+        "foot": "L",
+        "pose_mm": 181.0,
+        "velocity": 2.992,
+        "offset_mm": 105.1,
+        "unlocked_mm": 148.9,
+        "score": 0.35625,
+        "mirrored": false
+      },
+      {
+        "from": 12,
+        "entry": 2,
+        "foot": "R",
+        "pose_mm": 137.6,
+        "velocity": 2.95,
+        "offset_mm": 107.5,
+        "unlocked_mm": 299.5,
+        "score": 0.36563,
+        "mirrored": true
+      }
+    ],
+    "windows": [
+      [
+        1,
+        1,
+        1,
+        2,
+        3,
+        "L",
+        false
+      ],
+      [
+        2,
+        2,
+        2,
+        3,
+        3,
+        "L",
+        false
+      ],
+      [
+        3,
+        3,
+        4,
+        4,
+        3,
+        "L",
+        false
+      ],
+      [
+        5,
+        5,
+        7,
+        5,
+        3,
+        "L",
+        false
+      ],
+      [
+        8,
+        8,
+        8,
+        2,
+        3,
+        "R",
+        true
+      ],
+      [
+        12,
+        12,
+        13,
+        2,
+        3,
+        "R",
+        true
+      ],
+      [
+        14,
+        14,
+        14,
+        3,
+        3,
+        "R",
+        true
+      ],
+      [
+        15,
+        15,
+        16,
+        4,
+        3,
+        "R",
+        true
+      ],
+      [
+        17,
+        17,
+        19,
+        5,
+        3,
+        "R",
+        true
+      ],
+      [
+        20,
+        20,
+        20,
+        2,
+        3,
+        "L",
+        false
+      ],
+      [
+        24,
+        24,
+        24,
+        2,
+        3,
+        "L",
+        false
+      ]
+    ],
+    "raw_start_average_mm": 493.9
+  },
+  "Jog>FrontFlipB": {
+    "source": "RunCMU",
+    "target": "ScissorFlip",
+    "evaluated": 240,
+    "accepted": 95,
+    "top": [
+      {
+        "from": 1,
+        "entry": 1,
+        "foot": "L",
+        "pose_mm": 221.9,
+        "velocity": 2.095,
+        "offset_mm": 169.0,
+        "unlocked_mm": 73.2,
+        "score": 0.3776,
+        "mirrored": false
+      },
+      {
+        "from": 24,
+        "entry": 1,
+        "foot": "L",
+        "pose_mm": 230.3,
+        "velocity": 2.379,
+        "offset_mm": 162.1,
+        "unlocked_mm": 56.4,
+        "score": 0.38409,
+        "mirrored": false
+      },
+      {
+        "from": 8,
+        "entry": 1,
+        "foot": "R",
+        "pose_mm": 184.9,
+        "velocity": 4.422,
+        "offset_mm": 92.3,
+        "unlocked_mm": 149.9,
+        "score": 0.39039,
+        "mirrored": true
+      }
+    ],
+    "windows": [
+      [
+        1,
+        1,
+        2,
+        1,
+        3,
+        "L",
+        false
+      ],
+      [
+        3,
+        3,
+        4,
+        5,
+        3,
+        "L",
+        false
+      ],
+      [
+        8,
+        8,
+        8,
+        1,
+        3,
+        "R",
+        true
+      ],
+      [
+        12,
+        13,
+        14,
+        1,
+        3,
+        "R",
+        true
+      ],
+      [
+        15,
+        15,
+        16,
+        5,
+        3,
+        "R",
+        true
+      ],
+      [
+        20,
+        20,
+        20,
+        1,
+        3,
+        "L",
+        false
+      ],
+      [
+        24,
+        24,
+        24,
+        1,
+        3,
+        "L",
+        false
+      ]
+    ],
+    "raw_start_average_mm": 501.4
+  },
+  "Walk>FrontFlip": {
+    "source": "Walk_Fwd",
+    "target": "JogToFlip",
+    "evaluated": 400,
+    "accepted": 265,
+    "top": [
+      {
+        "from": 27,
+        "entry": 3,
+        "foot": "R",
+        "pose_mm": 215.7,
+        "velocity": 4.006,
+        "offset_mm": 4.7,
+        "unlocked_mm": 340.6,
+        "score": 0.43726,
+        "mirrored": true
+      },
+      {
+        "from": 7,
+        "entry": 3,
+        "foot": "L",
+        "pose_mm": 217.5,
+        "velocity": 4.026,
+        "offset_mm": 3.1,
+        "unlocked_mm": 339.4,
+        "score": 0.43838,
+        "mirrored": false
+      },
+      {
+        "from": 28,
+        "entry": 3,
+        "foot": "R",
+        "pose_mm": 220.5,
+        "velocity": 3.925,
+        "offset_mm": 26.4,
+        "unlocked_mm": 310.3,
+        "score": 0.43934,
+        "mirrored": true
+      }
+    ],
+    "windows": [
+      [
+        1,
+        1,
+        1,
+        5,
+        3,
+        "R",
+        true
+      ],
+      [
+        2,
+        4,
+        5,
+        2,
+        3,
+        "L",
+        false
+      ],
+      [
+        6,
+        7,
+        11,
+        3,
+        3,
+        "L",
+        false
+      ],
+      [
+        12,
+        13,
+        16,
+        4,
+        3,
+        "L",
+        false
+      ],
+      [
+        17,
+        20,
+        23,
+        5,
+        3,
+        "L",
+        false
+      ],
+      [
+        24,
+        25,
+        25,
+        2,
+        3,
+        "R",
+        true
+      ],
+      [
+        26,
+        27,
+        31,
+        3,
+        3,
+        "R",
+        true
+      ],
+      [
+        32,
+        33,
+        36,
+        4,
+        3,
+        "R",
+        true
+      ],
+      [
+        37,
+        40,
+        40,
+        5,
+        3,
+        "R",
+        true
+      ]
+    ],
+    "raw_start_average_mm": 265.6
+  },
+  "Walk>FrontFlipB": {
+    "source": "Walk_Fwd",
+    "target": "ScissorFlip",
+    "evaluated": 400,
+    "accepted": 265,
+    "top": [
+      {
+        "from": 27,
+        "entry": 1,
+        "foot": "R",
+        "pose_mm": 127.1,
+        "velocity": 2.83,
+        "offset_mm": 116.0,
+        "unlocked_mm": 65.7,
+        "score": 0.27416,
+        "mirrored": true
+      },
+      {
+        "from": 7,
+        "entry": 1,
+        "foot": "L",
+        "pose_mm": 126.5,
+        "velocity": 2.865,
+        "offset_mm": 118.0,
+        "unlocked_mm": 63.7,
+        "score": 0.27476,
+        "mirrored": false
+      },
+      {
+        "from": 26,
+        "entry": 1,
+        "foot": "R",
+        "pose_mm": 121.7,
+        "velocity": 3.042,
+        "offset_mm": 103.6,
+        "unlocked_mm": 89.6,
+        "score": 0.27676,
+        "mirrored": true
+      }
+    ],
+    "windows": [
+      [
+        1,
+        7,
+        10,
+        1,
+        3,
+        "L",
+        false
+      ],
+      [
+        11,
+        11,
+        12,
+        2,
+        3,
+        "L",
+        false
+      ],
+      [
+        13,
+        13,
+        18,
+        3,
+        3,
+        "L",
+        false
+      ],
+      [
+        19,
+        19,
+        19,
+        4,
+        3,
+        "L",
+        false
+      ],
+      [
+        20,
+        27,
+        30,
+        1,
+        3,
+        "R",
+        true
+      ],
+      [
+        31,
+        31,
+        33,
+        2,
+        3,
+        "R",
+        true
+      ],
+      [
+        34,
+        34,
+        38,
+        3,
+        3,
+        "R",
+        true
+      ],
+      [
+        39,
+        39,
+        39,
+        4,
+        3,
+        "R",
+        true
+      ],
+      [
+        40,
+        40,
+        40,
+        1,
+        3,
+        "L",
+        false
+      ]
+    ],
+    "raw_start_average_mm": 252.4
+  },
+  "Back>BackFlip": {
+    "source": "Walk_Bwd",
+    "target": "BackFlip",
+    "evaluated": 400,
+    "accepted": 208,
+    "top": [
+      {
+        "from": 23,
+        "entry": 1,
+        "foot": "R",
+        "pose_mm": 93.7,
+        "velocity": 4.352,
+        "offset_mm": 145.7,
+        "unlocked_mm": 126.6,
+        "score": 0.31376,
+        "mirrored": false
+      },
+      {
+        "from": 24,
+        "entry": 1,
+        "foot": "R",
+        "pose_mm": 92.6,
+        "velocity": 4.373,
+        "offset_mm": 139.9,
+        "unlocked_mm": 136.8,
+        "score": 0.31413,
+        "mirrored": false
+      },
+      {
+        "from": 22,
+        "entry": 1,
+        "foot": "R",
+        "pose_mm": 98.5,
+        "velocity": 4.393,
+        "offset_mm": 150.6,
+        "unlocked_mm": 121.3,
+        "score": 0.32005,
+        "mirrored": false
+      }
+    ],
+    "windows": [
+      [
+        1,
+        3,
+        10,
+        1,
+        3,
+        "L",
+        true
+      ],
+      [
+        17,
+        23,
+        30,
+        1,
+        3,
+        "R",
+        false
+      ],
+      [
+        37,
+        39,
+        40,
+        1,
+        3,
+        "L",
+        true
+      ]
+    ],
+    "raw_start_average_mm": 271.1
+  }
+}
