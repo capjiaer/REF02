@@ -2,7 +2,7 @@
 
 用同一套按键，把同一个动作交给不同身体，直接在 Godot 里试手感。主工程沿用公司版庭院、中文编号和衔接规则，演员换成三套独立绑定的成人灰模。默认白龙娘保留角和小翼，隐藏尾巴、头发和眼部装饰。
 
-**[公司庭院](公司庭院.cmd)　[动作搭配](动作搭配.cmd)　[试玩路线](docs/明早试玩.md)　[中文动作目录](动作目录.md)　[整合与验证](docs/REF02整合.md)**
+**[公司庭院](公司庭院.cmd)　[动作搭配](动作搭配.cmd)　[试玩路线](docs/明早试玩.md)　[五档身高实机对照](docs/预览/身高对照.mp4)　[身高实测表](docs/身高实测.md)　[中文动作目录](动作目录.md)　[整合与验证](docs/REF02整合.md)**
 
 ![公司庭院实机画面](docs/预览/公司庭院.png)
 
@@ -22,6 +22,7 @@ godot --path godot -- --office
 | 贴墙跳 | 按 3，冲向蓝墙，快到墙面或已贴住时按空格。空中按 F 抓墙，接着按 W 向上爬。斜跳时可沿墙移动 |
 | 低通道 | 4 号用 C 蹲行，5 号用 Z 匍匐。用 `[` 和 `]` 到外侧，试空格起跳接 F 登顶 |
 | 对比身高 | 在庭院空旷处站稳，PgUp / PgDn 切换 120、135、150、165、180 厘米，Home 恢复角色原身高，T 换角色 |
+| 跨阶与登台 | 按 F10 到同一级 60 厘米台阶，按 F 比较迈步和扶沿。按 F7 到 1.60 米高台，直接够不到时可先跳再按 F |
 | 切换与回看 | F5 切换庭院和本地场，0 重试庭院站点。Tab 慢放，P 暂停，逗号和句号逐帧，K 在本机留截图和动作记录 |
 
 按 **H** 切换提示。**Esc** 先释放鼠标，单击回到跟随视角。**试玩.cmd** 从本地训练场开始，**公司动作.cmd** 从公司片段检视进入。编辑器导入 [godot/project.godot](godot/project.godot) 后按 F5 运行，场地和角色会在运行时装配。
@@ -56,11 +57,13 @@ godot --path godot -- --office
 .\tools\motion.ps1 motions
 .\tools\motion.ps1 actions
 .\tools\motion.ps1 views
+.\tools\motion.ps1 heights
 ```
 
-- `test` 核验 [165 项输入摘要](assets/inputs.sha256) 和动作索引，运行控制器与蒙皮检查。日志在 `build/logs/`，逐帧结果在 `build/validation/`。
+- `test` 核验 [165 项输入摘要](assets/inputs.sha256) 和动作索引，运行控制器与蒙皮检查。日志在 `build/logs/`，逐帧结果在 `build/validation/`。结束后可在 `build/validation/height_summary.md` 查看本机的身高实测表。
 - `motions` 保留现有体型，重新烘焙、验证并发布动作。改了骨架、身体部件或蒙皮时用 `build` 全量构建。两种流程都在 `build/staging/` 隔离生成，发布前检查源文件。手工雕改请另存副本。
 - `actions` 把烘焙结果挂回可编辑的 Blender 副本。新克隆先运行 `motions` 生成中间文件，再运行 `actions`。三种体型的副本位于 `build/actions/`。
 - `views` 生成四套三视图和带等比例底图的参考工程，位于 `build/views/`。也可双击 [三视图.cmd](三视图.cmd)。两种副本都生成后运行 `python tools/check_outputs.py` 复核。
+- `heights` 用 Godot 和带 libx264 的 FFmpeg 录制五档身高的同步对照。结果在 `build/preview/heights/motion-lab.mp4`，也可以直接[看现成录像](docs/预览/身高对照.mp4)。
 
 继续开发先看 [项目接续](docs/项目接续.md)。[原版片段与接触解算](docs/动作与验证.md) 记录本地来源与旧版对照数据。不同素材有各自的授权、署名与使用限制，发布前请查阅 [主工程鸣谢](godot/素材鸣谢.md) 和 [样本库来源](catalog/来源与验证.md)。

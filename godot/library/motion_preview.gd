@@ -37,6 +37,7 @@ var _fraction:=0.
 var _sk:Skeleton3D
 var _hips:int
 var _look:=Vector3.ZERO
+var _headroom:=0.
 
 func _ready() -> void:
     size=Vector2i(720,750)
@@ -140,6 +141,15 @@ func replay() -> void:
     runner.footwork.enabled=(family=="strafe" or (family=="side" and mode==3)
         or (family=="turn" and mode==1) or (family=="sneak" and mode!=0))
     runner.reset_player()
+    # Scale the body, but keep the fixed, metre-based flip trajectory
+    # inside the frame. Use the same stable lens for the A/B versions.
+    _headroom=0.
+    if family in ["front","back","links"]:
+        var path:PackedVector3Array=runner._anim.get_animation(&"ref_044").get_meta("trajectory")
+        var peak:=0.
+        for p in path:peak=maxf(peak,p.y)
+        _headroom=peak*maxf(0.,1.-runner.fit.ratio)
+        if family=="back":_headroom+=.12*runner.body_scale
     # Force a fresh contact before sending the first discrete action.
     _add(.08)
     match family:
@@ -254,7 +264,8 @@ func _frame(dt:float) -> void:
     var hips:=_sk.to_global(_sk.get_bone_global_pose(_hips).origin)
     anchor.x=lerpf(anchor.x,hips.x,.72)
     anchor.z=lerpf(anchor.z,hips.z,.72)
-    anchor.y=h*height
+    var pad:=0. if jumping else _headroom
+    anchor.y=h*height+pad*.5
     if family=="crawl" and runner._pose==runner.PRONE:
         anchor.y=.47*height
     if _snap:
@@ -266,7 +277,7 @@ func _frame(dt:float) -> void:
     if long_tail and family in ["front","roll","links"]:
         span=3.48 if family!="roll" else 3.22
     if jumping:span=maxf(span,3.62)
-    camera.size=span*height/zoom
+    camera.size=(span*height+pad)/zoom
     camera.position=_look+Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))*6.
     camera.look_at(_look)
     floor_mat.set_shader_parameter("center",Vector2(_look.x,_look.z))

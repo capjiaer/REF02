@@ -11,7 +11,7 @@ var motion_menu:=preload("res://library/motion_menu.gd").new()
 
 func _title() -> void:
     get_window().title = "动作训练场 · %s · %d 段 · F4 动作搭配与预览" % [("原外观" if Avatar.detailed else "统一灰模")+(" · 鳞尾" if Avatar.with_tail else " · 无尾"), $Studio.names.size()]
-    if $Arena.office:get_window().title="REF02 公司庭院 · 动作衔接版 · "+get_window().title
+    if $Arena.office:get_window().title="REF02 公司庭院 · 多身高衔接版 · "+get_window().title
 
 func switch_course() -> void:
     if $Studio.active or motion_menu.visible:return

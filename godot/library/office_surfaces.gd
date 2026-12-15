@@ -1,6 +1,7 @@
 extends RefCounted
 ## Bind REF02's measured routes to the fitted rigs. The same donor solver
 ## handles a wall of any depth, the end of a staircase and an open lintel.
+const Contact=preload("res://library/links/surface_contact.gd")
 const Terrain=preload("res://library/links/terrain.gd")
 const Path=preload("res://library/links/surface_path.gd")
 const CLIPS:={&"StepUp":&"ref_062",&"LedgeUp":&"ref_063",&"ReachUp":&"ref_064",&"Vault":&"ref_034",&"Mantle":&"ref_042"}
@@ -128,7 +129,7 @@ func _base_pos(u:float) -> Vector3:
         return Path.point(&"Mantle",terrain.origin,terrain.finish,terrain.top.y,u)
     return terrain.position_at(u)
 
-func _height(section:Array,offset:float) -> float:
+func _height(section:Array,offset:float,gap:=.009) -> float:
     # Local +Z faces the leading edge. Each slice stores the lowest skinned
     # vertex at that depth, including the fingers and toe tips.
     var cell:float=_profile.step_mm
@@ -138,7 +139,7 @@ func _height(section:Array,offset:float) -> float:
     if start>end:return y
     var bottom:=99999.
     for j in range(start,end+1):bottom=minf(bottom,section[j])
-    return maxf(y,terrain.top.y+.009-bottom*.001*size_factor)
+    return maxf(y,terrain.top.y+gap-bottom*.001*size_factor)
 
 func _prepare(a) -> bool:
     failed_at=""
@@ -148,6 +149,10 @@ func _prepare(a) -> bool:
     _profile=take.get_meta("obstacle_profile")
     var raw:Array=_profile.frames
     _sample_first=mini(raw.size()-2,roundi((raw.size()-1)*terrain.entry_phase))
+    var contact:=Contact.new()
+    var duration:=get_value(terrain.kind,"duration",take.length)
+    var assisted:=contact.prepare(terrain,_profile,size_factor,_sample_first,duration)
+    if assisted:_sample_first=contact.entry
     var count:=raw.size()-_sample_first
     var heading:=-terrain.normal
     if not Terrain.supported(a,terrain.finish,heading):return false
@@ -157,7 +162,7 @@ func _prepare(a) -> bool:
     _arc.clear()
     for i in count:
         var u:=i/float(count-1)
-        var p:=_base_pos(u)
+        var p:=contact.point(_sample_first+i) if assisted else _base_pos(u)
         var section:Array=raw[_sample_first+i]
         var z:float=(p-terrain.top).dot(heading)
         var lift:=maxf(0.,_height(section,z)-p.y)
@@ -187,11 +192,16 @@ func _prepare(a) -> bool:
         # Test both supports. A trailing foot can still be close to the
         # ground while the leading hand is already above the far surface.
         var floor_y:float=terrain.base_y+.004-float(raw[_sample_first+i].slice(1).min())*.001*size_factor
-        var required:=maxf(floor_y,_height(raw[_sample_first+i],z))
-        # Account for the gap between 60 Hz neighbouring samples.
+        var frame:=_sample_first+i
+        var gripping:=assisted and contact.near_support(frame)
+        var gap:=.003 if gripping else .009
+        var required:=maxf(floor_y,_height(raw[frame],z,gap))
+        # During support the supporting limb's vertical velocity cancels the root's.
         if i>0 and i<count-1:
-            for j in [i-1,i+1]:
-                required=maxf(required,_height(raw[_sample_first+j],z)-.020)
+            for n in [frame-1,frame+1]:
+                var travel:=.020
+                if gripping:travel=maxf(travel,contact.support_travel(frame,n))
+                required=maxf(required,_height(raw[n],z,gap)-travel)
         p.y=maxf(p.y,required)
         _arc[i]=p
     # A bounded envelope smooths the support switch without cutting corners
@@ -204,7 +214,11 @@ func _prepare(a) -> bool:
     for k in 2:
         var copy:=_arc.duplicate()
         for i in range(1,count-1):
-            _arc[i].y=maxf(copy[i].y,(copy[i-1].y+2.*copy[i].y+copy[i+1].y)*.25)
+            # The stored support path already cancels the moving sole
+            # or palm. A second low-pass filter lifts it off the surface.
+            var f:=_sample_first+i
+            var weight:=.06 if assisted and f>=contact.first and f<=contact.last else .25
+            _arc[i].y+=maxf(0.,copy[i-1].y+copy[i+1].y-2.*copy[i].y)*weight
     if _arc[0].distance_to(terrain.origin)>.18 or _arc[-1].distance_to(terrain.finish)>.065:
         failed_at="落脚高差 %s / %s"%[_arc[0]-terrain.origin,_arc[-1]-terrain.finish]
         return false

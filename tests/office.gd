@@ -44,6 +44,8 @@ func tick(k:=0,z:=0,s:=false,x:=0):
     var name:String=a._anim.current_animation
     seen[name]=true
     if not out:return
+    if name in ["ref_062","ref_063"]:
+        info.pressure.append([info.frames,a._anim.current_animation_position*60.])
     var record:=PackedVector3Array()
     if not info.clips.has(name):info.clips[name]=info.frames
     if info.events.is_empty() or info.events[-1][1]!=name:info.events.append([info.frames,name])
@@ -75,7 +77,7 @@ func start(lane:int,episode:String,record:=true):
     hold(.08)
     seen.clear()
     if not save or not record:return
-    info={"name":"court_"+episode,"hz":hz,"frames":0,"ratio":a.fit.ratio,"height":a.fit.height,"clips":{},"events":[]}
+    info={"name":"court_"+episode,"hz":hz,"frames":0,"ratio":a.fit.ratio,"height":a.fit.height,"clips":{},"events":[],"pressure":[]}
     out=FileAccess.open(folder+"/"+id+"."+info.name+".bin",FileAccess.WRITE)
 
 func wall_jumps(prefix:=""):
@@ -182,6 +184,7 @@ func sizes():
             tick(button)
             hold(1.09)
             expect(a._pose==a.HEIGHT,"出通道起身")
+        platforms(prefix)
         stop()
         print("SIZE ",id," ",cm," jump=",snappedf(apex,.001)," failures=",errors)
     start(1,"size_restore",false)
@@ -264,15 +267,29 @@ func real_course():
     start(10,"stairs",false)
     hold(5.4,-1)
     expect(a.position.y>1.22 and "jump_air" not in seen and a.surfaces.stairs.count>=3,"连续上楼梯")
+    platforms()
+    stop()
+
+func platforms(prefix:=""):
     for lane in [11,12,14]:
-        start(lane,"rise"+str(lane))
-        tick(KEY_F)
-        hold(1.72)
-        var clip:String={11:"ref_064",12:"ref_063",14:"ref_062"}[lane]
+        start(lane,prefix+"rise"+str(lane))
         var height:float={11:1.6,12:.84,14:1.2}[lane]
-        expect(clip in seen and absf(a.position.y-height)<.02 and a.is_on_floor(),"跨阶或登顶")
+        var rise:float=height-(.6 if lane==14 else 0.)
+        var clip:="ref_062" if rise<=.64*a.fit.ratio else "ref_063" if rise<=1.32*a.fit.ratio else "ref_064"
+        var needs_jump:bool=rise>2.12*a.fit.ratio
+        tick(KEY_F)
+        if needs_jump:
+            hold(.33)
+            expect(a.is_on_floor() and not a.surfaces.active and a.position.y<.01,"站立时抓住过高的台沿")
+            tick(KEY_SPACE)
+            hold(.26)
+            expect(not a.is_on_floor() and a.position.y>.20 and a.air_link.armed,"高台前跳跃被挡住")
+            tick(KEY_F)
+        hold(1.72)
+        var entered:bool=clip in seen if not needs_jump else ("ref_064" in seen or "ref_063" in seen)
+        expect(entered and absf(a.position.y-height)<.02 and a.is_on_floor(),"跨阶或登顶")
     for lane in [16,17]:
-        start(lane,"jump"+str(lane))
+        start(lane,prefix+"jump"+str(lane))
         tick(KEY_SPACE)
         hold(.26)
         expect(not a.is_on_floor() and a.position.y>.20 and a.air_link.armed,"F 之前必须已离地")
@@ -280,7 +297,6 @@ func real_course():
         hold(1.82)
         expect("ref_017" in seen and ("ref_064" in seen or "ref_063" in seen or "ref_062" in seen),"空中接翻越")
         expect(a.is_on_floor() and absf(a.position.y-(1.42 if lane==16 else .87))<.025,"通道顶板")
-    stop()
 
 func run():
     scene=load("res://main.tscn").instantiate()

@@ -94,7 +94,12 @@ def bake(body,path,verify=False):
             clip['samplers'].append(dict(input=clock,output=output,interpolation='LINEAR'))
         poses=sequence(r,name,frames,surface)
         if name in obstacle_profile.CLIPS:
-            transfers[name]=obstacle_profile.profile(surface.part,(surface.skin(p) for p in poses))
+            support=None
+            if name=='ref_063':
+                support=surface.hands['l']
+            elif name=='ref_062':
+                support=np.flatnonzero(np.isin(surface.joint,('foot_r','ball_r','ball_leaf_r')))
+            transfers[name]=obstacle_profile.profile(surface.part,(surface.skin(p) for p in poses),support)
         assert len(poses)==frames, (name,len(poses),frames)
         surface.extend_reach(reach,name,poses)
         if verify:

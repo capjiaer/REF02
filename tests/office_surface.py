@@ -29,13 +29,58 @@ DIMENSIONS={f'h{cm}_{name}':boxes for cm in SIZES
             for name,boxes in {'wall':[WALL],'angle':[WALL],'bar':[BAR],
                                'run':[],'duck':HIGH,'crawl':LOW,
                                'dash':[WALL],'step':[WALL],'flush':[WALL],
-                               'rail':[BAR],'rail_brake':[BAR],'lintel':HIGH,'low':LOW}.items()}
+                               'rail':[BAR],'rail_brake':[BAR],'lintel':HIGH,'low':LOW,
+                               **{n:BOXES[n] for n in ('rise11','rise12','rise14','jump16','jump17')}}.items()}
+
+
+def support_window(info, station, hand, joint):
+    """Check the actual rendered source phases, independently of path targets."""
+    if station not in ('rise11','rise12','rise14','jump16','jump17'):
+        return None
+    clips = info['clips']
+    if 'ref_063' in clips:
+        limb = 'palm_l'
+        mask = hand & np.char.endswith(joint, '_l')
+        first, last = 11, 19
+    elif 'ref_062' in clips:
+        limb = 'sole_r'
+        mask = np.isin(joint, ['foot_r','ball_r','ball_leaf_r'])
+        first, last = (23 if 'ref_017' in clips else 16), 27
+    else:
+        assert 'ref_064' in clips, (info['name'], clips)
+        return None
+    window = set(n for n, phase in info['pressure'] if first-.001 <= phase <= last+.001)
+    minimum = 14 if limb == 'palm_l' else 6 if first == 23 else 17
+    assert len(window) >= minimum, (info['name'], limb, len(window))
+    # Step 14 ends on the second tread counting up from the ground.
+    target = BOXES[station][-2 if station == 'rise14' else 0]
+    return limb, np.flatnonzero(mask), window, target
+
+
+def sample_support(points, box):
+    # Touching a vertical face does not count as supporting weight on top.
+    low, high = box
+    inside = ((points[:,0] >= low[0]) & (points[:,0] <= high[0]) &
+              (points[:,2] >= low[2]) & (points[:,2] <= high[2]))
+    assert inside.any(), 'The entire support missed the top face'
+    return (float(points[inside,1].min())-high[1])*1000., points[:,[0,2]].mean(0)
+
+
+def support_result(label, limb, samples):
+    gaps, centres = zip(*samples)
+    span = np.linalg.norm(np.ptp(np.stack(centres), axis=0))*1000.
+    assert min(gaps) >= -3. and max(gaps) <= 15. and span <= 6., (label, limb, min(gaps), max(gaps), span)
+    return dict(limb=limb, samples=len(gaps), gap_mm=round(max(gaps),3),
+                span_mm=round(float(span),3))
 
 
 def evaluate(model, name, stride=1):
     info, frames=model.capture('court_'+name)
     use=np.isin(model.parts, ['Mannequin','Eyes','Horns','Wings'])
     joint, part = model.joint[use], model.parts[use]
+    lane = name[5:] if name in DIMENSIONS else name
+    support = support_window(info, lane, model.arms[use], joint) if stride == 1 else None
+    samples = []
     score=999.
     worst=None
     # Keep exactly the visible layout from this suite. The optional tail
@@ -48,6 +93,11 @@ def evaluate(model, name, stride=1):
     turns=measure_turn(visible_names,angles,[])
     for i in range(0,len(frames),16*stride):
         xyz=model.skin(frames[i:i+16*stride:stride])[:,use]
+        if support:
+            limb, selected, window, target = support
+            for j, points in enumerate(xyz):
+                if i+j in window:
+                    samples.append(sample_support(points[selected], target))
         closest=xyz[:,:,1].copy()
         for low,high in (DIMENSIONS[name] if name in DIMENSIONS else BOXES[name]):
             gap=np.maximum(low[0]-xyz[:,:,0],xyz[:,:,0]-high[0])
@@ -62,7 +112,10 @@ def evaluate(model, name, stride=1):
             worst=[round(minimum*1000.,2),t,str(part[v]),str(joint[v]),clip]
             score=minimum
     print('OFFICE_SKIN',model.id,name,len(frames),worst,turns,flush=True)
-    return dict(profile=model.id,station=name,frames=len(frames),minimum=worst,turn=turns)
+    row = dict(profile=model.id,station=name,frames=len(frames),minimum=worst,turn=turns)
+    if support:
+        row['support'] = support_result((model.id, name), support[0], samples)
+    return row
 
 
 def main(stride=1, ids=('dragonkin','woman','man'), names=BOXES):
@@ -76,6 +129,11 @@ def main(stride=1, ids=('dragonkin','woman','man'), names=BOXES):
     bad=[r for r in rows if not r['minimum'] or r['minimum'][0]<-3.0 or r['turn'][0]>50.]
     if bad:
         raise AssertionError(f'Office contact or discontinuity, mm / deg per 120 Hz tick: {bad}')
+    for limb in ('palm_l', 'sole_r'):
+        group = [r['support'] for r in rows if r.get('support', {}).get('limb') == limb]
+        if group:
+            print('OFFICE_CONTACT', limb, len(group), 'max gap (mm)', max(r['gap_mm'] for r in group),
+                  'max span (mm)', max(r['span_mm'] for r in group))
     print('OFFICE_SKIN_OK',sum(row['frames'] for row in rows),'samples',flush=True)
     return rows
 

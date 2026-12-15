@@ -57,18 +57,28 @@ func reset(lane:=1):
 
 func benches_for_safe_exits():
     # The courtyard's 1.54 m treads cannot support a whole shoulder roll.
-    # Test two wide supports inside the existing court's walkable radius.
-    for n in 2:
+    # Keep the .50 and 1.60 m benches to check the same world geometry
+    # at every height. The .36 and 1.30 m pair is in reach of all bodies
+    # and lets even the shortest enter both source actions on foot.
+    for n in 4:
         var platform:=StaticBody3D.new()
         var shape:=CollisionShape3D.new()
         var box:=BoxShape3D.new()
-        box.size=Vector3(6.,[.50,1.60][n],5.8)
+        box.size=Vector3(6.,[.50,1.60,.36,1.30][n],5.8)
         shape.shape=box
         platform.add_child(shape)
-        platform.position=Vector3(-6.+12.*n,box.size.y*.5,14.9)
+        platform.position=Vector3([-6.,6.,-12.4,12.4][n],box.size.y*.5,14.9)
         platform.set_meta("station","Platform")
         lab.add_child(platform)
         benches.append(platform)
+
+func approach_bench(n:int):
+    reset()
+    a.position=Vector3(benches[n].position.x,.003,10.94)
+    a._yaw=PI
+    a._facing=Vector3.BACK
+    a._model.rotation.y=0.
+    hold(.09)
 
 func start(kind:StringName,target:int):
     if kind==&"Vault":
@@ -76,12 +86,8 @@ func start(kind:StringName,target:int):
         hold(.31,-1,true)
         step(KEY_F,-1,true)
     elif kind in [&"Mantle",&"StepUp"]:
-        reset()
-        a.position=Vector3(benches[int(kind==&"Mantle")].position.x,.003,10.94)
-        a._yaw=PI
-        a._facing=Vector3.BACK
-        a._model.rotation.y=0.
-        hold(.09)
+        var pair:=2 if a.fit.override_m>0. else 0
+        approach_bench(pair+int(kind==&"Mantle"))
         step(KEY_F)
     else:
         reset(3 if target==KEY_F else 1)
@@ -199,6 +205,27 @@ func strides():
     hold(2.2,-1,true)
     check(a.speed_mps>4. and a.is_on_floor(),"滚翻未接续跑")
 
+func fixed_platforms():
+    # The same 50 cm step must use the hands for shorter actors. A 1.60 m
+    # lip that is out of reach must still be accessible after taking off.
+    label="固定 50 厘米台阶"
+    approach_bench(0)
+    step(KEY_F)
+    var clip:="ref_062" if .50<=.64*a.fit.ratio else "ref_063"
+    hold(1.3)
+    check(clip in events and a.is_on_floor() and absf(a.position.y-.50)<.02,"迈步或扶沿登台判断不符")
+    label="固定 160 厘米高台"
+    approach_bench(1)
+    step(KEY_F)
+    if 1.60>2.12*a.fit.ratio:
+        hold(.32)
+        check(a.position.y<.01 and not a.surfaces.active,"从地面抓住过高的台沿")
+        step(KEY_SPACE)
+        hold(.26)
+        step(KEY_F)
+    hold(1.75)
+    check(("ref_064" in events or "ref_063" in events) and a.is_on_floor() and absf(a.position.y-1.60)<.02,"高台登顶")
+
 func blocked_routes():
     # Never pass an impossible request to the next stance or action.
     label="越栏后背对矮栏，不可后翻撞栏"
@@ -259,18 +286,17 @@ func run():
                 reset()
                 check(a.fit.set_at_rest(a,h),"无法设置身高")
                 id=lab.body.get_meta("profile")+" "+str(roundi(h*100.))
-                for kind in SOURCE:
-                    for button in a.ref_links.FLOW.MORE.get(kind,[]):
-                        fire(kind,button)
-                    for dest in a.ref_links.RULES.finishes.get(kind,{}).get("to",[]):
-                        fire(kind,a.ref_links.TARGET.find_key(StringName(dest)))
+                chains()
                 strides()
+                blocked_routes()
+                fixed_platforms()
             reset()
             a.fit.set_at_rest(a,0.)
         else:
             chains()
             strides()
             blocked_routes()
+    check(cases==(810 if "sizes" in OS.get_cmdline_user_args() else 162),"衔接组合数量不符")
     print("FLOW_RESULT hz=",hz," pairs=",cases," checks=",count," failures=",bad)
     if not bad:print("SEQUENCES_OK")
     quit(int(bad>0))

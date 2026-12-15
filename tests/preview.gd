@@ -80,7 +80,7 @@ func test_episode(line:Array,n:int,variant:int) -> void:
     data[family]=line[n][0]
     pr.select(family,data,variant)
     var seen:={}
-    var label:="%s / %s / %s / %d"%[pr.profile,family,line[n][0],variant]
+    var label:="%s / %.2f / %s / %s / %d"%[pr.profile,a.fit.height,family,line[n][0],variant]
     var grounded:=false
     var visible_pose:=true
     for tick in roundi(pr.duration/dt):
@@ -100,6 +100,9 @@ func test_episode(line:Array,n:int,variant:int) -> void:
     expect(pr.runner.choices.selected[family]==line[n][0],label+" 选择未传入预览")
     if variant==0:
         var expected:String=CORE[family][n-3]
+        if family in ["direction","response"]:
+            if expected=="walk" and data.walk=="company":expected="ref_002"
+            if expected=="strafe_right" and data.strafe=="company":expected="ref_004"
         expect(expected in seen or (expected+"_r") in seen or (expected=="ref_013" and "ref_014" in seen),
             label+" 缺 "+expected+" "+str(seen.keys()))
     elif family=="links" and variant==2:
@@ -119,6 +122,38 @@ func test_episode(line:Array,n:int,variant:int) -> void:
         expect(("pivot_left" if n==3 else "ref_015") in seen,label+" 未原地转身")
     pr.advance(dt)
 
+func all_options():
+    for page in Choices.PAGES:
+        for line in page:
+            for n in range(3,line.size()):
+                for mode in maxi(1,pr.OPTIONS.get(line[0],[]).size()):
+                    test_episode(line,n,mode)
+
+func compare_heights(saved:Dictionary):
+    menu.set_physics_process(false)
+    for i in 3:
+        if i:key(KEY_T)
+        expect(scene.profile==i,"T 没有切换模型")
+        for size in a.fit.sizing.heights:
+            a.reset_player(1)
+            for t in 18:a._drive(dt,0,0,false)
+            if size==a.fit.sizing.heights[0]:key(KEY_HOME)
+            key(KEY_PAGEUP)
+            expect(is_equal_approx(a.fit.height,size),"场内身高设置失败")
+            var before_pos:Vector3=a.global_position
+            key(KEY_F4)
+            expect(menu.visible and pr.live and paused,"F4 没有开启预览")
+            expect(pr.profile==a._model.get_meta("profile"),"预览体型不匹配")
+            expect(is_equal_approx(pr.runner.fit.height,size),"预览尺寸未跟随角色")
+            all_options()
+            key(KEY_ESCAPE)
+            expect(not paused and not pr.live and a.choices.selected==saved and not FileAccess.file_exists(path),"取消预览改写了设置")
+            expect(before_pos.is_equal_approx(a.global_position) and is_equal_approx(size,a.fit.height),"场内位置或身高变化")
+            print("PREVIEW_SIZE ",pr.profile," ",roundi(size*100.)," total=",runs," errors=",bad)
+    expect(runs==1440,"预览组合不完整")
+    if not bad:print("PREVIEW_SIZES_OK episodes=",runs," checks=",cases)
+    quit(int(bad>0))
+
 func run():
     scene=load("res://main.tscn").instantiate()
     root.add_child(scene)
@@ -131,6 +166,9 @@ func run():
     var saved:Dictionary=a.choices.selected.duplicate()
     await physics_frame
     await physics_frame
+    if 'sizes' in OS.get_cmdline_user_args():
+        compare_heights(saved)
+        return
     key(KEY_F4)
     await physics_frame
     await physics_frame
@@ -170,11 +208,7 @@ func run():
         var before_time:float=a._anim.current_animation_position
         key(KEY_F4)
         expect(pr.profile==a._model.get_meta("profile"),"预览体型不匹配")
-        for page in Choices.PAGES:
-            for line in page:
-                for n in range(3,line.size()):
-                    for mode in maxi(1,pr.OPTIONS.get(line[0],[]).size()):
-                        test_episode(line,n,mode)
+        all_options()
         a.choices.company()
         var line=Choices.PAGES[1][-1]
         for mode in pr.OPTIONS.links.size():

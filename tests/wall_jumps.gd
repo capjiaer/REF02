@@ -10,6 +10,8 @@ var errors:=0
 var count:=0
 var label:=""
 var context:=""
+var roof_passes:=0
+var roof_blocks:=0
 var slowest:=0.
 var min_floor:=INF
 var max_lift:=0.
@@ -68,6 +70,46 @@ func attempt(h:float,lane:int,cs:int) -> void:
     last_contact=maxf(last_contact,toe)
     count+=1
 
+# A single lintel at 2.45 m admits the two shortest sizes, even next
+# to a solid wall. Remove it without resetting the actor or the input.
+func low_roof(h:float) -> void:
+    a.reset_player(3)
+    settle(.12)
+    for n in hz:
+        a._key=0
+        a._drive(dt,0,-1,true)
+    var start:Vector3=a.position
+    context="%s %.0f cm / %d Hz / lintel"%[label,h*100.,hz]
+    var roof:=StaticBody3D.new()
+    var shape:=CollisionShape3D.new()
+    var box:=BoxShape3D.new()
+    box.size=Vector3(3.,.10,3.)
+    shape.shape=box
+    roof.add_child(shape)
+    root.add_child(roof)
+    roof.global_position=start+Vector3.UP*2.50
+    await physics_frame
+    var permitted:=h<1.40
+    var rise:=0.
+    for n in roundi(.48*hz):
+        a._key=KEY_SPACE if n==0 else 0
+        a._drive(dt,0,-1,true)
+        rise=maxf(rise,a.position.y-start.y)
+    check(rise>.32 if permitted else rise<.005,"顶板下上升 %.3f m"%rise)
+    check(a._blocked<=0. if permitted else a._blocked>0.,"顶板判断错误")
+    roof.queue_free()
+    await physics_frame
+    if permitted:
+        roof_passes+=1
+        return
+    roof_blocks+=1
+    settle(.15)
+    check(a.is_on_floor() and absf(a.position.y-start.y)<.005 and a._takeoff<=0.,"移开顶板后自动补跳")
+    for n in roundi(.38*hz):
+        a._key=KEY_SPACE if n==0 else 0
+        a._drive(dt,0,-1,true)
+    check(a.position.y-start.y>.32 and a._blocked<=0.,"移开顶板后仍然吞跳")
+
 func run() -> void:
     lab=load("res://main.tscn").instantiate()
     root.add_child(lab)
@@ -86,8 +128,11 @@ func run() -> void:
             if not a.fit.set_at_rest(a,h):
                 check(false,"身高设置失败")
                 continue
+            await low_roof(h)
             for lane in [2,3,4,5]:
                 for cs in AT_CS:attempt(h,lane,cs)
+    check(roof_passes==6 and roof_blocks==9,"顶板用例有遗漏")
+    print("WALL_ROOF hz=%d clear=%d blocked=%d retries=%d"%[hz,roof_passes,roof_blocks,roof_blocks])
     check(count==1680,"起跳组合有遗漏")
     print("WALL_INPUT hz=%d count=%d launch=%.3fs min=%.3fmm lift=%.2fmm preflight=%.2fmm errors=%d"%[
         hz,count,slowest,min_floor*1000.,max_lift*1000.,last_contact*1000.,errors])

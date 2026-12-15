@@ -321,6 +321,10 @@ func position_at(t:float) -> Vector3:
     var pull:=smoothstep(.51,.98,phase)
     var grip:=top+normal*.371*scale
     p=origin.lerp(grip,weight).lerp(finish,pull)
+    # Keep the moving fingertips just outside the vertical face while
+    # the initial airborne pose blends into the two-handed reach.
+    if entering_from_air:
+        p+=normal*.022*smoothstep(0.,.049,u)*(1.-smoothstep(.049,.16,u))
     var gain:=clampf(1.-1.52*scale/maxf(.1,finish.y-origin.y),.07,.41)
     p.y=lerpf(origin.y,finish.y,gain*smoothstep(maxf(.12,entry_phase),.36,phase)+(1.-gain)*(.30*smoothstep(.34,.66,phase)+.70*smoothstep(.535,.93,phase)))
     # The leading leg extends during recovery. Get the feet up to the

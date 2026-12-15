@@ -10,12 +10,20 @@ CELL = 15
 LENGTH = 180
 
 
-def profile(parts, points):
+def profile(parts, points, support=None):
     # Horns and wing roots count. The articulated tail has its own panel
     # projection and is hidden by default. Hair is cosmetic.
     mask = np.isin(parts, ['Mannequin', 'Eyes', 'Horns', 'Wings'])
     frames = []
+    contact = []
     for pose in points:
+        # The donor rests on the left hand in ClimbUp_1m and on the
+        # right foot in StepUp. Include the skinned fingers or toes.
+        if support is not None:
+            patch = pose[support] * 1000.
+            contact.append([round(float(patch[:, 0].mean())),
+                            int(np.floor(patch[:, 1].min())),
+                            round(float(patch[:, 2].mean()))])
         yz = pose[mask, 1:] * 1000.
         bins = np.floor(yz[:, 1] / CELL).astype(int) + LENGTH // 2
         if bins.min() < 1 or bins.max() >= LENGTH-1:
@@ -27,4 +35,7 @@ def profile(parts, points):
         finite = np.where(lower < 32000)[0]
         section = np.interp(np.arange(first, end), finite, lower[finite])
         frames.append([int((first - LENGTH // 2)*CELL), *section.astype(int).tolist()])
-    return {'step_mm': CELL, 'frames': frames}
+    result = {'step_mm': CELL, 'frames': frames}
+    if contact:
+        result['support_mm'] = contact
+    return result

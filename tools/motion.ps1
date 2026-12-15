@@ -1,4 +1,4 @@
-param([ValidateSet('play','studio','company','office','mix','build','motions','test','editor','film','stunts','compare','sprints','views','actions')][string] $Mode='play')
+param([ValidateSet('play','studio','company','office','mix','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions')][string] $Mode='play')
 $ErrorActionPreference='Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'godot'
@@ -27,7 +27,7 @@ if ($Mode -ne 'actions') {
     $godot = Find-MotionTool 'godot.exe' 'Godot Engine\godot.windows.opt.tools.64.exe' $env:GODOT_EXE
 }
 $verify = $Mode -in @('test','build','motions')
-if ($verify -or $Mode -in @('film','stunts','compare','sprints','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
+if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
     New-Item -ItemType Directory -Path $logs -Force | Out-Null
 }
 if ($verify -or $Mode -in @('views','actions')) {
@@ -61,12 +61,14 @@ if ($verify) {
     foreach ($suite in @('smoke','optical','studio','review','company','preview')) {
         Invoke-LabGodot $suite @('--script',"../tests/$suite.gd",'--quit-after','600') ($suite.ToUpperInvariant() + '_OK')
     }
+    Invoke-LabGodot 'preview-sizes' @('--script','../tests/preview.gd','--quit-after','900','--','--office','sizes') 'PREVIEW_SIZES_OK'
     foreach ($hz in @('30','60','120')) {
         Invoke-LabGodot "choices-$hz" @('--script','../tests/choices.gd','--quit-after','900','--',$hz) 'CHOICES_OK'
         Invoke-LabGodot "office-response-$hz" @('--script','../tests/choices.gd','--quit-after','900','--',$hz,'--office') 'CHOICES_OK'
         Invoke-LabGodot "links-$hz" @('--script','../tests/links.gd','--quit-after','900','--',$hz,'--office') 'LINKS_OK'
         Invoke-LabGodot "support-$hz" @('--script','../tests/support.gd','--quit-after','900','--',$hz,'--office') 'SUPPORT_OK'
         Invoke-LabGodot "wall-jumps-$hz" @('--script','../tests/wall_jumps.gd','--quit-after','900','--',$hz,'--office') 'WALL_INPUT_OK'
+        Invoke-LabGodot "air-transfers-$hz" @('--script','../tests/air_transfers.gd','--quit-after','900','--',$hz,'--office') 'AIR_TRANSFER_OK'
         $courtArgs = @('--script','../tests/office.gd','--quit-after','900','--',$hz,'--office')
         if ($hz -eq '120') { $courtArgs += 'skin' }
         Invoke-LabGodot "office-$hz" $courtArgs 'OFFICE_OK'
@@ -84,6 +86,7 @@ if ($verify) {
     Invoke-LabBlender 'tests\office_surface.py' @('sizes')
     Invoke-LabBlender 'tests\ref_surface.py'
     Invoke-LabBlender 'tests\check_surface.py'
+    if ($Mode -eq 'test') { Invoke-LabBlender 'tools\height_report.py' }
     if ($Mode -in @('build','motions')) {
         $root = $checkout
         $project = Join-Path $root 'godot'
@@ -96,8 +99,8 @@ if ($verify) {
 } elseif ($Mode -eq 'views') {
     & (Join-Path $PSScriptRoot 'views.ps1') -Godot $godot -Project $project
     Invoke-LabBlender 'tools\references.py'
-} elseif ($Mode -in @('film','stunts','compare','sprints')) {
-    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints')
+} elseif ($Mode -in @('film','stunts','compare','sprints','heights')) {
+    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights')
 } elseif ($Mode -eq 'editor') {
     Start-Process -FilePath $godot -WorkingDirectory $project -ArgumentList '--editor --path .' -WindowStyle Normal
 } elseif ($Mode -eq 'company') {

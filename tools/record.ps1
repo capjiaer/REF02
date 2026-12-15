@@ -1,10 +1,11 @@
-# Invoked by motion.ps1 film, stunts, compare or sprints. Render only the project.
+# Invoked by motion.ps1 film, stunts, compare, sprints or heights. Render only the project.
 param(
     [Parameter(Mandatory=$true)][string] $Godot,
     [Parameter(Mandatory=$true)][string] $Project,
     [switch] $Stunts,
     [switch] $Compare,
-    [switch] $Sprints
+    [switch] $Sprints,
+    [switch] $Heights
 )
 $ErrorActionPreference = 'Stop'
 if ($env:FFMPEG_EXE) {
@@ -21,6 +22,7 @@ $preview = Join-Path (Split-Path -Parent $Project) 'build\preview'
 if ($Stunts) { $preview = Join-Path $preview 'stunts' }
 if ($Compare) { $preview = Join-Path $preview 'compare' }
 if ($Sprints) { $preview = Join-Path $preview 'sprints' }
+if ($Heights) { $preview = Join-Path $preview 'heights' }
 New-Item -ItemType Directory -Path $preview -Force | Out-Null
 $preview = (Get-Item -LiteralPath $preview).FullName
 $run = [Guid]::NewGuid().ToString('N')
@@ -31,8 +33,11 @@ $video = Join-Path $preview 'motion-lab.mp4'
 $stage = Join-Path $preview "motion-$run.mp4"
 New-Item -ItemType Directory -Path $frames | Out-Null
 Write-Host "Rendering Motion Lab to $frames"
-$scriptName = if ($Compare -or $Sprints) { 'drop_compare.gd' } else { 'showcase.gd' }
-$options = '--path . --borderless --position -4200,-3200 --disable-vsync --audio-driver Dummy --resolution 1600x1000 --fixed-fps 30 --quit-after 12500 --log-file "' + $log + '" --script ../tools/' + $scriptName + ' -- "' + $frames + '"'
+$fps = if ($Heights) { 60 } else { 30 }
+$size = if ($Heights) { '1920x1080' } else { '1600x1000' }
+$scriptName = if ($Heights) { 'height_compare.gd' } elseif ($Compare -or $Sprints) { 'drop_compare.gd' } else { 'showcase.gd' }
+$options = '--path . --borderless --position -4200,-3200 --disable-vsync --audio-driver Dummy --resolution ' + $size + ' --fixed-fps ' + $fps + ' --quit-after 12500 --log-file "' + $log + '" --script ../tools/' + $scriptName + ' -- "' + $frames + '"'
+if ($Heights) { $options += ' --office' }
 if ($Stunts) { $options += ' 1 0 0 --stunts' }
 if ($Sprints) { $options += ' 1 --sprints' }
 $game = Start-Process -FilePath $Godot -ArgumentList $options -WindowStyle Hidden -WorkingDirectory $Project -PassThru -Wait
@@ -50,16 +55,17 @@ for ($i=0; $i -lt $chapters.Count; $i++) {
     $start = [int]$chapters[$i].Groups[1].Value
     $end = if ($i+1 -lt $chapters.Count) { [int]$chapters[$i+1].Groups[1].Value } else { $count }
     $caption = $chapters[$i].Groups[2].Value
-    $map += @('[CHAPTER]', 'TIMEBASE=1/30', "START=$start", "END=$end", "title=$caption")
+    $map += @('[CHAPTER]', "TIMEBASE=1/$fps", "START=$start", "END=$end", "title=$caption")
 }
-[IO.File]::WriteAllLines($meta, $map, [Text.UTF8Encoding]::new($false))
+# FFmpeg keeps the CR in a Windows line ending as part of the chapter title.
+[IO.File]::WriteAllText($meta, (($map -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
 Write-Host "Encoding $count frames to $video"
 # Some Windows image2 builds cannot expand numbered paths containing CJK
 # characters. Keep all three encoder arguments relative to the frame folder.
 Push-Location -LiteralPath $frames
 try {
     $relativeVideo = "../motion-$run.mp4"
-    & $encoder -nostdin -v error -framerate 30 -i '%05d.jpg' -f ffmetadata -i '../chapters.txt' -map 0:v:0 -map_chapters 1 -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -c:v libx264 -crf 17 -preset medium -pix_fmt yuv420p -movflags +faststart $relativeVideo
+    & $encoder -nostdin -v error -framerate $fps -i '%05d.jpg' -f ffmetadata -i '../chapters.txt' -map 0:v:0 -map_chapters 1 -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -c:v libx264 -crf 17 -preset medium -pix_fmt yuv420p -movflags +faststart $relativeVideo
     if ($LASTEXITCODE) { throw "Encoding failed. Check FFMPEG_EXE. Frames kept in $frames" }
     & $encoder -nostdin -v error -xerror -i $relativeVideo -map 0:v:0 -f null -
     if ($LASTEXITCODE) { throw "Decode check failed. Kept $stage and $frames" }
