@@ -1,0 +1,29 @@
+{
+  "files": {
+    "compare": "329d0037366ae886d0a6a04cf211af2bcb27eb5efb7bd493a6b76df2fc4ed2d6",
+    "flow": "3122d6274256566232bf136e811d2b82541d2b3d25961f6f45a31dc7b2fa8f46"
+  },
+  "sha256": "030d62dc053759373c25a9c9eb3c1c5c13923170d69bfca18a2842343a20c917",
+  "tracks": {
+    "compare/Jog": {
+      "frames": 29,
+      "offset": 38924
+    },
+    "flow/JogToFlip": {
+      "frames": 37,
+      "offset": 0
+    },
+    "flow/JogToFlip_R": {
+      "frames": 37,
+      "offset": 9731
+    },
+    "flow/ScissorFlip": {
+      "frames": 37,
+      "offset": 19462
+    },
+    "flow/ScissorFlip_R": {
+      "frames": 37,
+      "offset": 29193
+    }
+  }
+}

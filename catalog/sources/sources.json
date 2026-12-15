@@ -1,0 +1,549 @@
+{
+  "license": "CC0-1.0",
+  "commits": {
+    "Mesh2Motion/mesh2motion-assets": "5f5b23426cca0de00093cd6ac81797cf95644278",
+    "marginsystems/the-lost-storm": "0c05e8f05e033952a71254062aea55d0898d60ee"
+  },
+  "files": {
+    "heads/Quaternius-Universal-Base-Characters.txt": {
+      "repo": "marginsystems/the-lost-storm",
+      "path": "licenses/Quaternius-Universal-Base-Characters.txt",
+      "blob": "cf0a0cd5aa27dd3412ff665a8b497a3bc953ab27",
+      "sha256": "000846b6bc443ecf4d32a1bdbff437b7ef520e82ef5c72561148f7aba0731e3b"
+    },
+    "heads/female-hair.glb": {
+      "repo": "marginsystems/the-lost-storm",
+      "path": "public/models/wear/woman/hair.glb",
+      "blob": "6bf806265e34af10a1175562dd7e344f9301f83f",
+      "sha256": "4b110e173054856cb1cce7aeecfe6ec9aaaa67477ddafac16a0de9591095bea4"
+    },
+    "heads/female.glb": {
+      "repo": "marginsystems/the-lost-storm",
+      "path": "public/models/characters/woman.glb",
+      "blob": "eeab0d9c5687d33438ff32807d7c5f830bd636e1",
+      "sha256": "1419f3235e2d186a13874fda726f57d8b3f3d3f425a4b68696ee4620c52d08d7"
+    },
+    "heads/male-hair.glb": {
+      "repo": "marginsystems/the-lost-storm",
+      "path": "public/models/wear/man/hair.glb",
+      "blob": "a01fd3d6d77825d239298631fddd282accbc1407",
+      "sha256": "c06b555bbc7f9e53b56d4cca252a52c34a97687f78fe07c236793d4461e58ade"
+    },
+    "heads/male.glb": {
+      "repo": "marginsystems/the-lost-storm",
+      "path": "public/models/characters/man.glb",
+      "blob": "573a307866ad59b58d4127665a92d7306eb78fef",
+      "sha256": "3ba2f287c491467863dff2829a948f6577f0c2769368cf8dd94b9d6a7417c5d2"
+    },
+    "mesh2motion/3d-models/color-palette.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "3d-models/color-palette.png",
+      "blob": "a9904cd928fd09ef8c68c895292b64c4cc863956",
+      "sha256": "76815d927cb7edebd8833aecf42dd24c3efeefe19116ce45e5840f23178c7daf"
+    },
+    "mesh2motion/3d-models/shark-texture.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "3d-models/shark-texture.png",
+      "blob": "40392aae55643ecab061c25dad94f613373d4da2",
+      "sha256": "a538d23f834ab4233d871cb9688f98ff574fc31b00e4dd99b9b42750f577ede4"
+    },
+    "mesh2motion/LICENSE": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "LICENSE",
+      "blob": "0e259d42c996742e9e3cba14c677129b2c1b6311",
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+    },
+    "mesh2motion/rig-variations/human-base.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rig-variations/human-base.blend",
+      "blob": "b78188daab4b566cc475e13faca50df4ea0a29d8",
+      "sha256": "71a09cfd3fda8aa1984ffc28c96a3af52d3d8c89341a44431556226f5fa0d9a7"
+    },
+    "mesh2motion/rig-variations/human-mannequin-female.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rig-variations/human-mannequin-female.blend",
+      "blob": "370f6ce1037933bc1d113d5d8ba9eb0a2f421551",
+      "sha256": "a9e9c6f79b748f71f7bd0acd9c36128e9ef40f97618ca9ed6ddd1bf41a66437f"
+    },
+    "mesh2motion/rigs/bird/animation-bird-flap.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/bird/animation-bird-flap.blend",
+      "blob": "ba7b7c59fe9505da7d9f01f0ca745c78a3b87537",
+      "sha256": "38397c7f1ec9cd5f705fc6d3920cebc82f5a168c723c368004044573d37a9e3c"
+    },
+    "mesh2motion/rigs/dragon/animation-dragon-fly-flap.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/dragon/animation-dragon-fly-flap.blend",
+      "blob": "3b0ffb3cdeaa768fc242d44d7591f4c292d96acd",
+      "sha256": "fd1136b5f4f1346cc4db6dafaa96a08a7345f92213eae71895bf20edf20bf161"
+    },
+    "mesh2motion/rigs/fox/animation-fox-walk.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/fox/animation-fox-walk.blend",
+      "blob": "8cbed935057e686629b9b84d535a9fee49813bdd",
+      "sha256": "42db00551d520a5c00df44e9db39e9b0f9d7ebcba7ab34021e29ae41f2961d7e"
+    },
+    "mesh2motion/rigs/horse/animation-horse-trot.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/horse/animation-horse-trot.blend",
+      "blob": "a8199d1f95e39a3c5713f366e1b0507d733556c2",
+      "sha256": "dd2c2a822f2e27f79d65d2ba8fc84926eb984aed071055057d9babc98cc04100"
+    },
+    "mesh2motion/rigs/iguana/animation-iguana-walk.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/iguana/animation-iguana-walk.blend",
+      "blob": "fdb5f5833090b8f0760e30002b441aeb55c6803b",
+      "sha256": "c909d91e18e8373c6b91e9fda9e05f1c62ac8df713944b30ec0962348bec15e9"
+    },
+    "mesh2motion/rigs/kaiju/animation-kaiju-walk.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/kaiju/animation-kaiju-walk.blend",
+      "blob": "baa89b5dc0e650a2c2acb0add7bfd59f5eb95c35",
+      "sha256": "50375e2bf602dc880c41d40b2322c143be9cf311f60b288fc9b444fdfe382958"
+    },
+    "mesh2motion/rigs/rig-bird.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-bird.blend",
+      "blob": "024a2d042a36c57d05cde25d25c51ce2b8272c75",
+      "sha256": "40e733c0607bb81f1b47169ab894f401f93c78a9b4ddc25bf2b37e4a336ea2f8"
+    },
+    "mesh2motion/rigs/rig-dragon.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-dragon.blend",
+      "blob": "9ecb4c1cf9f2f17087d5cb3f51f677445143528b",
+      "sha256": "2a9055a6a0807139c495551e04821eb485da089f0447e8aa2ebf82101e3481cb"
+    },
+    "mesh2motion/rigs/rig-fox.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-fox.blend",
+      "blob": "9040c1e3eb6fef12ac2ab21a7bd095387f5dd3e4",
+      "sha256": "4c5d240dd9b1cb1bf6a1919b8a508cec48bb2b5919b17d453585773abbd0e711"
+    },
+    "mesh2motion/rigs/rig-horse.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-horse.blend",
+      "blob": "aac75b564da99210e98698946bb54b0f6a29eb13",
+      "sha256": "44fffe646a0ac9ff2c9f70eeb3bdb3122a1edb1ad9edbdfdea86547c2b011145"
+    },
+    "mesh2motion/rigs/rig-iguana.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-iguana.blend",
+      "blob": "bb6212bd4fd13cea13af1aab7f8e4e70131d93b8",
+      "sha256": "23349b869f88efecfc632581aca560d1c965afec4aec2c64dc5bf8f790b39527"
+    },
+    "mesh2motion/rigs/rig-kaiju.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-kaiju.blend",
+      "blob": "8efb63dc4e44322ab048224d853c683abf2f8e32",
+      "sha256": "1998f4ddb2a9ef04d84716d204e129be20c1a6b0f73a7dec058469785915e628"
+    },
+    "mesh2motion/rigs/rig-shark.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-shark.blend",
+      "blob": "2c452ecb95ecb71adfb7af6603289b8d96316000",
+      "sha256": "c15d52acc1e7030be1a11c21b566f1a38ab8531285e86ca9340757f318a98822"
+    },
+    "mesh2motion/rigs/rig-snake.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-snake.blend",
+      "blob": "18a81d95173a68018ad3a0e879178ae5f6e4c04e",
+      "sha256": "c4f9b19fbd932ca0542febad72b1be356eaa35361bdf803d7e56b0d53244fff2"
+    },
+    "mesh2motion/rigs/rig-spider.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/rig-spider.blend",
+      "blob": "54d1d5a5b1c00f39a1dfade60b8968720809ae3e",
+      "sha256": "af1b37206d0f233985a60cbad0a5ffeb0a8f5988fa58df7b8060a90e447988db"
+    },
+    "mesh2motion/rigs/shark/animation-shark-swim-horizontal.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/shark/animation-shark-swim-horizontal.blend",
+      "blob": "01102c73ac91e241c3aa75df169aba50d7a107e7",
+      "sha256": "463c2dc113bde5310d0fcee8f956ca22d316b62f56647938db7f6ac07e79ff3b"
+    },
+    "mesh2motion/rigs/snake/animation-snake-sidewinding.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/snake/animation-snake-sidewinding.blend",
+      "blob": "2943dd10f4611ba43d711779b50b70edced6c769",
+      "sha256": "8524fa77d3a05542c0d72719d5d7e52e358517ee850213da7502c0144538df63"
+    },
+    "mesh2motion/rigs/spider/animation-spider-walk.blend": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "rigs/spider/animation-spider-walk.blend",
+      "blob": "5391a113df4c13b5532d35c05a99eb5ea65e7b79",
+      "sha256": "d25530cf28099f442f3502315d601e02699d0c73449e31350d60a5f23966ff4b"
+    },
+    "outfits/Female_Peasant.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.bin",
+      "blob": "1c7b198e90da8c8560bb0d5a94bc5eead57f2ad8",
+      "sha256": "40eccaa2bd545c893142ef7dca0866ea8f20df3a86c67c5615024bc4fe546e83"
+    },
+    "outfits/Female_Peasant.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf",
+      "blob": "e47d1309720477dea1b6f1bd96b1268756eba015",
+      "sha256": "43ba98058b933cae9acbde0f3ef8c3dda4ba9f69f338606f9d87666d9efffb31"
+    },
+    "outfits/Female_Peasant_Arms.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Arms.bin",
+      "blob": "ea4dd7e4a0d367930231061a818d0011c7c4b1f1",
+      "sha256": "b79abe12089d1894fa5349fbc29d2864f8c1e6f976665eb74edb328204872565"
+    },
+    "outfits/Female_Peasant_Arms.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Arms.gltf",
+      "blob": "c40feca71c884c668356deb8e155e21ca25453ce",
+      "sha256": "7f2446a7bab93b882e4095a9583219de3f381962551e8a7d451c287d74a8987e"
+    },
+    "outfits/Female_Peasant_Body.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Body.bin",
+      "blob": "a0d1448f7b2cf7bbe535ce0ed252d621e31a13d4",
+      "sha256": "f1346372e81f9e906709b3adb84320c8f86f520efcbfa0292323fabecd2f4f22"
+    },
+    "outfits/Female_Peasant_Body.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Body.gltf",
+      "blob": "c455db71302eebb4eaa18b7a4e2df3c2d3916d2b",
+      "sha256": "9c4edd8d18a028ee721fbaa5431a42e6ae1b579ac3bd756604bf888b387d4529"
+    },
+    "outfits/Female_Peasant_Feet.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Feet.bin",
+      "blob": "807b63fc0d8c70a5fd8b338552ea90be82daccee",
+      "sha256": "0e1f7ac2f5a349dbeb3560c820f9b8588ab5c205fc2b0b70f852c153a19c6262"
+    },
+    "outfits/Female_Peasant_Feet.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Feet.gltf",
+      "blob": "c43fd839c793f9167bf198fb6e0a30a4223ca4e3",
+      "sha256": "1c8cfde62c44e578d10194f769a568dd40a7f0523d0d286661660141704715de"
+    },
+    "outfits/Female_Peasant_Legs.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Legs.bin",
+      "blob": "fed79faea69ddfebbdb5ed7f6b6298ae359f8e72",
+      "sha256": "4a86e2896a6efec9c72828b0fd9a0c8d483495061c45ef1f3e434a6951823abb"
+    },
+    "outfits/Female_Peasant_Legs.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Legs.gltf",
+      "blob": "f29fcc8c6ad9491001d1f46a011f9ce1e72fca6f",
+      "sha256": "1369d75a8197e9e9fdbaf9491b276e7a31c08944377145ff5e497a7c1ac81ea3"
+    },
+    "outfits/Female_Ranger.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Ranger.bin",
+      "blob": "feac90ea41b2761b3c12b7d98044124454caafec",
+      "sha256": "d015964ba0a26eee9c9d2ea6f07aa660bba88aa536cf8bb6b67944b9e97c46df"
+    },
+    "outfits/Female_Ranger.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Ranger.gltf",
+      "blob": "c90e8de970e02fc3d9e70e68380f57fbf183a252",
+      "sha256": "9b98b2ae6af3b4a1ec22bf8928b939e0751f08b25b636de82bfa7364fb34d3e1"
+    },
+    "outfits/Female_Ranger_Acc_Pauldrons.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Acc_Pauldrons.bin",
+      "blob": "f0982a076a59b7e0c9fe3690a85bcada77e70e97",
+      "sha256": "32213f8f5d44bc2a060c21e822db501e92ae3c9782d01df68bc670958c7a312c"
+    },
+    "outfits/Female_Ranger_Acc_Pauldrons.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Acc_Pauldrons.gltf",
+      "blob": "d45fad296ffa46c0ab89b6d675dcb8d51c6d1603",
+      "sha256": "9ebbd79c8cf2316f0edf1ab76c6613ff8f7c5842d9faf98825b9afc205f6ce1e"
+    },
+    "outfits/Female_Ranger_Arms.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.bin",
+      "blob": "af57eb95c4c53c53b2188e61cdc803966f28cbbf",
+      "sha256": "55592d6a2c47f120f76fd84a5caa6728fb8ec169c9b19d71f8132d32f8bedf12"
+    },
+    "outfits/Female_Ranger_Arms.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf",
+      "blob": "7b754e81b5ceba0962fbc08b7dceae985fb675f7",
+      "sha256": "98a1b7a5d5d98b6de2f914f810cf75b359d7e11c62f33197948cf4c17c2c95eb"
+    },
+    "outfits/Female_Ranger_Body.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Body.bin",
+      "blob": "614018f96bc49db0258a75f21927ae79e87d17ba",
+      "sha256": "3c9ce3dfc1511ab2a44a1f5050dc0c3ffd67d8814fd8a87dcdf0c8150839f01b"
+    },
+    "outfits/Female_Ranger_Body.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Body.gltf",
+      "blob": "ab33294f155cc9fd811210dfd8478aecff17b160",
+      "sha256": "7215f19c1c31fa8f19286357f93e6e043b0dd162d4418fdc73f530a88717db35"
+    },
+    "outfits/Female_Ranger_Feet.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet.bin",
+      "blob": "24582069545c2f7bd12be5f5eddb632fb103c123",
+      "sha256": "35c4350bed0931ad015cd959d9750de0d103d7575deb3ac4c257488daf294b54"
+    },
+    "outfits/Female_Ranger_Feet.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet.gltf",
+      "blob": "3a9fe5b3c9d658a4b4ddc8a0cfb4cc17292a0f18",
+      "sha256": "11fef23ffa6099722f44f7411622f24db8728e9b7b5c028d5c40f980f5f97501"
+    },
+    "outfits/Female_Ranger_Head_Hood.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Head_Hood.bin",
+      "blob": "bca00365c8b003b9a098300a1f3c7a77a6baf4c3",
+      "sha256": "ad02a4529f77562e248a2de6f5f69e3625ae18740c1abb975d957b28017959f3"
+    },
+    "outfits/Female_Ranger_Head_Hood.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Head_Hood.gltf",
+      "blob": "f67628d05f1064c1234b0e4af508ad723418a698",
+      "sha256": "3ac6867e32cba7793d9393d4844cc21f38c53e833d468d7d5adebfb42bba7d0e"
+    },
+    "outfits/Female_Ranger_Legs.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.bin",
+      "blob": "7985fa63b9edb4e02aac00c40c301f44e7e2a2ba",
+      "sha256": "aeab54821bec8c817b519af10129f5a8c5d71c10d9800c60922470fc00c5e81e"
+    },
+    "outfits/Female_Ranger_Legs.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf",
+      "blob": "5e7bc94b9b2eeb5ef154790ab0241df0c47b1638",
+      "sha256": "804932b0e0b49601a565aef57422bc7ca17e526656518e399ef5d72f7134db6c"
+    },
+    "outfits/License_Standard.txt": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/License_Standard.txt",
+      "blob": "455da5e888be65f5313541009fc0f95fade0d33a",
+      "sha256": "9eddea33ca29a6d3918a2a6fa62e0441e6ecc4626c73a18d752e2a35ae4bb22f"
+    },
+    "outfits/Male_Peasant.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Peasant.bin",
+      "blob": "6a80353a2ea723fe5d301130d04f6f4a9f2b9af7",
+      "sha256": "e46bde795f7b69b351d322d7a5628e07131cfb48ed0afe366293f1b3f530433c"
+    },
+    "outfits/Male_Peasant.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Peasant.gltf",
+      "blob": "c26c42075d58623610a5e47c4b0ab1ec923b3b58",
+      "sha256": "8f5a6cf6c1cf96e0a0f8e1a861b4245d42b7f88d44e5076da3d48f3fc52f4e76"
+    },
+    "outfits/Male_Peasant_Arms.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Arms.bin",
+      "blob": "51d9db2f08ce961cf94b72ea2848df8743ca9031",
+      "sha256": "d24f6475c4edf51fe9383eca73a0cff76762c54df3a4cc96506533a20617f660"
+    },
+    "outfits/Male_Peasant_Arms.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Arms.gltf",
+      "blob": "52b729f1c7689d3d1449dfebe8463c2ca9d989c1",
+      "sha256": "4eb0fff5637cb65909103fee86c799f13883c9fa18a0118cc5233a77b67db1d2"
+    },
+    "outfits/Male_Peasant_Body.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Body.bin",
+      "blob": "f8fa3a455f720b14aa14bbbd496084bf96ae2465",
+      "sha256": "d9b380153cbac7850ab3c65c95e831164873f1f7ff696cf8d20a9532c8a45e0f"
+    },
+    "outfits/Male_Peasant_Body.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Body.gltf",
+      "blob": "e2b2c62a0e43a1a66610b0444a39023f903db291",
+      "sha256": "daaa452abe8762c3bee7b1b30066c76d62077873c72cbf826de1a0f575ac3cb0"
+    },
+    "outfits/Male_Peasant_Feet.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.bin",
+      "blob": "dd5f381d37518d97189b663a70a3efd92081487f",
+      "sha256": "cb35f50fb3e784cac5e3193ed82034454af550a9e7f33d01345ce615d7b05add"
+    },
+    "outfits/Male_Peasant_Feet.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.gltf",
+      "blob": "ce5d81d52a2e3eb058bb80b7c3fa4bb6fe96f087",
+      "sha256": "191a2d70d6c2e550669bb7b1fc1c07be650d7168512e18eb2acb0e55d0535c52"
+    },
+    "outfits/Male_Peasant_Legs.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Legs.bin",
+      "blob": "77358725c73dc2835ded8bc7839b770572bf0d98",
+      "sha256": "529bfc210a2de7e7ef6e704b59a11f88704068726cdda7d3b8db8e705273d5dc"
+    },
+    "outfits/Male_Peasant_Legs.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Legs.gltf",
+      "blob": "2152efe6f524d7de14d7fce783d1402e9b9e8d0f",
+      "sha256": "207933393b7a2ef436c0ffea65b70e35feaee084992e798c3eb31e0c771fabb0"
+    },
+    "outfits/Male_Ranger.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.bin",
+      "blob": "f8f312976ede0ef06f9573dea1b0cf0ee6d9dd9c",
+      "sha256": "5bbb0d42cb324c6c27ce00417e68a876d92978f07d161f83590f0d7c0570eff6"
+    },
+    "outfits/Male_Ranger.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.gltf",
+      "blob": "4bc00315a186c905856ee051834d910109b7a81c",
+      "sha256": "e1033a212332d84d98c19bc4927c621635478d0aa15d13c79da68d3ba9e0196f"
+    },
+    "outfits/Male_Ranger_Acc_Pauldron.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Acc_Pauldron.bin",
+      "blob": "7954b1b7c05535b34dd192f969dedad120e81545",
+      "sha256": "e8ccb52c8e2bc771ffa53d03dd6bda9e13680b91f3feec78e2d6451f8d3a20be"
+    },
+    "outfits/Male_Ranger_Acc_Pauldron.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Acc_Pauldron.gltf",
+      "blob": "6387d88a73c70e95861946cf968be3a2839416cb",
+      "sha256": "967bd4e8d85821fbc7116269440b9a90904f6c7eeb0fc17b86349ee1fa3a7aa9"
+    },
+    "outfits/Male_Ranger_Arms.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.bin",
+      "blob": "a8a7fa77fb9994bbe1021b00ac581d766e5edf1a",
+      "sha256": "d630f5cd806c8edce8c48f807d64468ef4207d317baf238d942fe630afd4c023"
+    },
+    "outfits/Male_Ranger_Arms.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf",
+      "blob": "02e8760e7a6663a8da3642afb7d37b280b9698f1",
+      "sha256": "437d71553d79dbf4583351718b5cb5c6d342f5e0682b287a7cd806630ed2b349"
+    },
+    "outfits/Male_Ranger_Body.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Body.bin",
+      "blob": "7d199a8e240bdb7eb52cd9082aa78fd49bb4dac2",
+      "sha256": "e3ebad21b1865c37e46b93c9249d0eb58949498ad99773e9db415b48d8df925e"
+    },
+    "outfits/Male_Ranger_Body.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Body.gltf",
+      "blob": "a8ef1f96f83d3a4d453260976beb3f03630046cc",
+      "sha256": "c5bb520006116222bad30533bd39e0f215abbf8d44e3fa1769ebad12043eac57"
+    },
+    "outfits/Male_Ranger_Feet_Boots.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.bin",
+      "blob": "1cf3ea93094a4f786f272d107578065b67dd4552",
+      "sha256": "8079ffa4ac2c9a3522a6aa08386e6df92f2de900ece8102d12cdeb96e4476625"
+    },
+    "outfits/Male_Ranger_Feet_Boots.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf",
+      "blob": "0cad245b5f69adb88a847e6002f6c727b999cd1d",
+      "sha256": "e71cd92792aeabca0dd1621556c54945dd97d154147790a5cb1afd75415a4e02"
+    },
+    "outfits/Male_Ranger_Head_Hood.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Head_Hood.bin",
+      "blob": "cf6411f2c7c4b0f707abee92e75abd3ad5d4e3db",
+      "sha256": "d126c2e0438508983ca092847b772691c3cd6a80fc355c7ea7921324c1ff8053"
+    },
+    "outfits/Male_Ranger_Head_Hood.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Head_Hood.gltf",
+      "blob": "abfcb4816e027369f8a496192d98c504cdcbb7e6",
+      "sha256": "57affa34c145d2c1a02a3d9b17066e22b84eb4ce2bb79c6c7b90588af00846b6"
+    },
+    "outfits/Male_Ranger_Legs.bin": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.bin",
+      "blob": "26cc3e45f58006caf773982157983ae70395bc78",
+      "sha256": "74691dd17e15f755436fafdc75da25ddc156c7c7811c43f08a4b9f55eba90666"
+    },
+    "outfits/Male_Ranger_Legs.gltf": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf",
+      "blob": "b405c610abc21190ac4a1de8505d37c465471fd8",
+      "sha256": "c415a01384d34b77a98ff4b0d01d42453dfe98bee259e58a328a803d36ac9df2"
+    },
+    "outfits/Readme.txt": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Readme.txt",
+      "blob": "99003e1dd42b2833a4a1c2b83bc7122d8dbe4ed0",
+      "sha256": "ef8cf1b973658dc3f2c7eca179feb54c4501f19ea7ee92eaccb0a3314b91a23a"
+    },
+    "outfits/T_Peasant_BaseColor.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Peasant_BaseColor.png",
+      "blob": "8f1cb9966e9c4a7c1b84188897faa54d241eb9bb",
+      "sha256": "a43635628d95571cd62fd4db0cc3a6ea32778b2bc02f242dda224c89d07f1ade"
+    },
+    "outfits/T_Peasant_Normal.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Peasant_Normal.png",
+      "blob": "78498b58beb3335d34ff71b630d438f19a408638",
+      "sha256": "7598fa7b63e46fd4dac29708bf5a81e05eb9a67280f7b13c61e28a9110eeb679"
+    },
+    "outfits/T_Peasant_ORM.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Peasant_ORM.png",
+      "blob": "5ce2e1abd526a736ab3a16a3b83a0922e5dcf12e",
+      "sha256": "e1932f5f91104afca89c501416a5fec09069b8552734237fc09045fabc4ca9b4"
+    },
+    "outfits/T_Ranger_BaseColor.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_BaseColor.png",
+      "blob": "55c8cc0a55966781610fe97cd215ec38b816952f",
+      "sha256": "846ef2170b04ee584ad83bb8a1e86dab57a9a43b1193204505912c274d949925"
+    },
+    "outfits/T_Ranger_Normal.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_Normal.png",
+      "blob": "e7676c5cf2c8ef9f6943949bcc3efa8bad7f43fa",
+      "sha256": "dd64da2af3180f0c8f0b721cfc5f0d2720c351b97da8285c6cf49e7717c84147"
+    },
+    "outfits/T_Ranger_ORM.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_ORM.png",
+      "blob": "806c4c6fc9b6c0ec7dfa9a4299f9d37a4f13fadc",
+      "sha256": "aca03d2fba12508ef07d5968ca22267fb207ea26ae898b6b2def8a296bd44f1c"
+    },
+    "outfits/T_Regular_Female_Dark_BaseColor.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Regular_Female_Dark_BaseColor.png",
+      "blob": "4b97582044f8334de647ba06fbe56e215be79632",
+      "sha256": "3b6ab973f9f3d6f8961226a0dbd99cf6d1b72df3795a8a5c1620a55754c161c2"
+    },
+    "outfits/T_Regular_Female_Normal.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Regular_Female_Normal.png",
+      "blob": "f452ce11ec312f445a52f32f001b1fd8426b417a",
+      "sha256": "e1051d3d56df9cf061bc14c769c37253aecd595f8275f9d4c0d6e0e953c00e18"
+    },
+    "outfits/T_Regular_Female_Roughness.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Regular_Female_Roughness.png",
+      "blob": "8dae8d59821a5ebf8d88149f93121d66118a3322",
+      "sha256": "da541fbd4b3bffe754fada5c29f8a0d8f836bf20ce7df8273607af4729a3a5ae"
+    },
+    "outfits/T_Regular_Male_Dark_BaseColor.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Regular_Male_Dark_BaseColor.png",
+      "blob": "4520f4cc2bef13ff3cde709aa07d4aa6e18a7877",
+      "sha256": "b4dcc0f4139aab548d7c070c4655bd2080ef16caeaaabee6c4aeb693c524e802"
+    },
+    "outfits/T_Regular_Male_Normal.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Regular_Male_Normal.png",
+      "blob": "705c2f2f20b25192783b37c054a5d21354906dfe",
+      "sha256": "10cd71e2453e577fdd43e912b6016a99baf64964f0593e524bdd304855e15e2a"
+    },
+    "outfits/T_Regular_Male_Roughness.png": {
+      "repo": "Mesh2Motion/mesh2motion-assets",
+      "path": "CC0-packs/Quaternius/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Regular_Male_Roughness.png",
+      "blob": "3979c3ed368cd8e3834aaa4eadce8e3948253781",
+      "sha256": "086c2eb25bddfdb77d8e639ccbffb8df723ef4a1910d8e1b217e852f8668bfe5"
+    }
+  }
+}

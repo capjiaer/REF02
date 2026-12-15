@@ -1,0 +1,286 @@
+extends RefCounted
+## Bind REF02's measured routes to the fitted rigs. The same donor solver
+## handles a wall of any depth, the end of a staircase and an open lintel.
+const Terrain=preload("res://library/links/terrain.gd")
+const Path=preload("res://library/links/surface_path.gd")
+const CLIPS:={&"StepUp":&"ref_062",&"LedgeUp":&"ref_063",&"ReachUp":&"ref_064",&"Vault":&"ref_034",&"Mantle":&"ref_042"}
+const STATIONS:=["Step","Descent","Platform","Clearance","Support","Vault"]
+var terrain:=Terrain.new()
+var stairs:=preload("res://library/links/stairs.gd").new()
+var active:=false
+var air_request:=false
+var _data:={}
+var _arc:=PackedVector3Array()
+var _plane:=0.
+var _sample_first:=0
+var _clock:=0.
+var _cooldown:=0.
+var _pending:=0.
+var failed_at:=""
+var _origin:=Vector3.ZERO
+var _from_wall:=false
+var _profile:Dictionary
+var size_factor:=1.
+var _onto:=&""
+var _resume:=0.
+
+func bind(player:AnimationPlayer):
+    _data.clear()
+    for key in CLIPS:
+        if player.has_animation(CLIPS[key]):
+            _data[key]=player.get_animation(CLIPS[key]).get_meta("ref_settings",{})
+    _data[&"Walk"]=player.get_animation(&"ref_002").get_meta("ref_settings",{})
+
+func reset(a):
+    terrain.clear()
+    stairs.reset(a)
+    air_request=false
+    active=false
+    _pending=0.
+    _cooldown=0.
+    _from_wall=false
+    _arc.clear()
+
+func get_value(kind:StringName,key:String,fallback:=0.) -> float:
+    var value:=float(_data.get(kind,{}).get(key,fallback))
+    return value*size_factor if key=="max_wall" else value
+
+func step(a,dt:float):
+    _cooldown=maxf(0.,_cooldown-dt)
+    _pending=maxf(0.,_pending-dt)
+    if not a.office:return
+    if not a.air_link.armed:
+        air_request=false
+    if a._key==KEY_F and not a.air_link.active:
+        if a.air_link.armed:
+            air_request=true
+        elif a._action==&"":
+            _pending=.23
+    if air_request and a.air_link.armed and not a.is_on_floor() and a._action==&"":
+        if consider(a,true):
+            a._key=0
+            a._next_window=0.
+    if a._action!=&"" or a._pose!=a.HEIGHT:
+        stairs.supported=false
+    stairs.smooth_body(a,dt)
+
+func _mount_from_wall(a) -> bool:
+    var box:AABB=a.practice.box
+    var grip:=Vector3(a.position.x,box.end.y,box.end.z)
+    var end:Vector3=grip-Vector3.BACK*.69*a.body_scale+Vector3.UP*.004
+    if not Terrain.supported(a,end,Vector3.FORWARD):return false
+    terrain.clear()
+    terrain.surface=a.practice.wall
+    terrain.normal=Vector3.BACK
+    terrain.side=Vector3.LEFT
+    terrain.scale=a.body_scale
+    terrain.origin=a.position
+    terrain.kind=&"Mantle"
+    terrain.edge=grip
+    terrain.top=grip
+    terrain.base_y=box.position.y
+    terrain.depth=box.size.z
+    terrain.finish=end
+    _from_wall=true
+    if not _prepare(a):return false
+    var pair:Dictionary=a.ref_links.pair(a._anim,&"Mantle")
+    var previous:Vector3=a.practice._retreat
+    a.practice.clear()
+    a.practice._retreat=previous
+    _begin(a,pair)
+    return true
+
+func crest(a) -> bool:
+    if a.office and not active:
+        return _mount_from_wall(a)
+    return false
+
+func consider(a,air:=false) -> bool:
+    if not a.office or _cooldown>0. or active:return false
+    var heading:Vector3=a._facing
+    var hit:=Terrain.forward_hit(a,heading,air)
+    if hit.is_empty():return false
+    var body:Node=hit.collider
+    if air and body.is_in_group(&"ref_climb"):
+        return a.practice.air_grab(a,hit)
+    if body.get_meta("station","") not in STATIONS:return false
+    if not air:
+        a.hint="F  攀上台面或翻越     空格后按 F  空中接入"
+        if _pending<=0. and a._key!=KEY_F and a._reach_buffer<=0.:return false
+    _from_wall=false
+    if not terrain.inspect(a,hit,air):
+        if not air:a.hint=terrain.reason
+        return false
+    for route in terrain.routes:
+        terrain.choose(route)
+        if not _prepare(a):continue
+        var handoff:Dictionary=a.ref_links.pair(a._anim,terrain.kind)
+        _begin(a,handoff)
+        return true
+    if not air:a.hint="落脚或头顶空间不足"
+    return false
+
+func _base_pos(u:float) -> Vector3:
+    if terrain.kind==&"Vault":
+        if terrain.entering_from_air:return terrain.air_vault(u)
+        return Path.point(&"Vault",terrain.origin,terrain.finish,terrain.top.y,u)
+    if terrain.kind==&"Mantle":
+        return Path.point(&"Mantle",terrain.origin,terrain.finish,terrain.top.y,u)
+    return terrain.position_at(u)
+
+func _height(section:Array,offset:float) -> float:
+    # Local +Z faces the leading edge. Each slice stores the lowest skinned
+    # vertex at that depth, including the fingers and toe tips.
+    var cell:float=_profile.step_mm
+    var start:=maxi(1,1+floori(((-offset-.016)*1000./size_factor-section[0])/cell))
+    var end:=mini(section.size()-1,1+floori(((terrain.depth-offset+.016)*1000./size_factor-section[0])/cell))
+    var y:float=terrain.base_y
+    if start>end:return y
+    var bottom:=99999.
+    for j in range(start,end+1):bottom=minf(bottom,section[j])
+    return maxf(y,terrain.top.y+.009-bottom*.001*size_factor)
+
+func _prepare(a) -> bool:
+    failed_at=""
+    var clip:StringName=CLIPS[terrain.kind]
+    var take:Animation=a._anim.get_animation(clip)
+    if not take or not take.has_meta("obstacle_profile"):return false
+    _profile=take.get_meta("obstacle_profile")
+    var raw:Array=_profile.frames
+    _sample_first=mini(raw.size()-2,roundi((raw.size()-1)*terrain.entry_phase))
+    var count:=raw.size()-_sample_first
+    var heading:=-terrain.normal
+    if not Terrain.supported(a,terrain.finish,heading):return false
+    if not terrain.across and terrain.depth<.56*a.body_scale:return false
+    var offset:=PackedFloat32Array()
+    offset.resize(count)
+    _arc.clear()
+    for i in count:
+        var u:=i/float(count-1)
+        var p:=_base_pos(u)
+        var section:Array=raw[_sample_first+i]
+        var z:float=(p-terrain.top).dot(heading)
+        var lift:=maxf(0.,_height(section,z)-p.y)
+        var score:=lift*lift
+        var ds:=0.
+        if score>.0001 and i>0 and i<count-1:
+            # Move a knee back from the leading face before lifting the
+            # entire root. On exit the trailing heel needs room in front.
+            var sign_step:=1. if terrain.across and u>.53 else -1.
+            for j in range(1,23):
+                var delta:=j*.018*sign_step
+                if 1.1*delta*delta>score:break
+                var h:=maxf(0.,_height(section,z+delta)-p.y)
+                var cost:=1.1*delta*delta+h*h
+                if cost<score:
+                    score=cost
+                    ds=delta
+        _arc.append(p)
+        offset[i]=ds
+    for k in 3:
+        var copy:=offset.duplicate()
+        for i in range(1,count-1):
+            offset[i]=(copy[i-1]+2.*copy[i]+copy[i+1])*.25
+    for i in count:
+        var p:=_arc[i]+heading*offset[i]
+        var z:float=(p-terrain.top).dot(heading)
+        # Test both supports. A trailing foot can still be close to the
+        # ground while the leading hand is already above the far surface.
+        var floor_y:float=terrain.base_y+.004-float(raw[_sample_first+i].slice(1).min())*.001*size_factor
+        var required:=maxf(floor_y,_height(raw[_sample_first+i],z))
+        # Account for the gap between 60 Hz neighbouring samples.
+        if i>0 and i<count-1:
+            for j in [i-1,i+1]:
+                required=maxf(required,_height(raw[_sample_first+j],z)-.020)
+        p.y=maxf(p.y,required)
+        _arc[i]=p
+    # A bounded envelope smooths the support switch without cutting corners
+    # through the physical edge. Only lift a sample, never push it downward.
+    for k in 2:
+        for j in range(count-1):
+            var i:=count-1-j if k else j
+            var neighbour:=i-1 if k else i+1
+            _arc[i].y=maxf(_arc[i].y,_arc[neighbour].y-.080)
+    for k in 2:
+        var copy:=_arc.duplicate()
+        for i in range(1,count-1):
+            _arc[i].y=maxf(copy[i].y,(copy[i-1].y+2.*copy[i].y+copy[i+1].y)*.25)
+    if _arc[0].distance_to(terrain.origin)>.18 or _arc[-1].distance_to(terrain.finish)>.065:
+        failed_at="落脚高差 %s / %s"%[_arc[0]-terrain.origin,_arc[-1]-terrain.finish]
+        return false
+    _arc[0]=terrain.origin
+    _arc[-1]=terrain.finish
+    for i in range(0,count,2):
+        var p:=_arc[i]
+        if not terrain.has_headroom(a,p) or not a._surface_room(p,0,0.,terrain.surface):
+            failed_at="净空 %d / %s"%[i,p]
+            return false
+    return true
+
+func _begin(a,pair:Dictionary) -> void:
+    var key:StringName=CLIPS[terrain.kind]
+    var take:Animation=a._anim.get_animation(key)
+    _onto=key
+    _origin=a.position
+    _plane=terrain.base_y
+    _resume=terrain.launch_speed
+    _pending=0.
+    _clock=0.
+    air_request=false
+    active=true
+    a._next_window=0.
+    a._jump_buffer=0.
+    a._reach_buffer=0.
+    a._takeoff=0.
+    a._landing=0.
+    a._air_time=0.
+    a._flight=null
+    a._facing=-terrain.normal
+    a._axis=a._facing
+    a._start=a.position
+    a._links.cancel()
+    a.air_link.clear()
+    a._action=key
+    a._duration=take.length
+    a._elapsed=_sample_first/60.
+    a._action_rate=take.length/maxf(.1,get_value(terrain.kind,"duration",take.length))
+    a.velocity=Vector3.ZERO
+    a.ref_links.opening=pair
+    a.ref_links.begin(a,key)
+    var blend:=float(pair.get("blend",.105)) if a.choices.chained else .105
+    a._bridge.capture(a._anim,blend,false)
+    a._play(key,take.get_meta("title").trim_suffix(" · 公司版"),0.,a._action_rate)
+    a._anim.seek(a._elapsed,false)
+    a._key=0
+    a.hint=""
+
+func tick(a,dt:float):
+    if not is_instance_valid(terrain.surface):
+        active=false
+        a._finish_action()
+        return
+    var elapsed:float=minf(a._duration,a._elapsed+dt*a._action_rate)
+    var u:float=(elapsed-_sample_first/60.)/(a._duration-_sample_first/60.)
+    var target:Vector3=a.MotionPath.sample(_arc,u)
+    if not a._surface_room(target,0,0.,terrain.surface):
+        active=false
+        _cooldown=.25
+        a._finish_action()
+        return
+    # The fitted path crosses the supporting box only. Other surfaces and
+    # dynamic obstacles remain in the overlap test for the entire action.
+    a.global_position=target
+    a._elapsed=elapsed
+    if elapsed<a._duration-.00001:return
+    var keep:float=a.ref_links.RULES.carry(a.ref_links.family(_onto))
+    if _onto==&"ref_062":keep=.72
+    a.ref_links.handoff(a)
+    a._finish_action()
+    active=false
+    _cooldown=.20
+    a._jump=a.JUMP
+    a.velocity=Vector3.DOWN*.6
+    a.move_and_slide()
+    a.apply_floor_snap()
+    a.velocity=a._held*(keep*4.9 if a._sprint else 1.65)
+    a._exit_pace=a.velocity.length()

@@ -1,19 +1,12 @@
-* text=auto
-*.gd text eol=lf
-*.gdshader text eol=lf
-*.tscn text eol=lf
-*.tres text eol=lf
-*.godot text eol=lf
-*.import text eol=lf
-*.uid text eol=lf
-*.py text eol=lf
-*.json text eol=lf
-*.md text eol=lf
-*.csv text eol=lf
-*.cmd text eol=crlf
-*.glb binary
-*.scn binary
-*.res binary
+# The input manifest and runtime library record exact SHA-256 file hashes.
+# Keep bytes stable when checking out on Windows and on other platforms.
+* -text
 *.blend binary
-*.mp4 binary
+*.glb binary
+*.bin binary
+*.npz binary
+*.res binary
 *.png binary
+*.jpg binary
+*.gz binary
+*.mp4 binary

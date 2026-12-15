@@ -1,0 +1,20 @@
+{
+  "idle": {"blink_s": [1.85]},
+  "crouch_idle": {"blink_s": [1.22], "focus": 0.18},
+  "look": {"blink_s": [0.69, 3.91]},
+  "wave": {"blink_s": [0.43], "smile": 0.36},
+  "run": {"focus": 0.26},
+  "run_start": {"focus": 0.22},
+  "run_roll": {"focus": 0.32},
+  "crouch_walk": {"focus": 0.22},
+  "crawl": {"focus": 0.26},
+  "crawl_back": {"focus": 0.26},
+  "wall": {"focus": 0.32},
+  "mantle": {"focus": 0.23},
+  "vault": {"focus": 0.29},
+  "run_vault": {"focus": 0.32},
+  "ledge_brace": {"focus": 0.36},
+  "ledge_recover": {"focus": 0.36},
+  "wall_down": {"focus": 0.21},
+  "mantle_down": {"focus": 0.21}
+}

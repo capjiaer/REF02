@@ -1,0 +1,6097 @@
+{
+  "idle": {
+    "title": "站立呼吸",
+    "seconds": 2.966666666666667,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 179,
+    "group": "基本步态",
+    "source": "ACCAD · Female1 A01",
+    "note": "双脚固定，按实录转移重心",
+    "markers": [],
+    "code": "A001",
+    "command": "松开移动键",
+    "aliases": [
+      "001"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_001",
+    "former": [
+      "呼吸待机"
+    ],
+    "former_keys": [
+      "Idle"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_start": {
+    "title": "迈步",
+    "seconds": 0.25,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 16,
+    "group": "基本步态",
+    "source": "ACCAD · Male2 B1",
+    "note": "步相对齐",
+    "markers": [],
+    "code": "A002",
+    "command": "静止时按 W",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.535,
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk": {
+    "title": "行走",
+    "seconds": 1.0166666666666666,
+    "speed": 1.65,
+    "loop": true,
+    "frames": 62,
+    "group": "基本步态",
+    "source": "ACCAD · Male2 B3",
+    "note": "按实际位移推进步相",
+    "markers": [],
+    "code": "A003",
+    "command": "W 步行",
+    "aliases": [
+      "002"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_002",
+    "former": [
+      "向前步行"
+    ],
+    "former_keys": [
+      "Walk"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_stop": {
+    "title": "步行收步",
+    "seconds": 0.26666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 17,
+    "group": "基本步态",
+    "source": "ACCAD · Male2 B2",
+    "note": "步相对齐",
+    "markers": [],
+    "code": "A004",
+    "command": "走动中松开方向键",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.0,
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_stop_mirror": {
+    "title": "步行收步 · 换脚",
+    "seconds": 0.26666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 17,
+    "group": "基本步态",
+    "source": "ACCAD · Male2 B2",
+    "note": "镜像支撑脚",
+    "markers": [],
+    "code": "A005",
+    "command": "走动中松开方向键",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.0,
+    "requires_path": false,
+    "check_space": false
+  },
+  "backstep": {
+    "title": "后退调整",
+    "seconds": 0.43333333333333335,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 27,
+    "group": "基本步态",
+    "source": "ACCAD · Male2 B5",
+    "note": "进入目标步态",
+    "markers": [],
+    "code": "A006",
+    "command": "离障碍太近时按 F 调整站位",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_start": {
+    "title": "起跑",
+    "seconds": 0.25,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 16,
+    "group": "基本步态",
+    "source": "ACCAD · Male2 C1",
+    "note": "步相对齐",
+    "markers": [],
+    "code": "A007",
+    "command": "静止时按 Shift + W",
+    "aliases": [
+      "011"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_011",
+    "former": [
+      "俯身起跑"
+    ],
+    "former_keys": [
+      "RunIn"
+    ],
+    "gait_phase": 0.61,
+    "requires_path": false,
+    "check_space": false
+  },
+  "run": {
+    "title": "常规奔跑",
+    "seconds": 0.7,
+    "speed": 4.9,
+    "loop": true,
+    "frames": 43,
+    "group": "基本步态",
+    "source": "ACCAD · Female1 C03",
+    "note": "常规跑步循环，按速度调节步频",
+    "markers": [],
+    "code": "A008",
+    "command": "F4 奔跑选常规，Shift + W，F2 轮换",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "parkour_run": {
+    "title": "跑酷冲刺",
+    "seconds": 0.6666666666666666,
+    "speed": 4.9,
+    "loop": true,
+    "frames": 41,
+    "group": "基本步态",
+    "source": "Parkour · 119",
+    "note": "取单手飞越前的助跑，按支撑脚衔接",
+    "markers": [
+      [
+        "左脚支撑",
+        4
+      ],
+      [
+        "右脚支撑",
+        24
+      ]
+    ],
+    "code": "A009",
+    "command": "F4 奔跑选跑酷，Shift + W，F2 轮换",
+    "aliases": [
+      "010"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_010",
+    "former": [
+      "跑酷冲刺"
+    ],
+    "former_keys": [
+      "Run"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_stop": {
+    "title": "奔跑刹停",
+    "seconds": 0.31666666666666665,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 20,
+    "group": "基本步态",
+    "source": "ACCAD · Male2 C2",
+    "note": "步相对齐",
+    "markers": [],
+    "code": "A010",
+    "command": "冲刺中松开方向键",
+    "aliases": [
+      "012"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_012",
+    "former": [
+      "急停收步"
+    ],
+    "former_keys": [
+      "RunOut"
+    ],
+    "gait_phase": 0.0,
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_stop_mirror": {
+    "title": "奔跑刹停 · 换脚",
+    "seconds": 0.31666666666666665,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 20,
+    "group": "基本步态",
+    "source": "ACCAD · Male2 C2",
+    "note": "镜像支撑脚",
+    "markers": [],
+    "code": "A011",
+    "command": "冲刺中松开方向键",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.0,
+    "requires_path": false,
+    "check_space": false
+  },
+  "wave": {
+    "title": "挥手",
+    "seconds": 2.1,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 127,
+    "group": "基本步态",
+    "source": "Mesh2Motion · Greeting",
+    "note": "沿用双腿站立支撑",
+    "markers": [],
+    "code": "A012",
+    "command": "G",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "look": {
+    "title": "环顾",
+    "seconds": 6.8,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 409,
+    "group": "基本步态",
+    "source": "ACCAD · Female1 A04",
+    "note": "停留后环顾，动作和移动可随时打断",
+    "markers": [],
+    "code": "A013",
+    "command": "原地停留一会儿",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_060": {
+    "title": "自然慢跑",
+    "seconds": 0.8,
+    "speed": 3.16,
+    "loop": true,
+    "frames": 49,
+    "group": "基本步态",
+    "source": "CMU · 09_01 · REF02",
+    "note": "RunCMU",
+    "markers": [],
+    "ref_id": "060",
+    "ref_key": "Jog",
+    "ref_take": "RunCMU_Loop",
+    "ref_frames": 25,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 3.16,
+      "step_height": 0.44,
+      "body_ratio": 0.37
+    },
+    "preview_axis": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "code": "R060",
+    "command": "按住 Alt + W",
+    "aliases": [
+      "060"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "compare": "ref_060_old",
+    "former": [
+      "自然跑 · 真人动捕"
+    ],
+    "former_keys": [
+      "Jog"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_055": {
+    "title": "节拍舞步",
+    "seconds": 1.0,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 61,
+    "group": "基本步态",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Dance",
+    "markers": [],
+    "ref_id": "055",
+    "ref_key": "Dance",
+    "ref_take": "Dance_Loop",
+    "ref_frames": 31,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R055",
+    "command": "原地按 Shift + G",
+    "aliases": [
+      "055"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "节拍舞步"
+    ],
+    "former_keys": [
+      "Dance"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_to_run": {
+    "title": "走转跑",
+    "seconds": 0.3,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 19,
+    "group": "转向与变速",
+    "source": "ACCAD · Male2 C5",
+    "note": "步相对齐",
+    "markers": [],
+    "incoming": "walk",
+    "outgoing": "run",
+    "entry_phase": 0.02,
+    "code": "A014",
+    "command": "步行中按住 Shift",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.3,
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_to_run_mirror": {
+    "title": "走转跑 · 换脚",
+    "seconds": 0.3,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 19,
+    "group": "转向与变速",
+    "source": "ACCAD · Male2 C5",
+    "note": "镜像支撑脚",
+    "markers": [],
+    "incoming": "walk",
+    "outgoing": "run",
+    "entry_phase": 0.52,
+    "code": "A015",
+    "command": "步行中按住 Shift",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.8,
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_to_walk": {
+    "title": "跑转走",
+    "seconds": 0.35,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 22,
+    "group": "转向与变速",
+    "source": "ACCAD · Male2 C4",
+    "note": "步相对齐",
+    "markers": [],
+    "incoming": "run",
+    "outgoing": "walk",
+    "entry_phase": 0.31,
+    "code": "A016",
+    "command": "奔跑中松开 Shift，继续前进",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.22,
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_to_walk_mirror": {
+    "title": "跑转走 · 换脚",
+    "seconds": 0.35,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 22,
+    "group": "转向与变速",
+    "source": "ACCAD · Male2 C4",
+    "note": "镜像支撑脚",
+    "markers": [],
+    "incoming": "run",
+    "outgoing": "walk",
+    "entry_phase": 0.81,
+    "code": "A017",
+    "command": "奔跑中松开 Shift，继续前进",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.72,
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_left_turn": {
+    "title": "向左转弯",
+    "seconds": 0.5,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 31,
+    "group": "转向与变速",
+    "source": "ACCAD · Male2 B9",
+    "note": "步相对齐",
+    "markers": [
+      [
+        "转向",
+        15
+      ]
+    ],
+    "yaw_degrees": 90.0,
+    "corner": [
+      [
+        0.0,
+        1.0
+      ],
+      [
+        0.01514,
+        0.98077
+      ],
+      [
+        0.02983,
+        0.9616
+      ],
+      [
+        0.04379,
+        0.9147
+      ],
+      [
+        0.04696,
+        0.9019
+      ],
+      [
+        0.05124,
+        0.88172
+      ],
+      [
+        0.05075,
+        0.87592
+      ],
+      [
+        0.05098,
+        0.86822
+      ],
+      [
+        0.06029,
+        0.83419
+      ],
+      [
+        0.07879,
+        0.78704
+      ],
+      [
+        0.0985,
+        0.73477
+      ],
+      [
+        0.15762,
+        0.62243
+      ],
+      [
+        0.20255,
+        0.57231
+      ],
+      [
+        0.25808,
+        0.52817
+      ],
+      [
+        0.32022,
+        0.50294
+      ],
+      [
+        0.3735,
+        0.49776
+      ],
+      [
+        0.47513,
+        0.51913
+      ],
+      [
+        0.53395,
+        0.53265
+      ],
+      [
+        0.59291,
+        0.54342
+      ],
+      [
+        0.66214,
+        0.571
+      ],
+      [
+        0.80386,
+        0.66358
+      ],
+      [
+        0.86676,
+        0.72151
+      ],
+      [
+        0.91649,
+        0.77973
+      ],
+      [
+        0.95206,
+        0.83063
+      ],
+      [
+        0.99474,
+        0.92238
+      ],
+      [
+        1.0,
+        0.95255
+      ],
+      [
+        1.0,
+        0.96326
+      ],
+      [
+        1.0,
+        0.96277
+      ],
+      [
+        1.0,
+        0.96027
+      ],
+      [
+        1.0,
+        0.97827
+      ],
+      [
+        1.0,
+        1.0
+      ]
+    ],
+    "code": "A018",
+    "command": "步行时转向左侧",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.27,
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_right_turn": {
+    "title": "向右转弯",
+    "seconds": 0.5,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 31,
+    "group": "转向与变速",
+    "source": "ACCAD · Male2 B12",
+    "note": "步相对齐",
+    "markers": [
+      [
+        "转向",
+        15
+      ]
+    ],
+    "yaw_degrees": -90.0,
+    "corner": [
+      [
+        -0.0,
+        1.0
+      ],
+      [
+        0.0,
+        0.97313
+      ],
+      [
+        0.0,
+        0.94989
+      ],
+      [
+        0.0,
+        0.91868
+      ],
+      [
+        0.0,
+        0.91087
+      ],
+      [
+        0.0,
+        0.91282
+      ],
+      [
+        0.0,
+        0.92467
+      ],
+      [
+        0.0,
+        0.9078
+      ],
+      [
+        0.01297,
+        0.87084
+      ],
+      [
+        0.03224,
+        0.83054
+      ],
+      [
+        0.0593,
+        0.78397
+      ],
+      [
+        0.13747,
+        0.67886
+      ],
+      [
+        0.20078,
+        0.62347
+      ],
+      [
+        0.263,
+        0.58013
+      ],
+      [
+        0.32413,
+        0.5616
+      ],
+      [
+        0.38002,
+        0.56131
+      ],
+      [
+        0.47611,
+        0.56578
+      ],
+      [
+        0.52342,
+        0.57653
+      ],
+      [
+        0.58199,
+        0.59156
+      ],
+      [
+        0.66166,
+        0.62893
+      ],
+      [
+        0.81815,
+        0.72602
+      ],
+      [
+        0.88237,
+        0.77768
+      ],
+      [
+        0.93061,
+        0.82711
+      ],
+      [
+        0.9667,
+        0.87452
+      ],
+      [
+        1.0,
+        0.9479
+      ],
+      [
+        1.0,
+        0.95689
+      ],
+      [
+        1.0,
+        0.95966
+      ],
+      [
+        1.0,
+        0.95063
+      ],
+      [
+        1.0,
+        0.96324
+      ],
+      [
+        0.99861,
+        0.97779
+      ],
+      [
+        1.0,
+        1.0
+      ]
+    ],
+    "code": "A019",
+    "command": "步行时转向右侧",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.81,
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_turn": {
+    "title": "行走折返",
+    "seconds": 0.4166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 26,
+    "group": "转向与变速",
+    "source": "ACCAD · Female1 B15",
+    "note": "步相对齐",
+    "markers": [
+      [
+        "转向",
+        12
+      ]
+    ],
+    "yaw_degrees": 180.0,
+    "code": "A020",
+    "command": "步行时反向移动",
+    "aliases": [
+      "013",
+      "014"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_013",
+    "former": [
+      "向左转身 180°",
+      "向右转身 180°"
+    ],
+    "former_keys": [
+      "Turn",
+      "TurnRight"
+    ],
+    "gait_phase": 0.075,
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_left_turn": {
+    "title": "跑动左转",
+    "seconds": 0.4166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 26,
+    "group": "转向与变速",
+    "source": "ACCAD · Male2 C11",
+    "note": "步相对齐",
+    "markers": [
+      [
+        "转向",
+        12
+      ]
+    ],
+    "yaw_degrees": 90.0,
+    "corner": [
+      [
+        0.0,
+        1.0
+      ],
+      [
+        0.00568,
+        0.99141
+      ],
+      [
+        0.01859,
+        0.94154
+      ],
+      [
+        0.0223,
+        0.90883
+      ],
+      [
+        0.03182,
+        0.87109
+      ],
+      [
+        0.05191,
+        0.81005
+      ],
+      [
+        0.05637,
+        0.76353
+      ],
+      [
+        0.0941,
+        0.66728
+      ],
+      [
+        0.11336,
+        0.62353
+      ],
+      [
+        0.15126,
+        0.57868
+      ],
+      [
+        0.24252,
+        0.48916
+      ],
+      [
+        0.32949,
+        0.46955
+      ],
+      [
+        0.43233,
+        0.47925
+      ],
+      [
+        0.59491,
+        0.56093
+      ],
+      [
+        0.64566,
+        0.61213
+      ],
+      [
+        0.68048,
+        0.65726
+      ],
+      [
+        0.74059,
+        0.72811
+      ],
+      [
+        0.76919,
+        0.74569
+      ],
+      [
+        0.7905,
+        0.74336
+      ],
+      [
+        0.81028,
+        0.69621
+      ],
+      [
+        0.83503,
+        0.69095
+      ],
+      [
+        0.89311,
+        0.7489
+      ],
+      [
+        0.92018,
+        0.79271
+      ],
+      [
+        0.9438,
+        0.84093
+      ],
+      [
+        0.98627,
+        0.95277
+      ],
+      [
+        1.0,
+        1.0
+      ]
+    ],
+    "code": "A021",
+    "command": "冲刺时转向左侧",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.25,
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_right_turn": {
+    "title": "跑动右转",
+    "seconds": 0.4166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 26,
+    "group": "转向与变速",
+    "source": "ACCAD · Male2 C14",
+    "note": "步相对齐",
+    "markers": [
+      [
+        "转向",
+        12
+      ]
+    ],
+    "yaw_degrees": -90.0,
+    "corner": [
+      [
+        -0.0,
+        1.0
+      ],
+      [
+        0.0,
+        0.92432
+      ],
+      [
+        0.0,
+        0.83795
+      ],
+      [
+        0.0,
+        0.80325
+      ],
+      [
+        0.0,
+        0.77364
+      ],
+      [
+        0.0,
+        0.7568
+      ],
+      [
+        0.02816,
+        0.67081
+      ],
+      [
+        0.05696,
+        0.60183
+      ],
+      [
+        0.13949,
+        0.46477
+      ],
+      [
+        0.20272,
+        0.40428
+      ],
+      [
+        0.28603,
+        0.35265
+      ],
+      [
+        0.44328,
+        0.31504
+      ],
+      [
+        0.48765,
+        0.3257
+      ],
+      [
+        0.55306,
+        0.38903
+      ],
+      [
+        0.5937,
+        0.43497
+      ],
+      [
+        0.67163,
+        0.54545
+      ],
+      [
+        0.71304,
+        0.59491
+      ],
+      [
+        0.74541,
+        0.63069
+      ],
+      [
+        0.82073,
+        0.6932
+      ],
+      [
+        0.8578,
+        0.70747
+      ],
+      [
+        0.91935,
+        0.71968
+      ],
+      [
+        0.94066,
+        0.74057
+      ],
+      [
+        0.97091,
+        0.83553
+      ],
+      [
+        0.98099,
+        0.8833
+      ],
+      [
+        0.99567,
+        0.96286
+      ],
+      [
+        1.0,
+        1.0
+      ]
+    ],
+    "code": "A022",
+    "command": "冲刺时转向右侧",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.77,
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_turn": {
+    "title": "奔跑折返",
+    "seconds": 0.5166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 32,
+    "group": "转向与变速",
+    "source": "ACCAD · Female1 C17",
+    "note": "步相对齐",
+    "markers": [
+      [
+        "转向",
+        15
+      ]
+    ],
+    "yaw_degrees": 180.0,
+    "code": "A023",
+    "command": "冲刺时反向移动",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "gait_phase": 0.55,
+    "requires_path": false,
+    "check_space": false
+  },
+  "strafe_left": {
+    "title": "向左并步",
+    "seconds": 0.6166666666666667,
+    "speed": 1.135135135135135,
+    "loop": true,
+    "frames": 38,
+    "group": "面向镜头前方",
+    "source": "CMU · 141_33",
+    "note": "同一段记录中单独截取这一侧的步法",
+    "markers": [],
+    "travel_axis": [
+      1,
+      0,
+      0
+    ],
+    "code": "A024",
+    "command": "L 保持朝向后按 A",
+    "aliases": [
+      "003"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_003",
+    "former": [
+      "左移步"
+    ],
+    "former_keys": [
+      "StepLeft"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "strafe_right": {
+    "title": "向右并步",
+    "seconds": 0.65,
+    "speed": 1.1307692307692307,
+    "loop": true,
+    "frames": 40,
+    "group": "面向镜头前方",
+    "source": "CMU · 141_33",
+    "note": "同一段记录中单独截取这一侧的步法",
+    "markers": [],
+    "travel_axis": [
+      -1,
+      0,
+      0
+    ],
+    "code": "A025",
+    "command": "L 保持朝向后按 D",
+    "aliases": [
+      "004"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_004",
+    "former": [
+      "右移步"
+    ],
+    "former_keys": [
+      "StepRight"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_back": {
+    "title": "倒走",
+    "seconds": 1.0666666666666667,
+    "speed": 1.21875,
+    "loop": true,
+    "frames": 65,
+    "group": "面向镜头前方",
+    "source": "ACCAD · Male2 B5",
+    "note": "顺向播放倒走实录，按脚底接触推进",
+    "markers": [],
+    "travel_axis": [
+      0,
+      0,
+      -1
+    ],
+    "code": "A026",
+    "command": "L 保持朝向后按 S",
+    "aliases": [
+      "005"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_005",
+    "former": [
+      "向后退步"
+    ],
+    "former_keys": [
+      "Back"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_left": {
+    "title": "向左潜行",
+    "seconds": 0.85,
+    "speed": 0.7364705882352941,
+    "loop": true,
+    "frames": 52,
+    "group": "面向镜头前方",
+    "source": "CMU · 139_15",
+    "note": "同一段记录中单独截取这一侧的步法",
+    "markers": [],
+    "travel_axis": [
+      1,
+      0,
+      0
+    ],
+    "code": "A027",
+    "command": "L 保持朝向，蹲下后按 A",
+    "aliases": [
+      "025"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_025",
+    "former": [
+      "蹲姿左移"
+    ],
+    "former_keys": [
+      "CrouchLeft"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_right": {
+    "title": "向右潜行",
+    "seconds": 0.7333333333333333,
+    "speed": 0.7677272727272727,
+    "loop": true,
+    "frames": 45,
+    "group": "面向镜头前方",
+    "source": "CMU · 139_15",
+    "note": "同一段记录中单独截取这一侧的步法",
+    "markers": [],
+    "travel_axis": [
+      -1,
+      0,
+      0
+    ],
+    "code": "A028",
+    "command": "L 保持朝向，蹲下后按 D",
+    "aliases": [
+      "026"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_026",
+    "former": [
+      "蹲姿右移"
+    ],
+    "former_keys": [
+      "CrouchRight"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_back": {
+    "title": "半蹲后退",
+    "seconds": 1.35,
+    "speed": 0.7133333333333333,
+    "loop": true,
+    "frames": 82,
+    "group": "面向镜头前方",
+    "source": "CMU · 136_12",
+    "note": "顺向播放倒走实录，按脚底接触推进",
+    "markers": [],
+    "travel_axis": [
+      0,
+      0,
+      -1
+    ],
+    "code": "A029",
+    "command": "L 保持朝向，蹲下后按 S",
+    "aliases": [
+      "024"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_024",
+    "former": [
+      "蹲姿后退"
+    ],
+    "former_keys": [
+      "CrouchBack"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "pivot_left": {
+    "title": "原地左转",
+    "seconds": 0.5666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 35,
+    "group": "面向镜头前方",
+    "source": "CMU · 69_17",
+    "note": "依次换脚转向，原地保持重心",
+    "markers": [],
+    "yaw_degrees": 90,
+    "code": "A030",
+    "command": "L 保持朝向，停步后镜头向左转",
+    "aliases": [
+      "015"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_015",
+    "former": [
+      "向左转身 90°"
+    ],
+    "former_keys": [
+      "TurnSmallL"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "pivot_right": {
+    "title": "原地右转",
+    "seconds": 0.6,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 37,
+    "group": "面向镜头前方",
+    "source": "CMU · 69_18",
+    "note": "依次换脚转向，原地保持重心",
+    "markers": [],
+    "yaw_degrees": -90,
+    "code": "A031",
+    "command": "L 保持朝向，停步后镜头向右转",
+    "aliases": [
+      "016"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_016",
+    "former": [
+      "向右转身 90°"
+    ],
+    "former_keys": [
+      "TurnSmallR"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_006": {
+    "title": "左前斜走",
+    "seconds": 1.3333333333333333,
+    "speed": 1.34,
+    "loop": true,
+    "frames": 81,
+    "group": "面向镜头前方",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Walk_Fwd_L",
+    "markers": [],
+    "ref_id": "006",
+    "ref_key": "WalkLeft",
+    "ref_take": "Walk_Fwd_L_Loop",
+    "ref_frames": 41,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.34
+    },
+    "preview_axis": [
+      0.7071067690849304,
+      0.0,
+      0.7071067690849304
+    ],
+    "code": "R006",
+    "command": "L 保持朝向后按 W + A",
+    "aliases": [
+      "006"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "左前斜走"
+    ],
+    "former_keys": [
+      "WalkLeft"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_007": {
+    "title": "右前斜走",
+    "seconds": 1.3333333333333333,
+    "speed": 1.34,
+    "loop": true,
+    "frames": 81,
+    "group": "面向镜头前方",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Walk_Fwd_R",
+    "markers": [],
+    "ref_id": "007",
+    "ref_key": "WalkRight",
+    "ref_take": "Walk_Fwd_R_Loop",
+    "ref_frames": 41,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.34
+    },
+    "preview_axis": [
+      -0.7071067690849304,
+      0.0,
+      0.7071067690849304
+    ],
+    "code": "R007",
+    "command": "L 保持朝向后按 W + D",
+    "aliases": [
+      "007"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "右前斜走"
+    ],
+    "former_keys": [
+      "WalkRight"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_008": {
+    "title": "左后斜退",
+    "seconds": 1.3333333333333333,
+    "speed": 1.34,
+    "loop": true,
+    "frames": 81,
+    "group": "面向镜头前方",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Walk_Bwd_L",
+    "markers": [],
+    "ref_id": "008",
+    "ref_key": "BackLeft",
+    "ref_take": "Walk_Bwd_L_Loop",
+    "ref_frames": 41,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.34
+    },
+    "preview_axis": [
+      0.7071067690849304,
+      0.0,
+      -0.7071067690849304
+    ],
+    "code": "R008",
+    "command": "L 保持朝向后按 S + A",
+    "aliases": [
+      "008"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "左后斜退"
+    ],
+    "former_keys": [
+      "BackLeft"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_009": {
+    "title": "右后斜退",
+    "seconds": 1.3333333333333333,
+    "speed": 1.34,
+    "loop": true,
+    "frames": 81,
+    "group": "面向镜头前方",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Walk_Bwd_R",
+    "markers": [],
+    "ref_id": "009",
+    "ref_key": "BackRight",
+    "ref_take": "Walk_Bwd_R_Loop",
+    "ref_frames": 41,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.34
+    },
+    "preview_axis": [
+      -0.7071067690849304,
+      -0.0,
+      -0.7071067690849304
+    ],
+    "code": "R009",
+    "command": "L 保持朝向后按 S + D",
+    "aliases": [
+      "009"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "右后斜退"
+    ],
+    "former_keys": [
+      "BackRight"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_enter": {
+    "title": "屈膝下蹲",
+    "seconds": 0.3333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 21,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A07",
+    "note": "站姿进入半蹲",
+    "markers": [],
+    "code": "A032",
+    "command": "站立时按 C",
+    "aliases": [
+      "021"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_021",
+    "former": [
+      "站立转蹲下"
+    ],
+    "former_keys": [
+      "CrouchIn"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_idle": {
+    "title": "半蹲",
+    "seconds": 2.966666666666667,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 179,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A01 + 半蹲约束",
+    "note": "半蹲停步，沿用站立时的微小重心变化",
+    "markers": [],
+    "code": "A033",
+    "command": "按 C 蹲下，停止移动",
+    "aliases": [
+      "020"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_020",
+    "former": [
+      "低蹲待机"
+    ],
+    "former_keys": [
+      "Crouch"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_walk": {
+    "title": "蹲行",
+    "seconds": 1.2833333333333334,
+    "speed": 0.9,
+    "loop": true,
+    "frames": 78,
+    "group": "低姿移动",
+    "source": "CMU · 136_09",
+    "note": "保留实录屈膝与换重心节奏",
+    "markers": [],
+    "code": "A034",
+    "command": "蹲下后按 W",
+    "aliases": [
+      "023"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_023",
+    "former": [
+      "蹲姿前行"
+    ],
+    "former_keys": [
+      "CrouchWalk"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_exit": {
+    "title": "起身",
+    "seconds": 0.3333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 21,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A07",
+    "note": "下蹲片段反向适配",
+    "markers": [],
+    "code": "A035",
+    "command": "蹲下时再按 C",
+    "aliases": [
+      "022"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_022",
+    "former": [
+      "蹲姿起立"
+    ],
+    "former_keys": [
+      "CrouchOut"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_crouch": {
+    "title": "行进下蹲",
+    "seconds": 0.4166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 26,
+    "group": "低姿移动",
+    "source": "ACCAD · Male2 B24",
+    "note": "进入目标步态",
+    "markers": [],
+    "incoming": "walk",
+    "outgoing": "crouch_walk",
+    "entry_phase": 0.9,
+    "gait_phase": 0.73,
+    "code": "A036",
+    "command": "步行时按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_walk_rise": {
+    "title": "起身迈步",
+    "seconds": 0.4166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 26,
+    "group": "低姿移动",
+    "source": "ACCAD · Male2 B25",
+    "note": "进入目标步态",
+    "markers": [],
+    "incoming": "crouch_walk",
+    "outgoing": "walk",
+    "entry_phase": 0.68,
+    "gait_phase": 0.07,
+    "code": "A037",
+    "command": "蹲行时按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_crouch": {
+    "title": "冲刺压低",
+    "seconds": 0.48333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 30,
+    "group": "低姿移动",
+    "source": "ACCAD · Male2 C26",
+    "note": "进入目标步态",
+    "markers": [],
+    "incoming": "run",
+    "outgoing": "crouch_walk",
+    "entry_phase": 0.78,
+    "gait_phase": 0.45,
+    "code": "A038",
+    "command": "冲刺时按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_run_rise": {
+    "title": "蹲起加速",
+    "seconds": 0.48333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 30,
+    "group": "低姿移动",
+    "source": "ACCAD · Male2 C27",
+    "note": "进入目标步态",
+    "markers": [],
+    "incoming": "crouch_walk",
+    "outgoing": "run",
+    "entry_phase": 0.7,
+    "gait_phase": 0.71,
+    "code": "A039",
+    "command": "蹲行时按住 Shift 再按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_crouch_mirror": {
+    "title": "行进下蹲 · 换脚",
+    "seconds": 0.4166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 26,
+    "group": "低姿移动",
+    "source": "ACCAD · Male2 B24",
+    "note": "镜像支撑脚",
+    "markers": [],
+    "incoming": "walk",
+    "outgoing": "crouch_walk",
+    "entry_phase": 0.3999999999999999,
+    "gait_phase": 0.22999999999999998,
+    "code": "A040",
+    "command": "步行时按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_walk_rise_mirror": {
+    "title": "起身迈步 · 换脚",
+    "seconds": 0.4166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 26,
+    "group": "低姿移动",
+    "source": "ACCAD · Male2 B25",
+    "note": "镜像支撑脚",
+    "markers": [],
+    "incoming": "crouch_walk",
+    "outgoing": "walk",
+    "entry_phase": 0.18000000000000016,
+    "gait_phase": 0.5700000000000001,
+    "code": "A041",
+    "command": "蹲行时按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_crouch_mirror": {
+    "title": "冲刺压低 · 换脚",
+    "seconds": 0.48333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 30,
+    "group": "低姿移动",
+    "source": "ACCAD · Male2 C26",
+    "note": "镜像支撑脚",
+    "markers": [],
+    "incoming": "run",
+    "outgoing": "crouch_walk",
+    "entry_phase": 0.28,
+    "gait_phase": 0.95,
+    "code": "A042",
+    "command": "冲刺时按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_run_rise_mirror": {
+    "title": "蹲起加速 · 换脚",
+    "seconds": 0.48333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 30,
+    "group": "低姿移动",
+    "source": "ACCAD · Male2 C27",
+    "note": "镜像支撑脚",
+    "markers": [],
+    "incoming": "crouch_walk",
+    "outgoing": "run",
+    "entry_phase": 0.19999999999999996,
+    "gait_phase": 0.20999999999999996,
+    "code": "A043",
+    "command": "蹲行时按住 Shift 再按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crouch_to_prone": {
+    "title": "蹲转匍匐",
+    "seconds": 0.9666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 59,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A07 / A08",
+    "note": "膝盖着地，再交给前臂",
+    "markers": [],
+    "code": "A044",
+    "command": "蹲下时按 Z",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crawl_enter": {
+    "title": "俯身趴下",
+    "seconds": 1.3,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 79,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A07 / A08",
+    "note": "先下蹲，再俯身趴下",
+    "markers": [],
+    "code": "A045",
+    "command": "站立时按 Z 或 Ctrl",
+    "aliases": [
+      "032"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_032",
+    "former": [
+      "俯身趴下"
+    ],
+    "former_keys": [
+      "GetDown"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crawl": {
+    "title": "贴地匍匐",
+    "seconds": 1.4,
+    "speed": 0.39,
+    "loop": true,
+    "frames": 85,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A11",
+    "note": "三段周期提取节奏，前臂、膝与脚尖适配",
+    "markers": [],
+    "code": "A046",
+    "command": "趴下后按 W",
+    "aliases": [
+      "028"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_028",
+    "former": [
+      "向前匍匐"
+    ],
+    "former_keys": [
+      "Crawl"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crawl_back": {
+    "title": "匍匐后退",
+    "seconds": 1.4,
+    "speed": 0.31,
+    "loop": true,
+    "frames": 85,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A12",
+    "note": "反向支撑与移重，狭窄处保持面朝前方",
+    "markers": [],
+    "code": "A047",
+    "command": "趴下后按 S",
+    "aliases": [
+      "029"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_029",
+    "former": [
+      "向后匍匐"
+    ],
+    "former_keys": [
+      "CrawlBack"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "crawl_exit": {
+    "title": "撑地起身",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A10 / A07",
+    "note": "先撑地，再反向接起身",
+    "markers": [],
+    "code": "A048",
+    "command": "趴下时再按 Z 或 Ctrl",
+    "aliases": [
+      "033"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_033",
+    "former": [
+      "俯卧起身"
+    ],
+    "former_keys": [
+      "GetUp"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "prone_to_crouch": {
+    "title": "撑地半蹲",
+    "seconds": 0.8666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 53,
+    "group": "低姿移动",
+    "source": "ACCAD · Female1 A10",
+    "note": "撑起后转半蹲",
+    "markers": [],
+    "code": "A049",
+    "command": "趴下时按 C",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_027": {
+    "title": "俯卧待机",
+    "seconds": 2.3333333333333335,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 141,
+    "group": "低姿移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crawl_Idle",
+    "markers": [],
+    "ref_id": "027",
+    "ref_key": "Prone",
+    "ref_take": "Crawl_Idle_Loop",
+    "ref_frames": 71,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R027",
+    "command": "L 保持朝向，趴下后停步",
+    "aliases": [
+      "027"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "俯卧待机"
+    ],
+    "former_keys": [
+      "Prone"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_030": {
+    "title": "向左匍匐",
+    "seconds": 1.2666666666666666,
+    "speed": 0.47,
+    "loop": true,
+    "frames": 77,
+    "group": "低姿移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crawl_Left",
+    "markers": [],
+    "ref_id": "030",
+    "ref_key": "CrawlLeft",
+    "ref_take": "Crawl_Left_Loop",
+    "ref_frames": 39,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.47
+    },
+    "preview_axis": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "code": "R030",
+    "command": "L 保持朝向，趴下后按 A",
+    "aliases": [
+      "030"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "向左匍匐"
+    ],
+    "former_keys": [
+      "CrawlLeft"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_031": {
+    "title": "向右匍匐",
+    "seconds": 1.2666666666666666,
+    "speed": 0.47,
+    "loop": true,
+    "frames": 77,
+    "group": "低姿移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crawl_Right",
+    "markers": [],
+    "ref_id": "031",
+    "ref_key": "CrawlRight",
+    "ref_take": "Crawl_Right_Loop",
+    "ref_frames": 39,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.47
+    },
+    "preview_axis": [
+      -1.0,
+      -0.0,
+      -0.0
+    ],
+    "code": "R031",
+    "command": "L 保持朝向，趴下后按 D",
+    "aliases": [
+      "031"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "向右匍匐"
+    ],
+    "former_keys": [
+      "CrawlRight"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "jump_start": {
+    "title": "原地起跳",
+    "seconds": 0.55,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 34,
+    "group": "跳跃",
+    "source": "CMU · 16_03",
+    "note": "原地纵跳，腾空高度由重力与时长决定",
+    "markers": [],
+    "code": "A050",
+    "command": "原地按空格",
+    "aliases": [
+      "017"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_017",
+    "former": [
+      "屈膝起跳"
+    ],
+    "former_keys": [
+      "Jump"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "jump_air": {
+    "title": "原地腾空",
+    "seconds": 0.6333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 39,
+    "group": "跳跃",
+    "source": "CMU · 16_03",
+    "note": "原地纵跳，腾空高度由重力与时长决定",
+    "markers": [],
+    "code": "A051",
+    "command": "原地按空格",
+    "aliases": [
+      "018"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_018",
+    "former": [
+      "空中展开"
+    ],
+    "former_keys": [
+      "Fall"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "jump_land": {
+    "title": "原地落地",
+    "seconds": 0.5166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 32,
+    "group": "跳跃",
+    "source": "CMU · 16_03",
+    "note": "原地纵跳，腾空高度由重力与时长决定",
+    "markers": [],
+    "code": "A052",
+    "command": "原地按空格",
+    "aliases": [
+      "019"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_019",
+    "former": [
+      "屈膝缓冲落地"
+    ],
+    "former_keys": [
+      "Land"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_jump_start": {
+    "title": "跑跳左起跳",
+    "seconds": 0.23333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 15,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 C19",
+    "note": "原始脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A053",
+    "command": "Shift + W 跑起来后按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_jump_air": {
+    "title": "跑跳左腾空",
+    "seconds": 0.6666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 41,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 C19",
+    "note": "原始脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A054",
+    "command": "Shift + W 跑起来后按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_jump_land": {
+    "title": "跑跳左落地",
+    "seconds": 0.4,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 25,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 C19",
+    "note": "原始脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A055",
+    "command": "Shift + W 跑起来后按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_jump_r_start": {
+    "title": "跑跳右起跳",
+    "seconds": 0.23333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 15,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 C19",
+    "note": "镜像脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A056",
+    "command": "Shift + W 跑起来后按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_jump_r_air": {
+    "title": "跑跳右腾空",
+    "seconds": 0.6666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 41,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 C19",
+    "note": "镜像脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A057",
+    "command": "Shift + W 跑起来后按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "run_jump_r_land": {
+    "title": "跑跳右落地",
+    "seconds": 0.4,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 25,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 C19",
+    "note": "镜像脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A058",
+    "command": "Shift + W 跑起来后按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_jump_start": {
+    "title": "跨跳左起跳",
+    "seconds": 0.26666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 17,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 B18",
+    "note": "原始脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A059",
+    "command": "步行中按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_jump_air": {
+    "title": "跨跳左腾空",
+    "seconds": 0.6666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 41,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 B18",
+    "note": "原始脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A060",
+    "command": "步行中按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_jump_land": {
+    "title": "跨跳左落地",
+    "seconds": 0.43333333333333335,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 27,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 B18",
+    "note": "原始脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A061",
+    "command": "步行中按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_jump_r_start": {
+    "title": "跨跳右起跳",
+    "seconds": 0.26666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 17,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 B18",
+    "note": "镜像脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A062",
+    "command": "步行中按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_jump_r_air": {
+    "title": "跨跳右腾空",
+    "seconds": 0.6666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 41,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 B18",
+    "note": "镜像脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A063",
+    "command": "步行中按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "walk_jump_r_land": {
+    "title": "跨跳右落地",
+    "seconds": 0.43333333333333335,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 27,
+    "group": "跳跃",
+    "source": "ACCAD · Male2 B18",
+    "note": "镜像脚，按起跳前的步相选择",
+    "markers": [],
+    "code": "A064",
+    "command": "步行中按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "roll": {
+    "title": "向前翻滚",
+    "seconds": 1.8333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 111,
+    "group": "翻滚与闪步",
+    "source": "CMU · 127_23",
+    "note": "短垫步切入肩背翻滚",
+    "markers": [
+      [
+        "撑地",
+        33
+      ],
+      [
+        "转肩",
+        44
+      ]
+    ],
+    "code": "A065",
+    "command": "站立时按 V",
+    "aliases": [
+      "045"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_045",
+    "former": [
+      "向前肩滚"
+    ],
+    "former_keys": [
+      "Roll"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "run_roll": {
+    "title": "奔跑翻滚",
+    "seconds": 2.05,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 124,
+    "group": "翻滚与闪步",
+    "source": "CMU · 127_23",
+    "note": "保留跑入和出滚段",
+    "markers": [
+      [
+        "撑地",
+        42
+      ],
+      [
+        "转肩",
+        53
+      ]
+    ],
+    "code": "A066",
+    "command": "冲刺时按 V",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "landing_roll": {
+    "title": "触地接滚翻",
+    "seconds": 2.15,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 130,
+    "group": "翻滚与闪步",
+    "source": "Parkour · 148 / CMU · 127_23",
+    "note": "前翻屈膝承重，右脚支撑后接肩背滚翻",
+    "markers": [
+      [
+        "撑地",
+        48
+      ],
+      [
+        "转肩",
+        59
+      ]
+    ],
+    "code": "A067",
+    "command": "Q 前翻下降期间按 V",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "step_left": {
+    "title": "左侧闪步",
+    "seconds": 0.6333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 39,
+    "group": "翻滚与闪步",
+    "source": "ACCAD · Male2 C24",
+    "note": "步相对齐",
+    "markers": [],
+    "code": "A068",
+    "command": "A + J 或 A + 鼠标右键",
+    "aliases": [
+      "053"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_053",
+    "former": [
+      "向左闪身"
+    ],
+    "former_keys": [
+      "DodgeLeft"
+    ],
+    "gait_phase": 0.0,
+    "requires_path": true,
+    "check_space": true
+  },
+  "step_right": {
+    "title": "右侧闪步",
+    "seconds": 0.6333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 39,
+    "group": "翻滚与闪步",
+    "source": "ACCAD · Male2 C25",
+    "note": "步相对齐",
+    "markers": [],
+    "code": "A069",
+    "command": "J 或鼠标右键",
+    "aliases": [
+      "054"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_054",
+    "former": [
+      "向右闪身"
+    ],
+    "former_keys": [
+      "DodgeRight"
+    ],
+    "gait_phase": 0.0,
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_065": {
+    "title": "潜行翻滚",
+    "seconds": 1.0,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 61,
+    "group": "翻滚与闪步",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "SneakRoll",
+    "markers": [
+      [
+        "压低",
+        14
+      ],
+      [
+        "收身",
+        42
+      ]
+    ],
+    "ref_id": "065",
+    "ref_key": "SneakRoll",
+    "ref_take": "SneakRoll",
+    "ref_frames": 31,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.74,
+      "distance": 2.3,
+      "rate": 1
+    },
+    "play_rate": 1.351351,
+    "code": "R065",
+    "command": "C 蹲下后按 V，结束仍半蹲",
+    "aliases": [
+      "065"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "潜行翻滚"
+    ],
+    "former_keys": [
+      "SneakRoll"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_slide": {
+    "title": "连续滑铲",
+    "seconds": 0.9833333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 60,
+    "group": "翻滚与闪步",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "046 入地 → 047 滑行 → 048 收身",
+    "markers": [
+      [
+        "滑行",
+        24
+      ],
+      [
+        "收身",
+        41
+      ]
+    ],
+    "ref_id": "046",
+    "ref_key": "Slide",
+    "ref_take": "Slide_Start",
+    "ref_frames": 26,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.98,
+      "distance": 3.5,
+      "rate": 1
+    },
+    "code": "R046C",
+    "command": "按 N 滑铲，可在冲刺中接入",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "frontflip": {
+    "title": "短垫步前空翻",
+    "seconds": 1.7666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 107,
+    "group": "空翻",
+    "source": "Parkour · front-flip-148",
+    "note": "保留短垫步，延展腾空段",
+    "markers": [
+      [
+        "离地",
+        19
+      ],
+      [
+        "触地",
+        62
+      ]
+    ],
+    "roll_window": [
+      40,
+      69
+    ],
+    "code": "A070",
+    "command": "F4 前空翻选跑酷，原地或步行时按 Q",
+    "aliases": [
+      "043"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_043",
+    "former": [
+      "前空翻 A · 团身"
+    ],
+    "former_keys": [
+      "FrontFlip"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "run_frontflip": {
+    "title": "助跑前翻",
+    "seconds": 2.3,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 139,
+    "group": "空翻",
+    "source": "Parkour · front-flip-148",
+    "note": "保留助跑，延展腾空段",
+    "markers": [
+      [
+        "离地",
+        49
+      ],
+      [
+        "触地",
+        94
+      ]
+    ],
+    "roll_window": [
+      71,
+      101
+    ],
+    "code": "A071",
+    "command": "F4 前空翻选跑酷，冲刺时按 Q",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_043_flow",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "backflip": {
+    "title": "原地后空翻",
+    "seconds": 2.1166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 128,
+    "group": "空翻",
+    "source": "Parkour · back-flip-146",
+    "note": "原地蓄力，延展腾空段",
+    "markers": [
+      [
+        "离地",
+        41
+      ],
+      [
+        "触地",
+        84
+      ]
+    ],
+    "code": "A072",
+    "command": "F4 后空翻选动捕，原地或步行时按 E",
+    "aliases": [
+      "044"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_044",
+    "former": [
+      "后空翻 · 分腿"
+    ],
+    "former_keys": [
+      "BackFlip"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "run_backflip": {
+    "title": "急停后翻",
+    "seconds": 1.5333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 93,
+    "group": "空翻",
+    "source": "CMU · 127_05 / 88_05",
+    "note": "急停接体操后空翻，向后撤出",
+    "markers": [
+      [
+        "离地",
+        27
+      ],
+      [
+        "触地",
+        74
+      ]
+    ],
+    "code": "A073",
+    "command": "F4 后空翻选动捕，冲刺时按 E 急停后撤",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "sideflip_left": {
+    "title": "左侧团身空翻",
+    "seconds": 1.5833333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 96,
+    "group": "空翻",
+    "source": "Parkour · side-flip-144",
+    "note": "保留短垫步，镜像，延展腾空段",
+    "markers": [
+      [
+        "离地",
+        22
+      ],
+      [
+        "触地",
+        65
+      ]
+    ],
+    "code": "A074",
+    "command": "普通朝向下按 A + X",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_058",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "run_sideflip_left": {
+    "title": "冲刺左翻",
+    "seconds": 2.183333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 132,
+    "group": "空翻",
+    "source": "Parkour · side-flip-144",
+    "note": "保留助跑，镜像，延展腾空段",
+    "markers": [
+      [
+        "离地",
+        56
+      ],
+      [
+        "触地",
+        101
+      ]
+    ],
+    "code": "A075",
+    "command": "冲刺时按 A + X",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "sideflip": {
+    "title": "右侧团身空翻",
+    "seconds": 1.5833333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 96,
+    "group": "空翻",
+    "source": "Parkour · side-flip-144",
+    "note": "保留短垫步，延展腾空段",
+    "markers": [
+      [
+        "离地",
+        22
+      ],
+      [
+        "触地",
+        65
+      ]
+    ],
+    "code": "A076",
+    "command": "普通朝向下按 X",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_059",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "run_sideflip": {
+    "title": "冲刺右翻",
+    "seconds": 2.183333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 132,
+    "group": "空翻",
+    "source": "Parkour · side-flip-144",
+    "note": "保留助跑，延展腾空段",
+    "markers": [
+      [
+        "离地",
+        56
+      ],
+      [
+        "触地",
+        101
+      ]
+    ],
+    "code": "A077",
+    "command": "冲刺时按 X",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_144",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "roundoff_backflip": {
+    "title": "踺子后空翻",
+    "seconds": 3.933333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 237,
+    "group": "空翻",
+    "source": "Parkour · round-off-back-flip-149",
+    "note": "踺子接后空翻，同一段实录，落地转向",
+    "markers": [
+      [
+        "撑地",
+        109
+      ],
+      [
+        "反弹",
+        141
+      ],
+      [
+        "触地",
+        188
+      ]
+    ],
+    "code": "A078",
+    "command": "原地按 U",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "run_roundoff_backflip": {
+    "title": "助跑连翻",
+    "seconds": 2.8833333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 174,
+    "group": "空翻",
+    "source": "Parkour · round-off-back-flip-149",
+    "note": "踺子接后空翻，同一段实录，落地转向",
+    "markers": [
+      [
+        "撑地",
+        46
+      ],
+      [
+        "反弹",
+        78
+      ],
+      [
+        "触地",
+        125
+      ]
+    ],
+    "code": "A079",
+    "command": "冲刺时按 U",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_058": {
+    "title": "左侧腾空翻",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "空翻",
+    "source": "CMU · 90_08 · REF02",
+    "note": "AerialLeft",
+    "markers": [
+      [
+        "离地",
+        26
+      ],
+      [
+        "触地",
+        48
+      ]
+    ],
+    "ref_id": "058",
+    "ref_key": "AerialLeft",
+    "ref_take": "AerialLeft",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.1,
+      "distance": 1.3283,
+      "height": 0.36,
+      "takeoff": 0.361111111111111,
+      "touchdown": 0.666666666666667,
+      "rate": 1
+    },
+    "play_rate": 1.090909,
+    "code": "R058",
+    "command": "F4 侧空翻选公司腾空，A + X",
+    "aliases": [
+      "058"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "compare": "sideflip_left",
+    "former": [
+      "向左腾空侧翻"
+    ],
+    "former_keys": [
+      "AerialLeft"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_059": {
+    "title": "右侧腾空翻",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "空翻",
+    "source": "CMU · 90_08 · REF02",
+    "note": "AerialRight",
+    "markers": [
+      [
+        "离地",
+        26
+      ],
+      [
+        "触地",
+        48
+      ]
+    ],
+    "ref_id": "059",
+    "ref_key": "AerialRight",
+    "ref_take": "AerialRight",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.1,
+      "distance": 1.3283,
+      "height": 0.36,
+      "takeoff": 0.361111111111111,
+      "touchdown": 0.666666666666667,
+      "rate": 1
+    },
+    "play_rate": 1.090909,
+    "code": "R059",
+    "command": "F4 侧空翻选公司腾空，X",
+    "aliases": [
+      "059"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "compare": "sideflip",
+    "former": [
+      "向右腾空侧翻"
+    ],
+    "former_keys": [
+      "AerialRight"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_061": {
+    "title": "空中剪式前翻",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "空翻",
+    "source": "CMU · 85_06 · REF02",
+    "note": "ScissorFlip",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "061",
+    "ref_key": "FrontFlipB",
+    "ref_take": "ScissorFlip",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 1.75,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1,
+      "retention": 0.88,
+      "max_wall": 1.16,
+      "body_ratio": 0.78
+    },
+    "play_rate": 1.0,
+    "code": "R061",
+    "command": "F4 前空翻选公司剪式按 Q，或在跳起后接翻选剪式，空格后接 Q",
+    "aliases": [
+      "061"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "compare": "ref_061_flow",
+    "former": [
+      "前空翻 B · 剪式摆腿"
+    ],
+    "former_keys": [
+      "FrontFlipB"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_061_r": {
+    "title": "空中剪式前翻 · 换脚",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "空翻",
+    "source": "CMU · 85_06 · REF02",
+    "note": "ScissorFlip_R",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "061",
+    "ref_key": "FrontFlipB",
+    "ref_take": "ScissorFlip_R",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 1.75,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1,
+      "retention": 0.88,
+      "max_wall": 1.16,
+      "body_ratio": 0.78
+    },
+    "play_rate": 1.0,
+    "code": "R061B",
+    "command": "F4 前空翻选公司剪式，Q 时自动匹配支撑脚",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "compare": "ref_061_flow_r",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "vault": {
+    "title": "双手翻越",
+    "seconds": 1.6333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 99,
+    "group": "障碍",
+    "source": "Parkour · box-vault-high-036",
+    "note": "双手支撑，按栏面适配",
+    "markers": [],
+    "code": "A080",
+    "command": "2 号栏前按 F",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "run_vault": {
+    "title": "冲刺单手飞越",
+    "seconds": 0.9833333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 60,
+    "group": "障碍",
+    "source": "Parkour · box-vault-high-wide-119",
+    "note": "单手支撑，按栏面适配",
+    "markers": [],
+    "code": "A081",
+    "command": "冲向 2 号栏按 F",
+    "aliases": [
+      "034"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_034",
+    "former": [
+      "单手扶墙翻越"
+    ],
+    "former_keys": [
+      "Vault"
+    ],
+    "requires_path": true,
+    "check_space": false
+  },
+  "mantle": {
+    "title": "攀上平台",
+    "seconds": 1.3,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 79,
+    "group": "障碍",
+    "source": "Quaternius · ClimbUp 1m",
+    "note": "按绿台高度重算单手与足底支撑",
+    "markers": [],
+    "code": "A082",
+    "command": "站着靠近 1 号绿台按 F",
+    "aliases": [
+      "063"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_063",
+    "former": [
+      "扶沿登台"
+    ],
+    "former_keys": [
+      "LedgeUp"
+    ],
+    "requires_path": true,
+    "check_space": false
+  },
+  "mantle_down": {
+    "title": "扶边下台",
+    "seconds": 2.95,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 178,
+    "group": "障碍",
+    "source": "ACCAD B15 / Mesh2Motion / CMU 01_08",
+    "note": "实录转身，反向移重至双手，再接悬垂落地",
+    "markers": [
+      [
+        "转身",
+        46
+      ],
+      [
+        "停留点",
+        114
+      ]
+    ],
+    "brace_frame": 114,
+    "code": "A083",
+    "command": "4 到绿台顶，轻按 F",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "mantle_drop": {
+    "title": "跃下平台",
+    "seconds": 0.9666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 59,
+    "group": "障碍",
+    "source": "Quaternius · GetOffWall 2m / CMU 16_03",
+    "note": "向前蹬出，按落差计算腾空时间",
+    "markers": [
+      [
+        "离地",
+        21
+      ]
+    ],
+    "code": "A084",
+    "command": "4 到绿台顶，按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "wall": {
+    "title": "攀上高墙",
+    "seconds": 1.8,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 109,
+    "group": "障碍",
+    "source": "Mesh2Motion · Ledge Climb Up",
+    "note": "高墙双手支撑与脚底落点适配",
+    "markers": [],
+    "code": "A085",
+    "command": "靠近 3 号蓝墙按 F",
+    "aliases": [
+      "064"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_064",
+    "former": [
+      "跃起攀上高台"
+    ],
+    "former_keys": [
+      "ReachUp"
+    ],
+    "requires_path": true,
+    "check_space": false
+  },
+  "wall_down": {
+    "title": "扶墙缓降",
+    "seconds": 2.95,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 178,
+    "group": "障碍",
+    "source": "ACCAD B15 / Mesh2Motion / CMU 01_08",
+    "note": "实录转身，反向移重至双手，再接悬垂落地",
+    "markers": [
+      [
+        "转身",
+        46
+      ],
+      [
+        "停留点",
+        114
+      ]
+    ],
+    "brace_frame": 114,
+    "code": "A086",
+    "command": "5 到蓝墙顶，轻按 F",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "wall_drop": {
+    "title": "跃下高墙",
+    "seconds": 1.0833333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 66,
+    "group": "障碍",
+    "source": "Quaternius · GetOffWall 2m / CMU 16_03",
+    "note": "向前蹬出，按落差计算腾空时间",
+    "markers": [
+      [
+        "离地",
+        21
+      ]
+    ],
+    "code": "A087",
+    "command": "5 到蓝墙顶，按空格",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "ledge_brace": {
+    "title": "扶边停留",
+    "seconds": 1.3333333333333333,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 81,
+    "group": "障碍",
+    "source": "CMU · 01_08 / Mesh2Motion",
+    "note": "使用实录移重，双手固定在台沿",
+    "markers": [],
+    "code": "A088",
+    "command": "台沿长按 F 保持悬挂",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ledge_recover": {
+    "title": "扶边撑回台面",
+    "seconds": 1.1333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 69,
+    "group": "障碍",
+    "source": "Mesh2Motion · Ledge Climb Up",
+    "note": "从扶边姿态重新撑上台面",
+    "markers": [],
+    "code": "A089",
+    "command": "扶边停留时按空格",
+    "aliases": [
+      "042"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "compare": "ref_042",
+    "former": [
+      "撑墙登顶"
+    ],
+    "former_keys": [
+      "Mantle"
+    ],
+    "requires_path": true,
+    "check_space": false
+  },
+  "ref_062": {
+    "title": "低台跨步",
+    "seconds": 0.6666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 41,
+    "group": "障碍",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "StepUp",
+    "markers": [],
+    "ref_id": "062",
+    "ref_key": "StepUp",
+    "ref_take": "StepUp",
+    "ref_frames": 21,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.6,
+      "rate": 1,
+      "max_wall": 0.64,
+      "body_ratio": 0.355,
+      "reach_adjust": 0
+    },
+    "code": "R062",
+    "command": "9 号低台前按 F",
+    "aliases": [
+      "062"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "低栏跨步"
+    ],
+    "former_keys": [
+      "StepUp"
+    ],
+    "requires_path": true,
+    "check_space": false
+  },
+  "moon_twist": {
+    "title": "踢月转体",
+    "seconds": 2.25,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 136,
+    "group": "特技",
+    "source": "Parkour · moon-turn-143",
+    "note": "上步转髋，单脚起跳，空中转体后反向落地",
+    "markers": [
+      [
+        "离地",
+        58
+      ],
+      [
+        "触地",
+        94
+      ]
+    ],
+    "code": "A090",
+    "command": "空地按 I",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "run_moon_twist": {
+    "title": "助跑踢月",
+    "seconds": 1.85,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 112,
+    "group": "特技",
+    "source": "Parkour · moon-turn-143",
+    "note": "从加速步切入，转体后反向落地",
+    "markers": [
+      [
+        "离地",
+        34
+      ],
+      [
+        "触地",
+        70
+      ]
+    ],
+    "code": "A091",
+    "command": "空地冲刺时按 I",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "wall_rebound": {
+    "title": "蹬墙后翻",
+    "seconds": 1.8166666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 110,
+    "group": "特技",
+    "source": "Parkour · incline-flip-044",
+    "note": "原录制为斜面蹬翻，右脚支点改到蓝墙正面，放脚后向后撤出",
+    "markers": [
+      [
+        "蹬墙",
+        24
+      ],
+      [
+        "离墙",
+        29
+      ],
+      [
+        "触地",
+        67
+      ]
+    ],
+    "code": "A092",
+    "command": "靠近 3 号蓝墙时按 I",
+    "aliases": [],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_056": {
+    "title": "左侧手翻",
+    "seconds": 1.6,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 97,
+    "group": "特技",
+    "source": "CMU · 90_02 · REF02",
+    "note": "CartwheelLeft",
+    "markers": [
+      [
+        "左手支撑",
+        44
+      ],
+      [
+        "右手支撑",
+        55
+      ]
+    ],
+    "ref_id": "056",
+    "ref_key": "CartwheelLeft",
+    "ref_take": "CartwheelLeft",
+    "ref_frames": 49,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.36,
+      "distance": 3.15,
+      "rate": 1.15
+    },
+    "play_rate": 1.352941,
+    "code": "R056",
+    "command": "A + Y",
+    "aliases": [
+      "056"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "左侧双手撑地翻"
+    ],
+    "former_keys": [
+      "CartwheelLeft"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_057": {
+    "title": "右侧手翻",
+    "seconds": 1.6,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 97,
+    "group": "特技",
+    "source": "CMU · 90_02 · REF02",
+    "note": "CartwheelRight",
+    "markers": [
+      [
+        "右手支撑",
+        44
+      ],
+      [
+        "左手支撑",
+        55
+      ]
+    ],
+    "ref_id": "057",
+    "ref_key": "CartwheelRight",
+    "ref_take": "CartwheelRight",
+    "ref_frames": 49,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.36,
+      "distance": 3.15,
+      "rate": 1.15
+    },
+    "play_rate": 1.352941,
+    "code": "R057",
+    "command": "Y 或 D + Y",
+    "aliases": [
+      "057"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "右侧双手撑地翻"
+    ],
+    "former_keys": [
+      "CartwheelRight"
+    ],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_035": {
+    "title": "贴墙悬挂",
+    "seconds": 2.933333333333333,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 177,
+    "group": "攀附移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Climb_Idle",
+    "markers": [],
+    "ref_id": "035",
+    "ref_key": "Cling",
+    "ref_take": "Climb_Idle_Loop",
+    "ref_frames": 89,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R035",
+    "command": "6 号攀爬墙，抓住后松开方向键",
+    "aliases": [
+      "035"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "贴墙悬挂"
+    ],
+    "former_keys": [
+      "Cling"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_036": {
+    "title": "伸手抓墙",
+    "seconds": 1.4666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 89,
+    "group": "攀附移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Climb_Enter",
+    "markers": [],
+    "ref_id": "036",
+    "ref_key": "Grab",
+    "ref_take": "Climb_Enter",
+    "ref_frames": 45,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.34,
+      "rate": 1
+    },
+    "code": "R036",
+    "command": "6 号攀爬墙前按 F",
+    "aliases": [
+      "036"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "伸手抓墙"
+    ],
+    "former_keys": [
+      "Grab"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_037": {
+    "title": "松手离墙",
+    "seconds": 1.4666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 89,
+    "group": "攀附移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Climb_Exit",
+    "markers": [],
+    "ref_id": "037",
+    "ref_key": "Release",
+    "ref_take": "Climb_Exit",
+    "ref_frames": 45,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.32,
+      "rate": 1
+    },
+    "code": "R037",
+    "command": "挂墙时按 F",
+    "aliases": [
+      "037"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "松手离墙"
+    ],
+    "former_keys": [
+      "Release"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_038": {
+    "title": "沿墙上攀",
+    "seconds": 1.2666666666666666,
+    "speed": 1.16,
+    "loop": true,
+    "frames": 77,
+    "group": "攀附移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Climb_Up",
+    "markers": [],
+    "ref_id": "038",
+    "ref_key": "Climb",
+    "ref_take": "Climb_Up_Loop",
+    "ref_frames": 39,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.16
+    },
+    "preview_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "code": "R038",
+    "command": "挂墙后按 W",
+    "aliases": [
+      "038"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "向上攀爬"
+    ],
+    "former_keys": [
+      "Climb"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_039": {
+    "title": "沿墙下攀",
+    "seconds": 1.2666666666666666,
+    "speed": 1.16,
+    "loop": true,
+    "frames": 77,
+    "group": "攀附移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Climb_Down",
+    "markers": [],
+    "ref_id": "039",
+    "ref_key": "Descend",
+    "ref_take": "Climb_Down_Loop",
+    "ref_frames": 39,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.16
+    },
+    "preview_axis": [
+      -0.0,
+      -1.0,
+      -0.0
+    ],
+    "code": "R039",
+    "command": "挂墙后按 S",
+    "aliases": [
+      "039"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "向下攀爬"
+    ],
+    "former_keys": [
+      "Descend"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_040": {
+    "title": "挂墙左移",
+    "seconds": 0.8666666666666667,
+    "speed": 1.12,
+    "loop": true,
+    "frames": 53,
+    "group": "攀附移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Climb_Left",
+    "markers": [],
+    "ref_id": "040",
+    "ref_key": "TraverseLeft",
+    "ref_take": "Climb_Left_Loop",
+    "ref_frames": 27,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.12
+    },
+    "preview_axis": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "code": "R040",
+    "command": "挂墙后按 A",
+    "aliases": [
+      "040"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "挂墙左移"
+    ],
+    "former_keys": [
+      "TraverseLeft"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_041": {
+    "title": "挂墙右移",
+    "seconds": 0.8666666666666667,
+    "speed": 1.12,
+    "loop": true,
+    "frames": 53,
+    "group": "攀附移动",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Climb_Right",
+    "markers": [],
+    "ref_id": "041",
+    "ref_key": "TraverseRight",
+    "ref_take": "Climb_Right_Loop",
+    "ref_frames": 27,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.12
+    },
+    "preview_axis": [
+      -1.0,
+      -0.0,
+      -0.0
+    ],
+    "code": "R041",
+    "command": "挂墙后按 D",
+    "aliases": [
+      "041"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "挂墙右移"
+    ],
+    "former_keys": [
+      "TraverseRight"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_049": {
+    "title": "左侧踏墙跑",
+    "seconds": 0.7333333333333333,
+    "speed": 5.2,
+    "loop": true,
+    "frames": 45,
+    "group": "贴墙跑跳",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "WallRun_L",
+    "markers": [],
+    "ref_id": "049",
+    "ref_key": "WallLeft",
+    "ref_take": "WallRun_L_Loop",
+    "ref_frames": 23,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.22,
+      "speed": 5.2,
+      "rate": 1
+    },
+    "preview_axis": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "code": "R049",
+    "command": "7 号跑道，沿左墙冲刺按 F",
+    "aliases": [
+      "049"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "左侧踏墙跑"
+    ],
+    "former_keys": [
+      "WallLeft"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_050": {
+    "title": "右侧踏墙跑",
+    "seconds": 0.7333333333333333,
+    "speed": 5.2,
+    "loop": true,
+    "frames": 45,
+    "group": "贴墙跑跳",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "WallRun_R",
+    "markers": [],
+    "ref_id": "050",
+    "ref_key": "WallRight",
+    "ref_take": "WallRun_R_Loop",
+    "ref_frames": 23,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.22,
+      "speed": 5.2,
+      "rate": 1
+    },
+    "preview_axis": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "code": "R050",
+    "command": "8 号跑道，沿右墙冲刺按 F",
+    "aliases": [
+      "050"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "右侧踏墙跑"
+    ],
+    "former_keys": [
+      "WallRight"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_051": {
+    "title": "蹬左墙跳出",
+    "seconds": 0.7333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 45,
+    "group": "贴墙跑跳",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "WallRun_Jump_L",
+    "markers": [],
+    "ref_id": "051",
+    "ref_key": "LeapLeft",
+    "ref_take": "WallRun_Jump_L",
+    "ref_frames": 23,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.49,
+      "rate": 1
+    },
+    "code": "R051",
+    "command": "沿左墙跑时按空格",
+    "aliases": [
+      "051"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "蹬左墙跳出"
+    ],
+    "former_keys": [
+      "LeapLeft"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_052": {
+    "title": "蹬右墙跳出",
+    "seconds": 0.7333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 45,
+    "group": "贴墙跑跳",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "WallRun_Jump_R",
+    "markers": [],
+    "ref_id": "052",
+    "ref_key": "LeapRight",
+    "ref_take": "WallRun_Jump_R",
+    "ref_frames": 23,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.49,
+      "rate": 1
+    },
+    "code": "R052",
+    "command": "沿右墙跑时按空格",
+    "aliases": [
+      "052"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "蹬右墙跳出"
+    ],
+    "former_keys": [
+      "LeapRight"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_046": {
+    "title": "滑铲入地",
+    "seconds": 0.8333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 51,
+    "group": "滑铲分段",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Slide_Start",
+    "markers": [],
+    "ref_id": "046",
+    "ref_key": "Slide",
+    "ref_take": "Slide_Start",
+    "ref_frames": 26,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.98,
+      "distance": 3.5,
+      "rate": 1
+    },
+    "code": "R046",
+    "command": "N 滑铲的起始段",
+    "aliases": [
+      "046"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "滑铲入地"
+    ],
+    "former_keys": [
+      "Slide"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_047": {
+    "title": "贴地滑行",
+    "seconds": 2.0,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 121,
+    "group": "滑铲分段",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Slide",
+    "markers": [],
+    "ref_id": "047",
+    "ref_key": "SlideHold",
+    "ref_take": "Slide_Loop",
+    "ref_frames": 61,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R047",
+    "command": "N 滑铲的中间循环",
+    "aliases": [
+      "047"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "贴地滑行"
+    ],
+    "former_keys": [
+      "SlideHold"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_048": {
+    "title": "滑铲收身",
+    "seconds": 0.5,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 31,
+    "group": "滑铲分段",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Slide_Exit",
+    "markers": [],
+    "ref_id": "048",
+    "ref_key": "SlideOut",
+    "ref_take": "Slide_Exit",
+    "ref_frames": 16,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R048",
+    "command": "N 滑铲的结束段",
+    "aliases": [
+      "048"
+    ],
+    "preferred": true,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "former": [
+      "滑铲收身"
+    ],
+    "former_keys": [
+      "SlideOut"
+    ],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_001": {
+    "title": "呼吸待机 · 公司版",
+    "seconds": 2.5,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 151,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Idle",
+    "markers": [],
+    "ref_id": "001",
+    "ref_key": "Idle",
+    "ref_take": "Idle_Loop",
+    "ref_frames": 76,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R001",
+    "command": "F4 站立待机，松开方向键",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "idle",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_002": {
+    "title": "向前步行 · 公司版",
+    "seconds": 1.3333333333333333,
+    "speed": 1.34,
+    "loop": true,
+    "frames": 81,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Walk_Fwd",
+    "markers": [],
+    "ref_id": "002",
+    "ref_key": "Walk",
+    "ref_take": "Walk_Fwd_Loop",
+    "ref_frames": 41,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.34,
+      "step_height": 0.44,
+      "body_ratio": 0.37
+    },
+    "preview_axis": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "code": "R002",
+    "command": "F4 步行，W",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "walk",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_003": {
+    "title": "左移步 · 公司版",
+    "seconds": 1.3333333333333333,
+    "speed": 0.99,
+    "loop": true,
+    "frames": 81,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Walk_L",
+    "markers": [],
+    "ref_id": "003",
+    "ref_key": "StepLeft",
+    "ref_take": "Walk_L_Loop",
+    "ref_frames": 41,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.99
+    },
+    "preview_axis": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "code": "R003",
+    "command": "F4 横移和倒走，八向或 L 后按 A / D / S",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "strafe_left",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_004": {
+    "title": "右移步 · 公司版",
+    "seconds": 1.3333333333333333,
+    "speed": 0.99,
+    "loop": true,
+    "frames": 81,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Walk_R",
+    "markers": [],
+    "ref_id": "004",
+    "ref_key": "StepRight",
+    "ref_take": "Walk_R_Loop",
+    "ref_frames": 41,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.99
+    },
+    "preview_axis": [
+      -1.0,
+      -0.0,
+      -0.0
+    ],
+    "code": "R004",
+    "command": "F4 横移和倒走，八向或 L 后按 A / D / S",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "strafe_right",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_005": {
+    "title": "向后退步 · 公司版",
+    "seconds": 1.3333333333333333,
+    "speed": 1.34,
+    "loop": true,
+    "frames": 81,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Walk_Bwd",
+    "markers": [],
+    "ref_id": "005",
+    "ref_key": "Back",
+    "ref_take": "Walk_Bwd_Loop",
+    "ref_frames": 41,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 1.34
+    },
+    "preview_axis": [
+      -0.0,
+      -0.0,
+      -1.0
+    ],
+    "code": "R005",
+    "command": "F4 横移和倒走，八向或 L 后按 A / D / S",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "walk_back",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_010": {
+    "title": "公司冲刺",
+    "seconds": 0.6666666666666666,
+    "speed": 5.4,
+    "loop": true,
+    "frames": 41,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Sprint",
+    "markers": [],
+    "ref_id": "010",
+    "ref_key": "Run",
+    "ref_take": "Sprint_Loop",
+    "ref_frames": 21,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 5.4,
+      "step_height": 0.44,
+      "body_ratio": 0.37
+    },
+    "preview_axis": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "code": "R010",
+    "command": "F4 奔跑，Shift + W，F2 轮换",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "parkour_run",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_011": {
+    "title": "俯身起跑 · 公司版",
+    "seconds": 0.8666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 53,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Sprint_Enter",
+    "markers": [],
+    "ref_id": "011",
+    "ref_key": "RunIn",
+    "ref_take": "Sprint_Enter",
+    "ref_frames": 27,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R011",
+    "command": "F4 起跑和急停，冲刺起步或松开方向键",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "run_start",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_012": {
+    "title": "急停收步 · 公司版",
+    "seconds": 1.3666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 83,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Sprint_Exit",
+    "markers": [],
+    "ref_id": "012",
+    "ref_key": "RunOut",
+    "ref_take": "Sprint_Exit",
+    "ref_frames": 42,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R012",
+    "command": "F4 起跑和急停，冲刺起步或松开方向键",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "run_stop",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_013": {
+    "title": "向左转身 180° · 公司版",
+    "seconds": 1.6666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 101,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Turn180_L",
+    "markers": [],
+    "ref_id": "013",
+    "ref_key": "Turn",
+    "ref_take": "Turn180_L",
+    "ref_frames": 51,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.425,
+      "rate": 1
+    },
+    "code": "R013",
+    "command": "F4 折返和原地转身，跟随移动时反向",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "walk_turn",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_014": {
+    "title": "向右转身 180° · 公司版",
+    "seconds": 1.6666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 101,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "Turn180_R",
+    "markers": [],
+    "ref_id": "014",
+    "ref_key": "TurnRight",
+    "ref_take": "Turn180_R",
+    "ref_frames": 51,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.425,
+      "rate": 1
+    },
+    "code": "R014",
+    "command": "F4 折返和原地转身，跟随移动时反向",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "walk_turn",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_015": {
+    "title": "向左转身 90° · 公司版",
+    "seconds": 1.0333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 63,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Turn90_L",
+    "markers": [],
+    "ref_id": "015",
+    "ref_key": "TurnSmallL",
+    "ref_take": "Turn90_L",
+    "ref_frames": 32,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R015",
+    "command": "F4 折返和原地转身，L 后站定并转动镜头",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "pivot_left",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_016": {
+    "title": "向右转身 90° · 公司版",
+    "seconds": 1.0333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 63,
+    "group": "对照 · 基础步态",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Turn90_R",
+    "markers": [],
+    "ref_id": "016",
+    "ref_key": "TurnSmallR",
+    "ref_take": "Turn90_R",
+    "ref_frames": 32,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R016",
+    "command": "F4 折返和原地转身，L 后站定并转动镜头",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "pivot_right",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_020": {
+    "title": "低蹲待机 · 公司版",
+    "seconds": 2.933333333333333,
+    "speed": 0.0,
+    "loop": true,
+    "frames": 177,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crouch_Idle",
+    "markers": [],
+    "ref_id": "020",
+    "ref_key": "Crouch",
+    "ref_take": "Crouch_Idle_Loop",
+    "ref_frames": 89,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R020",
+    "command": "F4 蹲下和起立，C",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crouch_idle",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_021": {
+    "title": "站立转蹲下 · 公司版",
+    "seconds": 0.8333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 51,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crouch_Enter",
+    "markers": [],
+    "ref_id": "021",
+    "ref_key": "CrouchIn",
+    "ref_take": "Crouch_Enter",
+    "ref_frames": 26,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R021",
+    "command": "F4 蹲下和起立，C",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crouch_enter",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_022": {
+    "title": "蹲姿起立 · 公司版",
+    "seconds": 0.8333333333333334,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 51,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crouch_Exit",
+    "markers": [],
+    "ref_id": "022",
+    "ref_key": "CrouchOut",
+    "ref_take": "Crouch_Exit",
+    "ref_frames": 26,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R022",
+    "command": "F4 蹲下和起立，C",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crouch_exit",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_023": {
+    "title": "蹲姿前行 · 公司版",
+    "seconds": 2.0,
+    "speed": 0.92,
+    "loop": true,
+    "frames": 121,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crouch_Fwd",
+    "markers": [],
+    "ref_id": "023",
+    "ref_key": "CrouchWalk",
+    "ref_take": "Crouch_Fwd_Loop",
+    "ref_frames": 61,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.92
+    },
+    "preview_axis": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "code": "R023",
+    "command": "F4 蹲姿移动，蹲下后按方向键",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crouch_walk",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_024": {
+    "title": "蹲姿后退 · 公司版",
+    "seconds": 2.0,
+    "speed": 0.92,
+    "loop": true,
+    "frames": 121,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crouch_Bwd",
+    "markers": [],
+    "ref_id": "024",
+    "ref_key": "CrouchBack",
+    "ref_take": "Crouch_Bwd_Loop",
+    "ref_frames": 61,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.92
+    },
+    "preview_axis": [
+      -0.0,
+      -0.0,
+      -1.0
+    ],
+    "code": "R024",
+    "command": "F4 蹲姿移动，蹲下后按方向键",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crouch_back",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_025": {
+    "title": "蹲姿左移 · 公司版",
+    "seconds": 2.0,
+    "speed": 0.68,
+    "loop": true,
+    "frames": 121,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crouch_Left",
+    "markers": [],
+    "ref_id": "025",
+    "ref_key": "CrouchLeft",
+    "ref_take": "Crouch_Left_Loop",
+    "ref_frames": 61,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.68
+    },
+    "preview_axis": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "code": "R025",
+    "command": "F4 蹲姿移动，蹲下后按方向键",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crouch_left",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_026": {
+    "title": "蹲姿右移 · 公司版",
+    "seconds": 2.0,
+    "speed": 0.68,
+    "loop": true,
+    "frames": 121,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crouch_Right",
+    "markers": [],
+    "ref_id": "026",
+    "ref_key": "CrouchRight",
+    "ref_take": "Crouch_Right_Loop",
+    "ref_frames": 61,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.68
+    },
+    "preview_axis": [
+      -1.0,
+      -0.0,
+      -0.0
+    ],
+    "code": "R026",
+    "command": "F4 蹲姿移动，蹲下后按方向键",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crouch_right",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_028": {
+    "title": "向前匍匐 · 公司版",
+    "seconds": 2.1666666666666665,
+    "speed": 0.61,
+    "loop": true,
+    "frames": 131,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crawl_Fwd",
+    "markers": [],
+    "ref_id": "028",
+    "ref_key": "Crawl",
+    "ref_take": "Crawl_Fwd_Loop",
+    "ref_frames": 66,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.61
+    },
+    "preview_axis": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "code": "R028",
+    "command": "F4 匍匐前进和后退，趴下后按 W / S",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crawl",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_029": {
+    "title": "向后匍匐 · 公司版",
+    "seconds": 2.5,
+    "speed": 0.58,
+    "loop": true,
+    "frames": 151,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crawl_Bwd",
+    "markers": [],
+    "ref_id": "029",
+    "ref_key": "CrawlBack",
+    "ref_take": "Crawl_Bwd_Loop",
+    "ref_frames": 76,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 0.58
+    },
+    "preview_axis": [
+      -0.0,
+      -0.0,
+      -1.0
+    ],
+    "code": "R029",
+    "command": "F4 匍匐前进和后退，趴下后按 W / S",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crawl_back",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_032": {
+    "title": "俯身趴下 · 公司版",
+    "seconds": 1.7,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 103,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crawl_Enter",
+    "markers": [],
+    "ref_id": "032",
+    "ref_key": "GetDown",
+    "ref_take": "Crawl_Enter",
+    "ref_frames": 52,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.66,
+      "rate": 1
+    },
+    "code": "R032",
+    "command": "F4 趴下和起身，Z 或 Ctrl",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crawl_enter",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_033": {
+    "title": "俯卧起身 · 公司版",
+    "seconds": 1.4666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 89,
+    "group": "对照 · 蹲姿匍匐",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Crawl_Exit",
+    "markers": [],
+    "ref_id": "033",
+    "ref_key": "GetUp",
+    "ref_take": "Crawl_Exit",
+    "ref_frames": 45,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.67,
+      "rate": 1
+    },
+    "code": "R033",
+    "command": "F4 趴下和起身，Z 或 Ctrl",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "crawl_exit",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_017": {
+    "title": "屈膝起跳 · 公司版",
+    "seconds": 0.6666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 41,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "NinjaJump_Start",
+    "markers": [],
+    "ref_id": "017",
+    "ref_key": "Jump",
+    "ref_take": "NinjaJump_Start",
+    "ref_frames": 21,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R017",
+    "command": "F4 原地跳跃，原地按空格",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "jump_start",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_018": {
+    "title": "空中展开 · 公司版",
+    "seconds": 0.16666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 11,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "NinjaJump_Fall",
+    "markers": [],
+    "ref_id": "018",
+    "ref_key": "Fall",
+    "ref_take": "NinjaJump_Fall",
+    "ref_frames": 6,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R018",
+    "command": "F4 原地跳跃，原地按空格",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "jump_air",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_019": {
+    "title": "屈膝缓冲落地 · 公司版",
+    "seconds": 0.8666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 53,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "NinjaJump_Land",
+    "markers": [],
+    "ref_id": "019",
+    "ref_key": "Land",
+    "ref_take": "NinjaJump_Land",
+    "ref_frames": 27,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1
+    },
+    "code": "R019",
+    "command": "F4 原地跳跃，原地按空格",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "jump_land",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_043": {
+    "title": "前空翻 A · 团身 · 公司版",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "JogToFlip",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "043",
+    "ref_key": "FrontFlip",
+    "ref_take": "JogToFlip",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 2,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1,
+      "retention": 0.92,
+      "max_wall": 1.16,
+      "body_ratio": 0.78
+    },
+    "play_rate": 1.0,
+    "code": "R043",
+    "command": "F4 前空翻 · 公司团身，Q，自动匹配支撑脚",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "frontflip",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_043_r": {
+    "title": "前空翻 A · 团身 · 换脚",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "JogToFlip_R",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "043",
+    "ref_key": "FrontFlip",
+    "ref_take": "JogToFlip_R",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 2,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1,
+      "retention": 0.92,
+      "max_wall": 1.16,
+      "body_ratio": 0.78
+    },
+    "play_rate": 1.0,
+    "code": "R043B",
+    "command": "F4 前空翻 · 公司团身，Q，自动匹配支撑脚",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "frontflip",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_044": {
+    "title": "后空翻 · 分腿 · 公司版",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "BackFlip",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "044",
+    "ref_key": "BackFlip",
+    "ref_take": "BackFlip",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 1.35,
+      "max_wall": 1.16,
+      "body_ratio": 0.78,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1
+    },
+    "play_rate": 1.0,
+    "code": "R044",
+    "command": "F4 后空翻 · 公司分腿，E，自动匹配支撑脚",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "backflip",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_044_r": {
+    "title": "后空翻 · 分腿 · 换脚",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "BackFlip_R",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "044",
+    "ref_key": "BackFlip",
+    "ref_take": "BackFlip_R",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 1.35,
+      "max_wall": 1.16,
+      "body_ratio": 0.78,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1
+    },
+    "play_rate": 1.0,
+    "code": "R044B",
+    "command": "F4 后空翻 · 公司分腿，E，自动匹配支撑脚",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "backflip",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_045": {
+    "title": "向前肩滚 · 公司版",
+    "seconds": 1.2666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 77,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Roll",
+    "markers": [],
+    "ref_id": "045",
+    "ref_key": "Roll",
+    "ref_take": "Roll",
+    "ref_frames": 39,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.88,
+      "distance": 3.11,
+      "max_wall": 0.64,
+      "body_ratio": 0.38,
+      "rate": 1
+    },
+    "play_rate": 1.439394,
+    "code": "R045",
+    "command": "F4 前滚翻 · 公司肩滚，V",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "roll",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_053": {
+    "title": "向左闪身 · 公司版",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Dodge_Left",
+    "markers": [],
+    "ref_id": "053",
+    "ref_key": "DodgeLeft",
+    "ref_take": "Dodge_Left",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.62,
+      "distance": 2.02,
+      "rate": 1
+    },
+    "play_rate": 1.935484,
+    "code": "R053",
+    "command": "F4 左右闪避 · 公司闪身，J 或右键，A 控制向左",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "step_left",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_054": {
+    "title": "向右闪身 · 公司版",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "对照 · 跳跃翻滚",
+    "source": "Quaternius · UAL 1 · REF02",
+    "note": "Dodge_Right",
+    "markers": [],
+    "ref_id": "054",
+    "ref_key": "DodgeRight",
+    "ref_take": "Dodge_Right",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.62,
+      "distance": 2.02,
+      "rate": 1
+    },
+    "play_rate": 1.935484,
+    "code": "R054",
+    "command": "F4 左右闪避 · 公司闪身，J 或右键，A 控制向左",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "step_right",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_034": {
+    "title": "单手扶墙翻越 · 公司版",
+    "seconds": 0.7333333333333333,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 45,
+    "group": "对照 · 攀越",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "SafetyVault",
+    "markers": [],
+    "ref_id": "034",
+    "ref_key": "Vault",
+    "ref_take": "SafetyVault",
+    "ref_frames": 23,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.7,
+      "rate": 1,
+      "max_wall": 1.26,
+      "body_ratio": 0.681547619047619,
+      "reach_adjust": 0.16
+    },
+    "code": "R034",
+    "command": "公司庭院 2 号 · Shift + W 靠近矮栏按 F",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": true,
+    "selectable": false,
+    "company": true,
+    "compare": "run_vault",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "ref_042": {
+    "title": "撑墙登顶 · 公司版",
+    "seconds": 0.9666666666666667,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 59,
+    "group": "对照 · 攀越",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "ClimbUp_2m",
+    "markers": [],
+    "ref_id": "042",
+    "ref_key": "Mantle",
+    "ref_take": "ClimbUp_2m",
+    "ref_frames": 30,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.96,
+      "rate": 1
+    },
+    "code": "R042",
+    "command": "公司庭院 3 号 · W 靠近后按 F，持续 W 攀至墙顶",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": true,
+    "selectable": false,
+    "company": true,
+    "compare": "ledge_recover",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "ref_063": {
+    "title": "扶沿登台 · 公司版",
+    "seconds": 0.6666666666666666,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 41,
+    "group": "对照 · 攀越",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "ClimbUp_1m",
+    "markers": [],
+    "ref_id": "063",
+    "ref_key": "LedgeUp",
+    "ref_take": "ClimbUp_1m",
+    "ref_frames": 21,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 0.7,
+      "rate": 1,
+      "max_wall": 1.32,
+      "body_ratio": 0.79,
+      "reach_adjust": 0.32
+    },
+    "code": "R063",
+    "command": "公司庭院 2 号 · 步行靠近矮栏按 F",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": true,
+    "selectable": false,
+    "company": true,
+    "compare": "mantle",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "ref_064": {
+    "title": "跃起攀上高台 · 公司版",
+    "seconds": 1.3,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 79,
+    "group": "对照 · 攀越",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "ReachUp",
+    "markers": [],
+    "ref_id": "064",
+    "ref_key": "ReachUp",
+    "ref_take": "ReachUp",
+    "ref_frames": 40,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.24,
+      "rate": 1,
+      "max_wall": 2.12,
+      "body_ratio": 1.19,
+      "reach_adjust": 0.46
+    },
+    "code": "R064",
+    "command": "公司庭院 F7 · 面向高台按 F",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": true,
+    "selectable": false,
+    "company": true,
+    "compare": "wall",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "ref_043_flow": {
+    "title": "前空翻 A · 团身 · 助跑",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "助跑衔接",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "flow/JogToFlip",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "043",
+    "ref_key": "FrontFlip",
+    "ref_take": "flow/JogToFlip",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 2,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1,
+      "retention": 0.92,
+      "max_wall": 1.16,
+      "body_ratio": 0.78
+    },
+    "play_rate": 1.0,
+    "code": "R043F",
+    "command": "F4 前空翻 · 公司团身，助跑时按 Q，自动匹配支撑脚",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "run_frontflip",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_043_flow_r": {
+    "title": "前空翻 A · 团身 · 助跑换脚",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "助跑衔接",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "flow/JogToFlip_R",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "043",
+    "ref_key": "FrontFlip",
+    "ref_take": "flow/JogToFlip_R",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 2,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1,
+      "retention": 0.92,
+      "max_wall": 1.16,
+      "body_ratio": 0.78
+    },
+    "play_rate": 1.0,
+    "code": "R043G",
+    "command": "F4 前空翻 · 公司团身，助跑时按 Q，自动匹配支撑脚",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "run_frontflip",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_061_flow": {
+    "title": "前空翻 B · 剪式摆腿 · 助跑",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "助跑衔接",
+    "source": "CMU · 85_06 + UAL 1/2 · REF02",
+    "note": "flow/ScissorFlip",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "061",
+    "ref_key": "FrontFlipB",
+    "ref_take": "flow/ScissorFlip",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 1.75,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1,
+      "retention": 0.88,
+      "max_wall": 1.16,
+      "body_ratio": 0.78
+    },
+    "play_rate": 1.0,
+    "code": "R061F",
+    "command": "F4 前空翻 · 公司剪式，助跑时按 Q，自动匹配支撑脚",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "ref_061",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_061_flow_r": {
+    "title": "前空翻 B · 剪式摆腿 · 助跑换脚",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "助跑衔接",
+    "source": "CMU · 85_06 + UAL 1/2 · REF02",
+    "note": "flow/ScissorFlip_R",
+    "markers": [
+      [
+        "离地",
+        14
+      ],
+      [
+        "触地",
+        52
+      ]
+    ],
+    "ref_id": "061",
+    "ref_key": "FrontFlipB",
+    "ref_take": "flow/ScissorFlip_R",
+    "ref_frames": 37,
+    "ref_settings": {
+      "blend": -1,
+      "duration": 1.2,
+      "distance": 1.75,
+      "height": 0.9,
+      "takeoff": 0.194444444444444,
+      "touchdown": 0.722222222222222,
+      "rate": 1,
+      "retention": 0.88,
+      "max_wall": 1.16,
+      "body_ratio": 0.78
+    },
+    "play_rate": 1.0,
+    "code": "R061G",
+    "command": "F4 前空翻 · 公司剪式，助跑时按 Q，自动匹配支撑脚",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "ref_061_r",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": true
+  },
+  "ref_060_old": {
+    "title": "慢跑 · 旧版对照",
+    "seconds": 0.9333333333333333,
+    "speed": 3.16,
+    "loop": true,
+    "frames": 57,
+    "group": "独立样片",
+    "source": "旧版慢跑对照 · REF02",
+    "note": "compare/Jog",
+    "markers": [],
+    "ref_id": "060",
+    "ref_key": "Jog",
+    "ref_take": "compare/Jog",
+    "ref_frames": 29,
+    "ref_settings": {
+      "blend": -1,
+      "rate": 1,
+      "speed": 3.16,
+      "step_height": 0.44,
+      "body_ratio": 0.37
+    },
+    "preview_axis": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "code": "R060J",
+    "command": "F4 慢跑 · 公司旧版，Alt + W",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": false,
+    "office_only": false,
+    "selectable": true,
+    "company": true,
+    "compare": "ref_060",
+    "former": [],
+    "former_keys": [],
+    "requires_path": false,
+    "check_space": false
+  },
+  "ref_043_root": {
+    "title": "五米助跑前翻 · 原轨迹",
+    "seconds": 1.2,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 73,
+    "group": "独立样片",
+    "source": "Quaternius · UAL 2 · REF02",
+    "note": "原位移参考 · JogToFlip",
+    "markers": [],
+    "ref_id": "043",
+    "ref_key": "JogToFlip",
+    "ref_take": "JogToFlip",
+    "ref_frames": 37,
+    "code": "R043D",
+    "command": "仅检视 · 保留完整原轨迹",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": true,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "compare": "run_frontflip",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  },
+  "ref_144": {
+    "title": "团身侧翻 · 原轨迹",
+    "seconds": 2.4,
+    "speed": 0.0,
+    "loop": false,
+    "frames": 145,
+    "group": "独立样片",
+    "source": "Parkour · 144 · REF02",
+    "note": "原位移参考 · Side144",
+    "markers": [],
+    "ref_id": "144",
+    "ref_key": "Side144",
+    "ref_take": "Side144",
+    "ref_frames": 145,
+    "code": "R144",
+    "command": "仅检视 · 保留完整原轨迹",
+    "aliases": [],
+    "preferred": false,
+    "reference_only": true,
+    "office_only": false,
+    "selectable": false,
+    "company": true,
+    "compare": "run_sideflip",
+    "former": [],
+    "former_keys": [],
+    "requires_path": true,
+    "check_space": false
+  }
+}

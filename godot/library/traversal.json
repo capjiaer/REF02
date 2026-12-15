@@ -1,0 +1,6 @@
+{
+  "roof":     {"height": 1.20, "depth": 4.00, "slab": 0.29, "entry": 0.64, "exit": 0.77, "clip": "mantle", "lower": "mantle_down", "jump": "mantle_drop"},
+  "bar":      {"height": 0.90, "depth": 0.45, "entry": 0.81, "clip": "vault", "run_entry": 1.43, "run_clip": "run_vault"},
+  "high":     {"height": 1.85, "depth": 0.55, "entry": 0.58, "exit": 0.275, "clip": "wall", "lower": "wall_down", "jump": "wall_drop", "rebound": "wall_rebound", "rebound_entry": 1.55},
+  "edge":     {"entry": 0.275, "stand_off": 0.47, "launch": 0.27}
+}

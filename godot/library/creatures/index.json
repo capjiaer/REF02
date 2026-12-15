@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "core": "humanoid66",
+  "order": [
+    "dragonkin",
+    "woman",
+    "man"
+  ],
+  "profiles": {
+    "dragonkin": {
+      "name": "白龙娘",
+      "height_m": 1.704,
+      "type": "winged"
+    },
+    "woman": {
+      "name": "女性模特",
+      "height_m": 1.685,
+      "type": "human"
+    },
+    "man": {
+      "name": "男性模特",
+      "height_m": 1.805,
+      "type": "human"
+    }
+  }
+}

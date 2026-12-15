@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1_main"]
+[ext_resource type="Script" path="res://arena.gd" id="2_arena"]
+[ext_resource type="Script" path="res://player.gd" id="3_runner"]
+[ext_resource type="Script" path="res://hud.gd" id="4_hud"]
+[ext_resource type="Script" path="res://studio.gd" id="5_studio"]
+
+[node name="MotionLab" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="Arena" type="Node3D" parent="."]
+script = ExtResource("2_arena")
+
+[node name="Runner" type="CharacterBody3D" parent="."]
+script = ExtResource("3_runner")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")
+
+[node name="Studio" type="Node3D" parent="."]
+script = ExtResource("5_studio")

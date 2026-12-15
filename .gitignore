@@ -1,27 +1,16 @@
-# Rebuilt when Godot imports the project
 .godot/
-.export/
-export_credentials.cfg
-# Keep persistent Godot .uid and .import sidecars
-# Local tools and backups
-*.blend[0-9]*
-*.blend@
-*.bak
-*.log
-*.tmp
 __pycache__/
+*.blend[0-9]*
+build/
+*.log
+feedback/
 *.py[cod]
-.venv/
-.vscode/
-.idea/
+*.tmp
 .DS_Store
 Thumbs.db
-# Local credentials and exported handoff bundles
+.vscode/
+.idea/
 .env
 .env.*
-*.pem
-*.key
-*.pfx
-*.p12
-*.zip
-交接清单.json
+/docs/预览/动作训练场.mp4
+/docs/预览/动作接续.zip

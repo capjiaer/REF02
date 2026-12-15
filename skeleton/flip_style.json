@@ -1,0 +1,11 @@
+{
+  "frontflip":     {"extra_distance_m": 1.20, "extra_air_frames": 5},
+  "backflip":      {"extra_distance_m": 1.35, "extra_air_frames": 5},
+  "sideflip":      {"extra_distance_m": 1.23, "extra_air_frames": 5},
+  "run_frontflip": {"extra_distance_m": 1.50, "extra_air_frames": 7},
+  "run_backflip":  {"extra_distance_m": 1.88, "extra_air_frames": 7},
+  "run_sideflip":  {"extra_distance_m": 1.47, "extra_air_frames": 7},
+  "moon_twist":     {"extra_distance_m": 0.80},
+  "run_moon_twist": {"extra_distance_m": 2.10},
+  "wall_rebound":   {"extra_distance_m": -1.40}
+}
