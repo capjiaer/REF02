@@ -25,6 +25,26 @@ func press(code: int) -> void:
     actor._unhandled_input(e)
     world._unhandled_input(e)
 
+const Envelope=preload("res://library/movement/motion_envelope.gd")
+
+# Whole-body clearance is the fast path. It must never discard an arm or
+# leg that the detailed query could hit, including at a new body scale.
+func _bounds(clip:Animation,id:String) -> void:
+    var n:=ceili((int(clip.get_meta("frames"))-1)/3.)
+    var details:Array=clip.get_meta("clearance_detail",[])
+    if details.size()!=n*Envelope.REGIONS.size():
+        check(false,"身体分区数量错误 "+id)
+        return
+    for ratio:float in [.70,1.,1.1]:
+        var volumes:=Envelope.volumes(clip,ratio,null)
+        check(volumes.size()==n,"身体范围未覆盖完整动作 "+id)
+        for i in volumes.size():
+            var parts:=Envelope.parts(i,clip,ratio,null)
+            var merged:AABB=parts.front()
+            for part in parts:merged=merged.merge(part)
+            var close:=merged.position.distance_to(volumes[i].position)<.00001 and merged.end.distance_to(volumes[i].end)<.00001
+            check(merged.has_volume() and close,"身体分区与整体范围不符 %s 区间%d 倍率%.2f"%[id,i,ratio])
+
 func _catalog() -> void:
     var player: AnimationPlayer=studio.player
     var names: Array=studio.names
@@ -40,6 +60,7 @@ func _catalog() -> void:
         var trail: PackedVector3Array=clip.get_meta("trajectory",PackedVector3Array())
         check(studio.records[id].requires_path==(not trail.is_empty()),"根位移标记失效 "+id)
         check(studio.records[id].check_space==clip.has_meta("clearance"),"空间检查标记失效 "+id)
+        if clip.has_meta("clearance"):_bounds(clip,id)
         for row in studio.marks:
             check(row[1]>0 and row[1]<studio.duration*60.,"标记越界 "+id)
         for t in [0.,.21,.50,.88,1.]:

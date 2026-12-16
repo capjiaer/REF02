@@ -14,6 +14,7 @@ var heavy := SystemFont.new()
 var runner: CharacterBody3D
 var skeleton: Skeleton3D
 var show_help := true
+var show_motion := false
 var _notice := ""
 var _notice_until := 0
 var bones := false
@@ -130,14 +131,18 @@ func _controls() -> void:
     elif Engine.time_scale != 1.0:
         _plate(28, 145, 144, 38, LIME, 7)
         _text(43, 171, "慢动作   ×0.35", 17, Color("112338"), true)
+    if show_motion and not runner.recent.frames.is_empty():
+        var y:=246. if runner.frozen else 193. if Engine.time_scale!=1. else 146.
+        _movement(y)
     if show_help and runner.office:
-        _plate(w-468,26,440,185)
+        _plate(w-468,26,440,215)
         _text(w-449,60,"REF02   公司庭院",20,LIME,true)
         _text(w-198,59,"F5   本地训练场",16,DIM,true)
         _text(w-449,94,"1  中央    2  翻越    3  攀爬墙    4 / 5  低通道",16,Color.WHITE,true)
         _text(w-449,124,"6  坡道    7 / 8  踏墙跑    9  墙顶    0  重试",16,Color.WHITE,true)
-        _text(w-449,157,"F6 – F11  楼梯与平台    [  ]  通道外侧",16,DIM)
-        _text(w-449,188,"N  滑铲    Y  侧手翻    F3  公司动作    /  搜索",16,LIME,true)
+        _text(w-449,157,"F6–F11  台阶    Shift+F10  绿顶    [  ]  通道",16,DIM)
+        _text(w-449,188,"Shift+F6  楼梯侧沿    Shift+F8  绿台角",16,DIM)
+        _text(w-449,218,"N  滑铲    Y  侧手翻    F3  公司动作    /  搜索",16,LIME,true)
         _help_keys(w,h)
     elif show_help:
         _plate(w-425, 26, 397, 62)
@@ -169,6 +174,23 @@ func _controls() -> void:
         _text((w-length)/2+25, y+32, label, 20, Color("142538"), true)
 
 
+func _movement(y:float) -> void:
+    var history=runner.recent
+    var sample:Dictionary=history.frames[-1-history.offset]
+    var data:Dictionary=sample.motion
+    _plate(28,y,390,158,INK,9)
+    _text(44,y+28,"运动观察",18,LIME,true)
+    if not data.cell.is_empty():
+        _text(151,y+27,runner.choices.cells.title(data.cell.cell),15,DIM)
+    _text(313,y+27,"F1   收起",15,DIM)
+    for i in 3:
+        _text(44,y+57+i*28,["物理","感知","动作"][i],16,DIM)
+    _text(101,y+57,"高度  %.2f m      垂直  %+.2f m/s" % [sample.origin.y,data.vertical_mps],16,Color.WHITE,true)
+    _text(101,y+85,data.surface,16,Color.WHITE,true)
+    _text(101,y+113,"%s    %.3f s" % [sample.clip,sample.at],16,Color.WHITE,true)
+    _text(44,y+141,"本帧探测     射线  %d       形状  %d       扫掠  %d" % [data.rays,data.shapes,data.sweeps],14,DIM)
+
+
 func _help_keys(w: float, h: float) -> void:
     var total := 14.0
     for pair in KEYS:
@@ -184,7 +206,7 @@ func _help_keys(w: float, h: float) -> void:
         x += length + _width(pair[1]) + 26
     var mouse_text := "移动鼠标  环视" if runner.has_mouse_look() else "左键  恢复环视"
     var esc_text := "释放鼠标" if runner.has_mouse_look() else "退出"
-    var note := "A/D + X 或 J  选方向    " + mouse_text + "    滚轮  远近    L  保持朝向    G  挥手    B  骨架    T  模特    M  检视与量体    Tab  慢动作    P  定格回看    K  保存画面    H  隐藏    Esc  " + esc_text
+    var note := "A/D + X 或 J  选方向    " + mouse_text + "    滚轮  远近    L  保持朝向    G  挥手    B  骨架    T  模特    M  检视与量体    Tab  慢动作    P  定格回看    K  保存    F1  运动观察    H  隐藏    Esc  " + esc_text
     _text((w-_width(note,16))/2.0, h-48, note, 16, DIM)
 
 

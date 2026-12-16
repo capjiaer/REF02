@@ -11,6 +11,7 @@ var _feet := 0
 var _side:=PackedByteArray()
 var per_foot:=Vector2(INF,INF)
 var _leg_bones := 0
+var _foot_pose:Array[Projection]=[]
 var _lift := 0.0
 var ratio:=1.
 
@@ -40,6 +41,53 @@ func bind_to(player: AnimationPlayer) -> void:
         if _ends.size() == _feet:
             _leg_bones = _joints.size()
     _rows.resize(_joints.size())
+    _foot_pose.resize(_leg_bones)
+
+# Only the portion of each articulated sole that crosses the tread needs
+# support. Keep the trailing heel free to remain on the previous step.
+func step_lift(tread:AABB,lead:float) -> Vector2:
+    var pose:=_sk.global_transform
+    for i in _leg_bones:
+        _foot_pose[i]=Projection(pose*_sk.get_bone_global_pose(_joints[i]))
+    var lift:=Vector2.ZERO
+    var cursor:=0
+    var lo:=tread.position
+    var hi:=tread.end
+    for sample in _feet:
+        var vertex:=Vector4.ZERO
+        var leg:=_side[sample]
+        while cursor<_ends[sample]:
+            vertex+=_foot_pose[_indices[cursor]]*_points[cursor]
+            cursor+=1
+        var height:=hi.y+.003-vertex.y
+        if height<=lift[leg]:continue
+        # Skin vertices at the heel also carry a small calf influence.
+        height+=minf(.006,.035*height)
+        var distance:=maxf(maxf(lo.x-vertex.x,vertex.x-hi.x),maxf(lo.z-vertex.z,vertex.z-hi.z))
+        lift[leg]=maxf(lift[leg],height*(1.-smoothstep(.054*ratio,lead,distance)))
+    return lift
+
+# Transform the blended support samples into a crossed block's local
+# coordinates. A trailing foot below the lip may remain behind the wall.
+func top_lift(inverse:Transform3D,half:Vector3,head:Vector3,radius:float) -> float:
+    var pose:=inverse*_sk.global_transform
+    var result:=0.
+    var skull:=pose*head
+    if absf(skull.x)<half.x+radius and absf(skull.z)<half.z+radius:
+        result=maxf(result,half.y+radius+.007-skull.y)
+    var joints:Array[Projection]=[]
+    for joint in _joints:joints.append(Projection(pose*_sk.get_bone_global_pose(joint)))
+    var cursor:=0
+    for end in _ends:
+        var p:=Vector4.ZERO
+        while cursor<end:
+            p+=joints[_indices[cursor]]*_points[cursor]
+            cursor+=1
+        var need:=half.y+.008-p.y
+        if need<=result:continue
+        var dist:=maxf(absf(p.x)-half.x,absf(p.z)-half.z)
+        result=maxf(result,need*(1.-smoothstep(.025*ratio,.15*ratio,dist)))
+    return result
 
 func lowest(full: bool, axis:=Vector3.UP,split:=false) -> float:
     if split:per_foot=Vector2(INF,INF)
@@ -60,7 +108,7 @@ func lowest(full: bool, axis:=Vector3.UP,split:=false) -> float:
         result = minf(y,result)
     return result
 
-func clear_edge(normal:Vector3,edge:Vector3) -> float:
+func clear_edge(normal:Vector3,edge:Vector3,pad:=.010) -> float:
     # Check blended palms and fingertips below the lip. A hand already on
     # top of the wall must be allowed to cross the near face.
     var pose:=_sk.global_transform
@@ -83,7 +131,7 @@ func clear_edge(normal:Vector3,edge:Vector3) -> float:
             y+=_points[cursor].dot(_rows[joint])
             distance+=_points[cursor].dot(side[joint])
             cursor+=1
-        if y<.012:result=maxf(result,.010-distance)
+        if y<pad+.002:result=maxf(result,pad-distance)
     return result
 
 func apply(model: Node3D, plane: float, dt: float, full: bool, transfer:=false) -> void:
@@ -93,6 +141,24 @@ func apply(model: Node3D, plane: float, dt: float, full: bool, transfer:=false) 
     # quickly as the original transfer arrives at its own support height.
     _lift=maxf(minf(.18 if transfer else .105,need),_lift-dt*(2.6 if transfer else .74))
     model.position.y = _lift
+
+
+# Resolve support against the actual grade normal. A fixed Y adjustment
+# cannot distinguish the uphill toe from the downhill heel.
+func fit_grade(a:CharacterBody3D,dt:float) -> void:
+    if a._pose!=a.HEIGHT or a.surfaces.active or a.practice.active:return
+    if a._action!=&"" and (not a._flight or not a._flight.terrain.grade.active):return
+    var hit:Dictionary=a.perception.ray(a.position+Vector3.UP*.08,a.position-Vector3.UP*.43*ratio)
+    if hit.is_empty() or hit.normal.y>=.9999 or hit.normal.y<.91:return
+    var n:Vector3=hit.normal
+    var axis:=_sk.global_basis.transposed()*n
+    lowest(false,axis,true)
+    var distance:float=(_sk.global_position-hit.position).dot(n)
+    var need:Vector2=((Vector2.ONE*(.005-distance)-per_foot)/n.y).max(Vector2.ZERO)
+    if need.x>=.001 or need.y>=.001:
+        a.ref_links.plant.clear_tread(a,need.min(Vector2.ONE*.22*ratio),dt)
+    var gap:=distance+lowest(a._flight!=null,axis)
+    a._model.position.y+=clampf((.004-gap)/n.y,0.,.18*ratio)
 
 func reset_pose(model: Node3D) -> void:
     _lift = 0.0

@@ -51,10 +51,10 @@ def contact_windows(info):
     return masks
 
 
-def measure_turn(names,frames,resets):
+def measure_turn(names,frames,resets,extra=()):
     # The unweighted controller root is allowed to transfer its yaw to the
     # model on release. Observe the actual world orientation of the body.
-    keys=('pelvis','spine_03','head','hand_l','hand_r','foot_l','foot_r')
+    keys=('pelvis','spine_03','head','hand_l','hand_r','foot_l','foot_r')+extra
     keys+=tuple(k for k in names if k.startswith(('tail_','wing_')))
     matrices=frames[:,[names.index(k) for k in keys],:3]
     dots=(matrices[1:]*matrices[:-1]).sum(axis=(2,3))

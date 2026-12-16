@@ -23,12 +23,17 @@ const GRAVITY := 9.81
 # REF02 uses a height-dependent launch velocity and a shorter flight.
 const COURT_GRAVITY:=18.
 const COURT_IMPULSE:=6.45
+const WALK_LEAP_SPEED:=2.65
+const WALK_ACCEL:=26.
+const AIR_ACCEL:=9.
 const PRELOAD_TIME:=.067
 const TUCK_CONTACT:=.022 # Last grounded part of R017 before the knee tuck.
 var _court_jump:=false
 var _air_peak:=0.
+var _carry_fall:=false
 
 func jump_gravity() -> float:
+    if _carry_fall:return FlipFlight.GRAVITY
     return COURT_GRAVITY if _court_jump and (air_link.armed or air_link.active) else GRAVITY
 const CAMERA_PITCH := 0.41
 const CAMERA_RANGE := 4.12
@@ -72,7 +77,8 @@ var _model: Node3D
 var _anim: AnimationPlayer
 var _shape := CollisionShape3D.new()
 var _capsule := CapsuleShape3D.new()
-var _probe := CapsuleShape3D.new()
+var perception:=preload("res://library/movement/perception.gd").new(self)
+var motor:=preload("res://library/movement/motor.gd").new(self)
 var _links := preload("res://library/gait_links.gd").new()
 var _sole := preload("res://library/foot_support.gd").new()
 var _tail := preload("res://library/tail_contact.gd").new()
@@ -84,6 +90,7 @@ var _goal := 0.0
 var _rise_jump := false
 var _facing := Vector3.FORWARD
 var _key := 0
+var _jump_follow := 0
 var _takeoff := 0.0
 var _launch_plane := 0.0
 var _landing := 0.0
@@ -93,6 +100,7 @@ var _jump_buffer := 0.0
 var _reach_buffer := 0.0
 var _reach: Dictionary
 var _blocked := 0.0
+var _obstruction:=""
 var _jump: Array = JUMP
 var ref_links:=preload("res://library/ref_links.gd").new()
 var _jog:=false
@@ -146,7 +154,6 @@ func _ready() -> void:
     floor_stop_on_slope = true
     _capsule.radius = RADIUS
     # 求解器允许少量接触误差，起身检测只关心新增的头部空间。
-    _probe.radius = RADIUS - 0.008
     _shape.shape = _capsule
     add_child(_shape)
     _set_height(HEIGHT)
@@ -276,6 +283,7 @@ func reset_player(lane: int = 0) -> void:
     velocity = Vector3.ZERO
     speed_mps = 0.0
     _key = 0
+    _jump_follow = 0
     _route.clear()
     _links.cancel()
     _goal = 0.0
@@ -285,10 +293,12 @@ func reset_player(lane: int = 0) -> void:
     _takeoff = 0.0
     _landing = 0.0
     _air_time = 0.0
+    _carry_fall=false
     _air_peak=global_position.y
     _jump_buffer = 0.0
     _reach_buffer = 0.0
     _blocked = 0.0
+    _obstruction=""
     _jump = JUMP
     _selected_jump=false
     _court_jump=false
@@ -362,7 +372,7 @@ func _unhandled_input(event: InputEvent) -> void:
         if event.echo and code not in [KEY_PERIOD, KEY_COMMA, KEY_N, KEY_LEFT, KEY_RIGHT]:
             return
         if office and code in Office.KEYS:
-            reset_player(Office.KEYS[code])
+            reset_player(Office.SHIFT_KEYS.get(code,Office.KEYS[code]) if event.shift_pressed else Office.KEYS[code])
             return
         match code:
             KEY_0:
@@ -392,7 +402,13 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: reset_player(code - KEY_0)
             KEY_Y, KEY_C, KEY_Z, KEY_CTRL, KEY_Q, KEY_E, KEY_X, KEY_U, KEY_I, KEY_J, KEY_F, KEY_G, KEY_V, KEY_SPACE:
                 if not recent.offset:
+                    # Two key-downs can arrive before the next physics tick.
+                    # Keep Space first. Discard the follow-up if it cannot launch.
+                    if _key==KEY_SPACE and code in [KEY_Q,KEY_E] and not air_link.armed and not air_link.active:
+                        _jump_follow=code
+                        return
                     _key = code
+                    _jump_follow = 0
 
 
 func freeze(enabled: bool) -> void:
@@ -417,6 +433,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := false) -> void:
+    perception.begin_tick()
+    # An unavailable sprint falls back to ordinary directional movement.
+    # Never suppress a jump request just because Shift is held.
+    if sprint and (not choices.run_available() or (_landing>0. and choices.cells.abut("land","stride")!="allowed")):
+        sprint=false
     var direction := Vector3(x, 0.0, z).normalized().rotated(Vector3.UP, _yaw)
     var auto_face:=choices.camera_walk and not sprint and _pose!=PRONE
     footwork.choose(x,z,_yaw,direction,_pose==DUCK,_pose==PRONE,auto_face)
@@ -441,6 +462,7 @@ func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := fa
     _next_window = maxf(0.0,_next_window-delta)
     _reach_buffer = maxf(0.0,_reach_buffer-delta)
     _blocked = maxf(0.0,_blocked-delta)
+    if _blocked<=0. or _key!=0:_obstruction=""
     # The descending half of a front flip has its own earlier V window.
     # Do not blend from the air directly into a standing roll. The dedicated
     # entry shares the measured knee compression and the same approach axis.
@@ -486,10 +508,12 @@ func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := fa
         if choices.chained and choices.camera_walk and not sprint and is_on_floor() and _pose==HEIGHT and side!=0 and z==0:
             if _key==KEY_Q:_key=KEY_Y
             elif _key==KEY_E:_key=KEY_X
-        if not air_link.active and direction != Vector3.ZERO and _key not in [KEY_X, KEY_J, KEY_Y]:
+        if not surfaces.grip.pending() and not air_link.active and direction != Vector3.ZERO and _key not in [KEY_X, KEY_J, KEY_Y]:
             _facing = -direction if _pose==PRONE and _reverse_crawl else footwork.facing
         ref_links.request(self,delta)
         _check_interaction(side)
+        if _jump_follow and _key==KEY_SPACE and _takeoff>0.:
+            air_link.request(_jump_follow)
         if ref_links.waiting:hint="匹配蹬地脚"
     _exit_pace=0.
     _clip_tick=delta
@@ -505,6 +529,7 @@ func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := fa
     else:
         _advance_action(delta,grip)
     _key = 0
+    _jump_follow = 0
     if _links.rotating():
         _model.rotation.y = _links.yaw()
     else:
@@ -534,11 +559,17 @@ func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := fa
     footwork.turn_spine(_anim.get_parent() as Skeleton3D,delta,_action==&"" and _takeoff<=0. and _landing<=0. and is_on_floor() and _pose!=PRONE)
     var plane:=_support_plane()
     ref_links.plant.apply(self,plane,delta)
-    if choices.chained and _anim.current_animation in [&"ref_012",&"ref_017"]:
-        ref_links.plant.protect(self,plane,delta)
+    var launching:bool=_flight!=null and _elapsed<=_flight.push
+    if launching or (choices.chained and _anim.current_animation in [&"ref_012",&"ref_017"]):
+        ref_links.plant.protect(self,plane,delta,launching)
+    if _flight and _flight.terrain.pose:
+        _flight.terrain.sides.apply(self,delta)
     _sole.apply(_model,plane,delta,_pose==PRONE or _goal==PRONE or _action in ROLLS,
-        _action==&"ref_065" or _anim.current_animation in [&"ref_012",&"ref_017"] or _landing>0. and _bridge.busy() or (_pose==DUCK and choices.selected.sneak=="company"))
-    if office:_model.position.y+=surfaces.stairs.visual
+        (_flight!=null and _flight.terrain.active) or _action==&"ref_065" or _anim.current_animation in [&"ref_012",&"ref_017"] or _landing>0. and _bridge.busy() or (_pose==DUCK and choices.selected.sneak=="company"))
+    if office:
+        _model.position.y+=surfaces.stairs.visual
+        surfaces.stairs.fit_feet(self,delta)
+    _sole.fit_grade(self,delta)
     practice.align_surface(self,delta)
     var avoid:=practice.active or _action==&"" or _goal>0. or _action==&"wave" or _flight!=null
     var floor_contact:=air_link.landing.y if air_link.active else global_position.y if _action in [&"ref_053",&"ref_054"] else -INF
@@ -546,7 +577,8 @@ func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := fa
     for wing in _wings:
         wing.apply(_anim.get_parent() as Skeleton3D,_panels,delta,avoid)
     if _blocked > 0.0 and _action == &"":
-        hint = "动作空间不足，靠近障碍用 F" if _route.clip != &"" else "动作空间不足，换个方向再试"
+        if _obstruction!="":hint=_obstruction
+        else:hint = "动作空间不足，靠近障碍用 F" if _route.clip != &"" else "动作空间不足，换个方向再试"
 
 
 func _support_plane() -> float:
@@ -561,13 +593,13 @@ func _support_plane() -> float:
         # capsule finishes depenetrating. Measure the surface independently.
         var grounded:=is_on_floor()
         if grounded or velocity.y<0.0:
-            var contact:=PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.04,global_position-Vector3.UP*.12,collision_mask)
-            contact.exclude=[get_rid()]
-            var floor_hit:=get_world_3d().direct_space_state.intersect_ray(contact)
+            var floor_hit:=perception.ground(global_position,.04,.12,.95)
             if not floor_hit.is_empty() and floor_hit.normal.y>.95:
                 var relative: float=floor_hit.position.y-global_position.y
                 return maxf(0.,relative) if grounded else relative
         return 0. if grounded else -INF
+    if _flight and _flight.terrain.active:
+        return _start.y+_flight.terrain.plane(_elapsed)-global_position.y
     if _flight and _elapsed>_flight.push:
         return _start.y-_flight.drop-global_position.y
     if _action.ends_with("_down"):
@@ -578,30 +610,6 @@ func _support_plane() -> float:
         return 0.0 if _elapsed < 0.35 else -INF
     return _start.y - global_position.y
 
-
-func _floor_ray(from:Vector3,to:Vector3) -> Dictionary:
-    var ray:=PhysicsRayQueryParameters3D.create(from,to,collision_mask,[get_rid()])
-    return get_world_3d().direct_space_state.intersect_ray(ray)
-
-func _surface_room(at:Vector3,_stance_index:int,_angle:float,contact:StaticBody3D=null) -> bool:
-    var q:=PhysicsShapeQueryParameters3D.new()
-    _probe.radius=.265*fit.ratio
-    _probe.height=fit.standing(HEIGHT)-.05
-    q.transform=Transform3D(Basis.IDENTITY,at+Vector3.UP*(fit.standing(HEIGHT)*.5+.012))
-    q.shape=_probe
-    q.collision_mask=collision_mask
-    var omit:Array[RID]=[get_rid()]
-    if contact:
-        omit.append(contact.get_rid())
-        for patch in surfaces.terrain.contacts:
-            if patch.rid not in omit:omit.append(patch.rid)
-        if contact.get_meta("station","")=="Clearance":
-            for solid in _panels:
-                if solid.get_meta("station","")=="Support" and _panels[solid].grow(.015).intersects(_panels[contact]):omit.append(solid.get_rid())
-    q.exclude=omit
-    var ok:=get_world_3d().direct_space_state.intersect_shape(q,1).is_empty()
-    _probe.radius=(RADIUS-.008)*fit.ratio
-    return ok
 
 func _collision_height(value:float) -> float:
     if value==HEIGHT:return fit.standing(HEIGHT)
@@ -620,12 +628,8 @@ func _set_height(value: float) -> void:
 func _fits(value: float) -> bool:
     # 给脚底留出容差，避免把支撑地面误判为顶板。
     value=_collision_height(value)
-    _probe.height = value - 0.035
-    var query := PhysicsShapeQueryParameters3D.new()
-    query.shape = _probe
-    query.collision_mask = collision_mask
-    query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * (value * 0.5 + 0.02))
-    return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+    var centre:=global_position+Vector3.UP*(value*.5+.02)
+    return perception.capsule_clear(centre,(RADIUS-.008)*fit.ratio,value-.035)
 
 
 func _ground_speed() -> float:
@@ -649,7 +653,10 @@ func _check_interaction(side_input := 0) -> void:
     if _key == KEY_SPACE:
         _jump_buffer = 0.15
     _route.clear()
-    if not is_on_floor() or _takeoff > 0.0:
+    # The swept step has already found load-bearing ground for the lead
+    # foot. Waiting for the capsule centre can outlast the jump buffer.
+    var stair_jump:=office and surfaces.stairs.supported and _jump_buffer>0. and not air_link.armed
+    if (not is_on_floor() and not stair_jump) or _takeoff > 0.0:
         return
     _route.sample(_facing, _is_running())
     if _key in [KEY_C, KEY_CTRL, KEY_Z]:
@@ -684,57 +691,7 @@ func _check_interaction(side_input := 0) -> void:
         _use_route(_route.clip)
         return
     if _jump_buffer > 0.0:
-        _jump_buffer = 0.0
-        _jump = JUMP
-        _selected_jump=choices.selected.jump=="company"
-        if footwork.stride==&"" and _is_running():
-            _jump = TAKE_LEFT if _left_leads() else TAKE_RIGHT
-        elif footwork.stride==&"" and _ground_speed() > 0.86:
-            _jump = LEAP_LEFT if _left_leads() else LEAP_RIGHT
-        var heading:=_facing
-        if _jump!=JUMP:
-            var pace:=2.65 if _jump in [LEAP_LEFT,LEAP_RIGHT] else float(_anim.get_animation(&"run").get_meta("speed_mps"))
-            var runup:=_anim.get_animation(_jump[0]).length
-            var needed:=float(_reach.leap)+pace*(runup+.065)
-            if _held.is_zero_approx():
-                heading=Vector3(velocity.x,0.,velocity.z).normalized()
-            # Use the standing take if the leading leg cannot extend. The
-            # same guard still projects velocity onto the wall tangent.
-            if _route.jump_space(heading,needed)<needed:
-                _jump=JUMP
-        _court_jump=choices.chained and _selected_jump
-        var flight_time:=_anim.get_animation(_jump[1]).length
-        var apex:=COURT_IMPULSE*COURT_IMPULSE*body_scale/(2.*COURT_GRAVITY) if _court_jump else GRAVITY*flight_time*flight_time*.125
-        if not _route.headroom(apex+.014):
-            _blocked=.76
-            _jump=JUMP
-            return
-        _blocked=0.
-        _links.cancel()
-        _launch_plane=global_position.y
-        _jump_origin=global_position
-        _jump_floor=global_position.y
-        surfaces.stairs.supported=false
-        air_link.clear()
-        air_link.armed=true
-        var original:=_anim.get_animation(_jump[0]).length
-        var prep:=PRELOAD_TIME if _court_jump else original
-        _takeoff=prep+get_physics_process_delta_time()
-        _landing=0.
-        var rate:=1.
-        if _court_jump:
-            # Preserve the authored knee and arm motion as the feet leave
-            # the ground instead of waiting for the entire clip on the floor.
-            _bridge.capture(_anim,.105,false,_jump==JUMP)
-            if _jump==JUMP:
-                var fraction:=TUCK_CONTACT/_anim.get_animation(&"ref_017").length
-                rate=original*(1.-fraction)/(.24*sqrt(body_scale))
-            else:
-                var trim:=maxf(0.,original-prep-.07)
-                _play(_jump[0],_jump_label("起跳"),0.)
-                _anim.seek(trim,false)
-                return
-        _play(_jump[0],_jump_label("起跳"),.09 if _jump!=JUMP else .055,rate)
+        start_jump(stair_jump)
         return
     match _key:
         KEY_Q: _begin(&"frontflip")
@@ -762,6 +719,83 @@ func _check_interaction(side_input := 0) -> void:
         KEY_G: _begin(&"ref_055" if _sprint and _anim.has_animation(&"ref_055") else &"wave")
 
 
+func _cell_entry(running:bool) -> String:
+    if _landing>0.:return "land"
+    return "stride" if running else ""
+
+func _deny_cell(reason:String) -> void:
+    _blocked=.76
+    _obstruction=reason
+    ref_links.waiting=0
+    ref_links.opening={}
+
+func start_jump(stair_jump:=false) -> void:
+    _jump_buffer = 0.0
+    var reason:=choices.cells.refusal("jump",_cell_entry(_is_running()))
+    if not reason.is_empty():
+        _deny_cell(reason)
+        return
+    _jump = JUMP
+    _selected_jump=choices.selected.jump=="company"
+    if footwork.stride==&"" and _is_running():
+        _jump = TAKE_LEFT if _left_leads() else TAKE_RIGHT
+    elif footwork.stride==&"" and _ground_speed() > 0.86:
+        _jump = LEAP_LEFT if _left_leads() else LEAP_RIGHT
+    var heading:=_facing
+    if _jump!=JUMP:
+        var pace:=WALK_LEAP_SPEED if _jump in [LEAP_LEFT,LEAP_RIGHT] else float(_anim.get_animation(&"run").get_meta("speed_mps"))
+        var runup:=_anim.get_animation(_jump[0]).length
+        var needed:=float(_reach.leap)+pace*(runup+.065)
+        if _held.is_zero_approx():
+            heading=Vector3(velocity.x,0.,velocity.z).normalized()
+        # Use the standing take if the leading leg cannot extend. The
+        # same guard still projects velocity onto the wall tangent.
+        if _route.jump_space(heading,needed)<needed:
+            _jump=JUMP
+    var take:Array=_jump
+    if _jump==JUMP and _selected_jump:
+        take=[Choices.CHANNELS.jump[JUMP[0]],Choices.CHANNELS.jump[JUMP[1]],Choices.CHANNELS.jump[JUMP[2]]]
+    if not choices.cells.binding("jump",take):
+        _jump=JUMP
+        _deny_cell("跳跃片段组合未登记")
+        return
+    _court_jump=choices.chained and _selected_jump
+    var flight_time:=_anim.get_animation(_jump[1]).length
+    var apex:=COURT_IMPULSE*COURT_IMPULSE*body_scale/(2.*COURT_GRAVITY) if _court_jump else GRAVITY*flight_time*flight_time*.125
+    if not perception.headroom(apex+.014):
+        _obstruction="起跳上方净空不足"
+        _blocked=.76
+        _jump=JUMP
+        return
+    _blocked=0.
+    _links.cancel()
+    _launch_plane=global_position.y
+    _jump_origin=global_position
+    _jump_floor=global_position.y
+    if not stair_jump:surfaces.stairs.supported=false
+    air_link.clear()
+    air_link.armed=true
+    if office and _court_jump and _jump==JUMP:
+        surfaces.stairs.prepare_jump(apex)
+    var original:=_anim.get_animation(_jump[0]).length
+    var prep:=PRELOAD_TIME if _court_jump else original
+    _takeoff=prep+get_physics_process_delta_time()
+    _landing=0.
+    var rate:=1.
+    if _court_jump:
+        # Preserve the authored knee and arm motion as the feet leave
+        # the ground instead of waiting for the entire clip on the floor.
+        _bridge.capture(_anim,.105,false,_jump==JUMP)
+        if _jump==JUMP:
+            var fraction:=TUCK_CONTACT/_anim.get_animation(&"ref_017").length
+            rate=original*(1.-fraction)/(.24*sqrt(body_scale))
+        else:
+            var trim:=maxf(0.,original-prep-.07)
+            _play(_jump[0],_jump_label("起跳"),0.)
+            _anim.seek(trim,false)
+            return
+    _play(_jump[0],_jump_label("起跳"),.09 if _jump!=JUMP else .055,rate)
+
 func _jump_label(stage: String) -> String:
     if _jump == JUMP:
         return stage
@@ -775,9 +809,7 @@ func _can_rise(height: float) -> bool:
         return true
     # Head and back extend beyond the upright capsule during a press-up.
     var origin := global_position + Vector3.UP * 1.05
-    var ray := PhysicsRayQueryParameters3D.create(origin - _facing * 0.63, origin + _facing * float(_reach.prone), collision_mask)
-    ray.hit_from_inside = true
-    return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+    return perception.ray(origin-_facing*.63,origin+_facing*float(_reach.prone),true).is_empty()
 
 
 func _stance(target: float) -> void:
@@ -814,8 +846,7 @@ func _stance(target: float) -> void:
         var reach:=maxf(1.,_reach.prone)
         for h in [1.05,0.42]:
             origin.y = global_position.y + h
-            var ray := PhysicsRayQueryParameters3D.create(origin,origin + _facing * reach,collision_mask)
-            var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+            var hit:=perception.ray(origin,origin+_facing*reach)
             if not hit.is_empty():
                 var gap := origin.distance_to(hit.position)
                 _backward = true
@@ -857,10 +888,20 @@ func _locomotion(direction: Vector3, dt: float, sprint := false, jog := false) -
         stride=lateral
         _links.cancel()
     var speed := footwork.pace(stride,float(_anim.get_animation(stride).get_meta("speed_mps")),dt)
-    var accel := 24.0 if is_on_floor() else 9.0
+    var accel := 24.0 if is_on_floor() else AIR_ACCEL
     var previous := Vector3(velocity.x, 0.0, velocity.z)
     if is_on_floor() and _pose == HEIGHT and not sprint and previous.length() < RUN_THRESHOLD:
         accel = 13.0
+    if office and _court_jump and air_link.armed and _jump==JUMP:
+        var pace:=surfaces.stairs.jump_pace(self,direction,WALK_LEAP_SPEED)
+        if pace>speed and is_on_floor() and choices.quick:
+            # Keep the normal walk response during the short takeoff.
+            accel=maxf(accel,WALK_ACCEL)
+        # Apply the remaining forward push on the last grounded tick.
+        # The ordinary brake and collision sweep still cap this velocity.
+        if _takeoff>0. and _takeoff<=dt and pace>0. and previous.dot(direction)>=0.:
+            accel=maxf(accel,(pace-previous.dot(direction))/dt)
+        speed=maxf(speed,pace)
     var desired: Vector3 = _links.steer(direction * speed)
     if choices.quick and is_on_floor() and _pose==HEIGHT and _takeoff<=0. and _landing<=0.:
         # The original REF02 strafes instead of following a recorded arc.
@@ -870,14 +911,17 @@ func _locomotion(direction: Vector3, dt: float, sprint := false, jog := false) -
         if previous.length()>RUN_THRESHOLD or sprint:
             accel=41. if braking else 30.
         else:
-            accel=28. if braking else 26.
+            accel=28. if braking else WALK_ACCEL
     if _jump != JUMP and (_takeoff > 0.0 or not is_on_floor()):
         # Releasing W on the takeoff frame must not turn a running jump into
         # a vertical jump. Allow steering while preserving launch momentum.
         accel = 4.6 if direction != Vector3.ZERO else 0.92
         if direction != Vector3.ZERO:
-            var launch := 2.65 if _jump == LEAP_LEFT or _jump == LEAP_RIGHT else speed
+            var launch := WALK_LEAP_SPEED if _jump == LEAP_LEFT or _jump == LEAP_RIGHT else speed
             desired = direction * maxf(launch, previous.length())
+    if _carry_fall:
+        # Keep launch momentum until contact unless the player steers.
+        accel=0. if direction.is_zero_approx() else 4.6
     if practice.recovering:
         accel=3.75 if direction.is_zero_approx() else 6.3
     var horizontal := previous.move_toward(desired, accel * dt)
@@ -888,20 +932,28 @@ func _locomotion(direction: Vector3, dt: float, sprint := false, jog := false) -
         reach=_reach.leap
     elif lateral!=&"":
         reach=maxf(reach,float(_reach.get(lateral,.85*body_scale)))
-    horizontal = air_link.horizontal if air_link.active else _route.guard(horizontal,dt,reach,_pose==PRONE)
+    if air_link.active:
+        horizontal=air_link.next_velocity(self,global_position,velocity,dt)
+    else:
+        horizontal=_route.guard(horizontal,dt,reach,_pose==PRONE)
     velocity.x = horizontal.x
     velocity.z = horizontal.z
     if _takeoff > 0.0:
         _takeoff = maxf(0.0, _takeoff - dt)
         if _takeoff <= 0.0:
             # Match the full flight clip. Only the controller translates the body.
+            surfaces.stairs.supported=false
             var flight := _anim.get_animation(_jump[1]).length
             velocity.y=COURT_IMPULSE*sqrt(body_scale)+COURT_GRAVITY*dt*.5 if _court_jump else (flight+dt)*GRAVITY*.5
     velocity.y-=jump_gravity()*dt
-    if office and _pose==HEIGHT and _takeoff<=0. and velocity.y<=0. and (is_on_floor() or surfaces.stairs.supported) and not air_link.armed and not air_link.active:
+    if office and surfaces.stairs.supported and _takeoff>0.:
+        # Keep the planted height through the takeoff frames.
+        velocity.y=0.
+        motor.slide()
+    elif office and _pose==HEIGHT and _takeoff<=0. and velocity.y<=0. and (is_on_floor() or surfaces.stairs.supported) and not air_link.armed and not air_link.active:
         surfaces.stairs.walk(self,dt,&"Walk")
     else:
-        move_and_slide()
+        motor.slide()
     if not is_on_floor() and not (office and surfaces.stairs.supported):
         _links.cancel()
         if _air_time<=0.:
@@ -910,12 +962,26 @@ func _locomotion(direction: Vector3, dt: float, sprint := false, jog := false) -
                 _selected_jump=choices.selected.jump=="company"
         _air_peak=maxf(_air_peak,global_position.y)
         _air_time += dt
-        if not air_link.airborne(self,dt):
+        if not air_link.airborne(self,dt,desired,AIR_ACCEL if _jump==JUMP else accel,reach):
             var quick_jump:=_court_jump and air_link.armed
+            if office and quick_jump and _jump==JUMP:
+                var remaining:=surfaces.stairs.landing_time(self,dt)
+                if is_finite(remaining):
+                    # Lower the feet before contact. The compression clip
+                    # itself only advances once the capsule has landed.
+                    if _anim.current_animation!=Choices.CHANNELS.jump[JUMP[2]]:
+                        _bridge.capture(_anim,maxf(.068,remaining+dt),false,true)
+                    _play(JUMP[2],"准备落地",0.)
+                    _clip_tick=0.
+                    return
             var ascend:=.24*sqrt(body_scale) if _jump==JUMP else .065
             if not quick_jump or _air_time>=ascend:
                 _play(_jump[1],_jump_label("腾空"),.095 if quick_jump else .018)
         return
+    if _carry_fall:
+        # A shallow drop can touch before the flip-to-fall blend ends.
+        _bridge.capture(_anim,.115,false)
+        _carry_fall=false
     if _air_time>0. and (air_link.active or air_link.armed):
         air_link.land(self)
     if _air_time > 0.10:
@@ -1066,8 +1132,18 @@ func _begin(move: StringName) -> void:
         running=true
     if RUN_VARIANTS.has(move) and running:
         move = RUN_VARIANTS[move]
+    var intent:=""
+    if move in [&"frontflip",&"run_frontflip"]:intent="frontflip"
+    elif move in [&"backflip",&"run_backflip"]:intent="backflip"
+    elif move in [&"sideflip",&"sideflip_left",&"run_sideflip",&"run_sideflip_left",&"ref_058",&"ref_059"]:intent="sideflip"
     move=choices.action(move,running,_left_leads())
     move=ref_links.take(self,move,running)
+    if intent!="":
+        var refusal:=choices.cells.refusal(intent,_cell_entry(running),move)
+        if not refusal.is_empty():
+            recent.flip_request(self,move)
+            _deny_cell(refusal)
+            return
     var flight: FlipFlight
     if not _anim.has_animation(move):
         _blocked=.76
@@ -1077,14 +1153,21 @@ func _begin(move: StringName) -> void:
         _blocked=.76
         return
     if move.contains("flip") or move.ends_with("moon_twist") or move in RefMoves.FLIPS:
+        recent.flip_request(self,move)
         flight=FlipFlight.new()
         ref_links.plan(self,move,flight)
-        if not flight.plan(self,clip,Basis(Vector3.UP,atan2(_facing.x,_facing.z)),RADIUS*fit.ratio):
+        var arc:Dictionary=choices.cells.turn_span(move)
+        if not flight.plan(self,clip,Basis(Vector3.UP,atan2(_facing.x,_facing.z)),RADIUS*fit.ratio,arc):
+            if surfaces.grip.try_jump(self,_facing*signf(flight._along.z),flight.terrain.hurdle):return
+            _obstruction=flight.terrain.cause if flight.terrain.cause!="" else "落点过窄或落差过大"
             _blocked=.76
             return
-        if flight.drop==0. and flight.entry==0. and not flight.stride:
+        if not clip.has_meta("obstacle_profile") and flight.drop==0. and flight.entry==0. and not flight.stride:
             flight=null
-    if not _route.can_play(clip,_facing,flight,move==&"wall_rebound"):
+    var clear:=_route.can_play(clip,_facing,flight,move==&"wall_rebound")
+    if not clear:
+        if flight and surfaces.grip.try_jump(self,_facing*signf(flight._along.z),flight.terrain.hurdle):return
+        if flight and flight.terrain.cause!="":_obstruction=flight.terrain.cause
         _blocked = 0.76
         return
     _blocked = 0.0
@@ -1110,6 +1193,7 @@ func _begin(move: StringName) -> void:
     _roll_window=_anim.get_animation(move).get_meta("roll_window",Vector2.ZERO)
     if move in Choices.FRONT:
         _roll_window=Vector2(.55,.95)
+    if flight and flight.open_end:_roll_window=Vector2.ZERO
     _roll_queued=false
     _grip_time = float(_anim.get_animation(move).get_meta("brace_frame",-1.0))/60.
     # 一次动作使用同一条轨迹。空中换体型不会造成根节点跳变。
@@ -1142,6 +1226,27 @@ func _finish_action() -> void:
     velocity = Vector3.ZERO
 
 
+func _leave_flip(speed:Vector3,falling:bool) -> void:
+    recent.flip_exit(falling)
+    # Contact and the animation clock can disagree (a disappearing floor,
+    # or a moving prop). Use only velocity here; this tick already moved.
+    _launch_plane=_start.y
+    _air_peak=maxf(_launch_plane,position.y)
+    _finish_action()
+    _jump=JUMP
+    _selected_jump=choices.selected.jump=="company"
+    _carry_fall=falling
+    _next_window=0.
+    _air_time=.11
+    _bridge.capture(_anim,.135,false)
+    _play(JUMP[1],"腾空下落" if falling else "遇阻收势",.0)
+    _clip_tick=0.
+    # move_and_collide does not refresh is_on_floor(). Do not let a
+    # snap back onto the old ledge erase the velocity at this handoff.
+    motor.slide(0.)
+    velocity=speed
+    velocity.y=minf(velocity.y,-.45)
+
 func _advance_action(dt: float,grip := false) -> void:
     if _approach > 0.0:
         if _action==&"wall_rebound" and _approach<.075:
@@ -1155,7 +1260,7 @@ func _advance_action(dt: float,grip := false) -> void:
             _play(&"crouch_walk" if _pose == DUCK else step, "调整站位", 0.06)
         var advance := (_start - global_position) * minf(dt / _approach, 1.0)
         _approach = maxf(0.0, _approach - dt)
-        if move_and_collide(advance):
+        if motor.move(advance):
             _finish_action()
         return
     if _braced:
@@ -1169,11 +1274,15 @@ func _advance_action(dt: float,grip := false) -> void:
     if _elapsed == 0.0:
         var title: String = RefMoves.label(_action,_anim.get_animation(_action).get_meta("title", _action))
         var blend := 0.10 if _action.begins_with("run_") else 0.075
-        # Take the actual last mixed pose. A just-started walk stop has
-        # no stable clip to blend from, and the hands are free here.
-        if _flight or _action==&"wall_rebound" or _action.begins_with("ref_"):
+        # Keeping a flight plan for contact checks must not freeze the
+        # outgoing running pose. Let an intact local take crossfade from
+        # the live gait. A cut-in or a reference link has its own clock.
+        if (_flight and _flight.entry>0.) or _action==&"wall_rebound" or _action.begins_with("ref_"):
             _bridge.capture(_anim,ref_links._blend,false)
             blend=0.
+        elif _flight and _action.begins_with("run_"):
+            # Start the path on this tick and finish the gait blend before push-off.
+            blend=minf(.20,_flight.push/maxf(.01,_action_rate))
         if _action==&"landing_roll":
             if choices.chained and _anim.current_animation in Choices.FRONT:
                 _bridge.capture(_anim,.125,false)
@@ -1184,6 +1293,8 @@ func _advance_action(dt: float,grip := false) -> void:
             blend=0.
         if _goal > 0.0 and _pose == PRONE:
             blend = 0.165
+        if _flight and _flight.terrain.active and _flight.terrain.title!="":
+            title+=" · "+_flight.terrain.title
         _play(_action, ("高台"+title) if _flight and _flight.drop>0. else title, blend)
         if _flight and _flight.entry>0.:
             _elapsed=_flight.entry
@@ -1209,15 +1320,20 @@ func _advance_action(dt: float,grip := false) -> void:
         var mix := smoothstep(0.0, 1.0, t)
         var pace := lerpf(first,last,mix)
         velocity = _route.guard(_held * pace,dt,_reach.ground) + Vector3.DOWN * GRAVITY * dt
-        move_and_slide()
+        motor.slide()
     var motion := _trajectory(t) - _trajectory(prev)
-    if motion.y > 0.0:
-        move_and_collide(Vector3.UP * motion.y)
     var horizontal := _axis * motion.z + Vector3.UP.cross(_axis) * motion.x
-    if not horizontal.is_zero_approx():
-        move_and_collide(horizontal)
-    if motion.y < 0.0:
-        move_and_collide(Vector3.UP * motion.y)
+    var interruptible:=active.has_meta("obstacle_profile") and (_action.contains("flip") or _action in RefMoves.FLIPS)
+    var delta:=horizontal+Vector3.UP*motion.y
+    var hit:=motor.advance(delta)
+    if interruptible and hit:
+        _leave_flip((delta/dt).slide(hit.get_normal()),false)
+        return
+    if interruptible and _flight and prev*_duration<_flight.touch and _elapsed>=_flight.touch:
+        if not perception.has_floor(global_position):
+            var v:Vector3=_flight.exit_velocity()*_action_rate
+            _leave_flip(Basis(Vector3.UP,atan2(_axis.x,_axis.z))*v,true)
+            return
     if catch_edge:
         _braced=true
         _play(&"ledge_brace","扶边停留",0.0)
@@ -1236,11 +1352,14 @@ func _advance_action(dt: float,grip := false) -> void:
         _set_height(_goal)
         if _rise_jump:
             _jump_buffer = 0.15
+    # Keep the corrected pose on the very last tick. A gait transition can
+    # then blend out from the actual wrist position instead of the raw take.
+    if _flight and _flight.terrain.sides.adjusted() and not _bridge.starting():
+        _bridge.capture(_anim,.11,false)
     _finish_action()
     _jump = JUMP
     _air_time = 0.0
-    velocity.y = -0.50
-    move_and_slide()
+    motor.settle()
     if mobile:
         velocity = carry
         if _held != Vector3.ZERO:
@@ -1305,7 +1424,8 @@ func camera_height() -> float:
         var ease_in:=smoothstep(0.,.14,phase)*(1.-smoothstep(.84,1.,phase))
         var baseline:=_start.y
         if _flight:
-            baseline-=_flight.drop*smoothstep(.30,1.0,_flight.phase(_elapsed))
+            var lift:=_flight.terrain.rise if _flight.terrain.active else -_flight.drop
+            baseline+=lift*smoothstep(.30,1.0,_flight.phase(_elapsed))
         level=lerpf(level,baseline,.75)
         height-=.25*ease_in
     elif _action in ROLLS:

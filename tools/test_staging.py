@@ -17,7 +17,7 @@ class StagedPublication(unittest.TestCase):
         self.addCleanup(override.stop)
         self.run = root/'build/staging'/('9'*32)
         for name in ('assets/inputs.sha256', 'godot/project.godot', 'godot/main.gd',
-                     'godot/library/traversal.json', 'godot/library/motions/expressions.json',
+                     'godot/library/traversal.json', 'godot/library/std_cells.json', 'godot/library/motions/expressions.json',
                      'skeleton/profiles.json', 'skeleton/rig.py'):
             self.write(root/name, b'')
         self.write(root/'skeleton/profiles.json', b'{"woman":{}}')
@@ -37,6 +37,21 @@ class StagedPublication(unittest.TestCase):
             self.write(self.run/name, b'candidate')
         self.write(self.run/'build/validation/surface_report.json',
                    json.dumps([dict(profile='woman')]).encode())
+
+    def test_nested_controller_sources(self):
+        sources = ['godot/library/movement/motor.gd', 'godot/library/movement/motor.gd.uid',
+                   'godot/library/movement/perception.gd', 'godot/library/links/terrain.gd']
+        for name in sources:
+            self.write(self.root/name, b'source')
+        self.write(self.root/'godot/.godot/cache.gd', b'not a runtime source')
+        self.stage('motions')
+        for name in sources:
+            self.assertEqual((self.run/name).read_bytes(), b'source')
+        self.assertFalse((self.run/'godot/.godot/cache.gd').exists())
+        self.write(self.root/sources[0], b'edited during build')
+        with self.assertRaisesRegex(ValueError, 'Changed during the build'):
+            staging.publish(self.run, 'motions')
+        self.assertEqual((self.root/'godot/library/motions/woman.res').read_bytes(), b'original')
 
     def test_motion_only(self):
         self.stage('motions')

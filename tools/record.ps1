@@ -1,10 +1,12 @@
-# Invoked by motion.ps1 film, stunts, compare, sprints or heights. Render only the project.
+# Invoked by motion.ps1 film, stunts, compare, sprints, heights, terrain or jumps. Render only the project.
 param(
     [Parameter(Mandatory=$true)][string] $Godot,
     [Parameter(Mandatory=$true)][string] $Project,
     [switch] $Stunts,
     [switch] $Compare,
     [switch] $Sprints,
+    [switch] $Terrain,
+    [switch] $Jumps,
     [switch] $Heights
 )
 $ErrorActionPreference = 'Stop'
@@ -22,7 +24,9 @@ $preview = Join-Path (Split-Path -Parent $Project) 'build\preview'
 if ($Stunts) { $preview = Join-Path $preview 'stunts' }
 if ($Compare) { $preview = Join-Path $preview 'compare' }
 if ($Sprints) { $preview = Join-Path $preview 'sprints' }
-if ($Heights) { $preview = Join-Path $preview 'heights' }
+if ($Jumps) { $preview = Join-Path $preview 'jumps'; $Heights = $true }
+elseif ($Terrain) { $preview = Join-Path $preview 'terrain'; $Heights = $true }
+elseif ($Heights) { $preview = Join-Path $preview 'heights' }
 New-Item -ItemType Directory -Path $preview -Force | Out-Null
 $preview = (Get-Item -LiteralPath $preview).FullName
 $run = [Guid]::NewGuid().ToString('N')
@@ -35,7 +39,7 @@ New-Item -ItemType Directory -Path $frames | Out-Null
 Write-Host "Rendering Motion Lab to $frames"
 $fps = if ($Heights) { 60 } else { 30 }
 $size = if ($Heights) { '1920x1080' } else { '1600x1000' }
-$scriptName = if ($Heights) { 'height_compare.gd' } elseif ($Compare -or $Sprints) { 'drop_compare.gd' } else { 'showcase.gd' }
+$scriptName = if ($Jumps) { 'jump_compare.gd' } elseif ($Terrain) { 'terrain_compare.gd' } elseif ($Heights) { 'height_compare.gd' } elseif ($Compare -or $Sprints) { 'drop_compare.gd' } else { 'showcase.gd' }
 $options = '--path . --borderless --position -4200,-3200 --disable-vsync --audio-driver Dummy --resolution ' + $size + ' --fixed-fps ' + $fps + ' --quit-after 12500 --log-file "' + $log + '" --script ../tools/' + $scriptName + ' -- "' + $frames + '"'
 if ($Heights) { $options += ' --office' }
 if ($Stunts) { $options += ' 1 0 0 --stunts' }

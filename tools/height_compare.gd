@@ -3,8 +3,9 @@ extends SceneTree
 ## tick, lens and commands. The camera and fill light are only for review.
 
 enum { WALL, CATCH, FLIP, STEP, ROOF }
-const HEAD:=["贴墙起跳","空中抓墙","助跑前翻","跨上台阶","绿色通道"]
-const SUB:=[
+var book:="身高对照"
+var headings:=["贴墙起跳","空中抓墙","助跑前翻","跨上台阶","绿色通道"]
+var captions:=[
     "白龙娘    ·    3 号蓝墙   /   贴墙后按住方向起跳",
     "男性    ·    3 号蓝墙   /   跳起后抓墙，接着向上攀爬",
     "女性    ·    1 号直道   /   团身前翻，续跑后松开方向",
@@ -12,7 +13,7 @@ const SUB:=[
     "女性    ·    通道外侧（[ 键）   /   起跳后抓沿登顶"]
 const BODIES:=[0,2,1,0,1]
 const LANES:=[3,3,1,14,16]
-const LENGTH:=[142,308,196,108,134]
+var lengths:=[142,308,196,108,134]
 const TRIGGER:=[40,52,46,12,12]
 const RATE:=1./60.
 const LEAD:=20
@@ -69,6 +70,44 @@ func note(text:String,x:int,y:int,w:int,h:int,pt:int,col:=TEXT,strong:=false,ali
     root.add_child(b)
     return b
 
+func create_view(rect:Rect2i):
+    var v:=SubViewport.new()
+    v.own_world_3d=true
+    v.size=rect.size
+    v.msaa_3d=Viewport.MSAA_4X
+    v.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+    root.add_child(v)
+    var game=load("res://main.tscn").instantiate()
+    v.add_child(game)
+    game.get_node("HUD").visible=false
+    var a=game.get_node("Runner")
+    a.set_physics_process(false)
+    a.set_process(false)
+    # SceneTree groups span all viewports. Keep only this court.
+    for b in a._panels.keys():
+        if not game.is_ancestor_of(b):a._panels.erase(b)
+    a.choices.company()
+    a.footwork.enabled=true
+    views.append(game)
+    var camera:=Camera3D.new()
+    camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+    camera.size=4.22
+    camera.near=.03
+    v.add_child(camera)
+    camera.make_current()
+    cams.append(camera)
+    var key:=DirectionalLight3D.new()
+    key.light_energy=1.38
+    key.light_color=Color("fff7ea")
+    key.light_cull_mask=1<<15
+    v.add_child(key)
+    key.look_at(Vector3(-1.,-1.,.53))
+    var surface:=TextureRect.new()
+    surface.position=rect.position
+    surface.size=rect.size
+    surface.texture=v.get_texture()
+    root.add_child(surface)
+
 func make():
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
     root.size=Vector2i(1920,1080)
@@ -87,42 +126,7 @@ func make():
         bar(x,162,356,767,Color("20344b"))
         note("%d"%roundi(HEIGHTS[j]*100.),x+18,169,100,57,36,TEXT,true)
         note("cm",x+96,179,62,43,23,SUBTLE)
-        var v:=SubViewport.new()
-        v.own_world_3d=true
-        v.size=Vector2i(356,630)
-        v.msaa_3d=Viewport.MSAA_4X
-        v.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-        root.add_child(v)
-        var game=load("res://main.tscn").instantiate()
-        v.add_child(game)
-        game.get_node("HUD").visible=false
-        var a=game.get_node("Runner")
-        a.set_physics_process(false)
-        a.set_process(false)
-        # SceneTree groups span all viewports. Keep only this court.
-        for b in a._panels.keys():
-            if not game.is_ancestor_of(b):a._panels.erase(b)
-        a.choices.company()
-        a.footwork.enabled=true
-        views.append(game)
-        var camera:=Camera3D.new()
-        camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-        camera.size=4.22
-        camera.near=.03
-        v.add_child(camera)
-        camera.make_current()
-        cams.append(camera)
-        var key:=DirectionalLight3D.new()
-        key.light_energy=1.38
-        key.light_color=Color("fff7ea")
-        key.light_cull_mask=1<<15
-        v.add_child(key)
-        key.look_at(Vector3(-1.,-1.,.53))
-        var surface:=TextureRect.new()
-        surface.position=Vector2(x,236)
-        surface.size=Vector2(356,630)
-        surface.texture=v.get_texture()
-        root.add_child(surface)
+        create_view(Rect2i(x,236,356,630))
         labels.append(note("",x+112,177,224,43,22,LIME,true,2))
         gaps.append(note("",x+16,869,325,57,24,TEXT,false,1))
     note("按键",44,956,95,66,26,SUBTLE)
@@ -262,11 +266,11 @@ func main():
     make()
     await physics_frame
     await physics_frame
-    for section in HEAD.size():
-        print("CHAPTER ",section+1," ",frame," ",HEAD[section])
-        number.text="身高对照     /     %02d"%[section+1]
-        top.text=HEAD[section]
-        sub.text=SUB[section]
+    for section in headings.size():
+        print("CHAPTER ",section+1," ",frame," ",headings[section])
+        number.text=book+"     /     %02d"%[section+1]
+        top.text=headings[section]
+        sub.text=captions[section]
         if not prepare(section):
             push_error("Height blocked")
             quit(1)
@@ -274,7 +278,7 @@ func main():
         var states:=[]
         for j in views.size():states.append({"peak":0.,"started":false,"resumed":false,"clips":{}})
         await physics_frame
-        for i in range(-LEAD,LENGTH[section]):
+        for i in range(-LEAD,lengths[section]):
             var cmd:=commands(section,i)
             for j in views.size():
                 var a=views[j].get_node("Runner")
@@ -282,12 +286,12 @@ func main():
                 a._drive(RATE,0,cmd.axis,cmd.sprint)
                 sample(section,j,a,cmd,states[j])
             inputs.text=cmd["keys"]
-            clock_label.text="%.2f s    /    %.2f s"%[maxi(i+1,0)*RATE,LENGTH[section]*RATE]
-            line.size.x=1832.*(i+LEAD+1)/(LENGTH[section]+LEAD)
+            clock_label.text="%.2f s    /    %.2f s"%[maxi(i+1,0)*RATE,lengths[section]*RATE]
+            line.size.x=1832.*(i+LEAD+1)/(lengths[section]+LEAD)
             await movie_shot()
         for j in views.size():
             if not completed(section,j,states[j]):
-                push_error("%s / %.0f cm 未完成 %s"%[HEAD[section],HEIGHTS[j]*100.,states[j]])
+                push_error("%s / %.0f cm 未完成 %s"%[headings[section],HEIGHTS[j]*100.,states[j]])
                 quit(1)
                 return
     print("FILM_OK frames=",frame)

@@ -12,7 +12,7 @@ var depth:=0.
 var across:=false
 var reason:=""
 var surface:StaticBody3D
-var contacts:Array[Dictionary]=[]
+var contacts:Dictionary={}
 var scale:=1.
 var launch_speed:=0.
 var entering_from_air:=false
@@ -48,14 +48,14 @@ static func joined_face(a:CharacterBody3D,hit:Dictionary) -> Dictionary:
     var seam:float=lower.global_position.y+.5*lower.shape.size.y*absf(lower.global_basis.y.y)
     var point:Vector3=hit.position
     point.y=seam+.015
-    var face:Dictionary=a._floor_ray(point+hit.normal*.07,point-hit.normal*.07)
+    var face:Dictionary=a.perception.ray(point+hit.normal*.07,point-hit.normal*.07)
     if face.is_empty() or face.normal.dot(hit.normal)<.998:return hit
     if absf((face.position-hit.position).dot(hit.normal))>.008:return hit
     var upper:=box_shape(face)
     if not upper or upper==lower:return hit
     var bottom:float=upper.global_position.y-.5*upper.shape.size.y*absf(upper.global_basis.y.y)
     if absf(bottom-seam)>.006:return hit
-    face.support={"rid":hit.rid,"shape":hit.shape}
+    face.support={"rid":hit.rid,"shape":hit.shape,"collider":hit.collider}
     return face
 
 # Look up inside the opening, then confirm the outside rim at the height
@@ -68,11 +68,11 @@ static func open_rim(a:CharacterBody3D,from:Vector3,dir:Vector3,span:float,groun
     base.y=ground_y+.055
     for frac in [1.,.62,.30]:
         var sample:=base+dir*span*float(frac)
-        var under:Dictionary=a._floor_ray(sample,sample+Vector3.UP*(reach+.30))
+        var under:Dictionary=a.perception.ray(sample,sample+Vector3.UP*(reach+.30))
         if under.is_empty() or under.normal.y>-.93 or not under.collider is StaticBody3D:continue
         var src:=base
         src.y=under.position.y+.012
-        var face:Dictionary=a._floor_ray(src,src+dir*span)
+        var face:Dictionary=a.perception.ray(src,src+dir*span)
         if face.is_empty() or face.rid!=under.rid or face.shape!=under.shape:continue
         if face.normal.dot(dir)>-.64 or absf(face.normal.y)>.14:continue
         if (foot-face.position).dot(face.normal)<-.01:continue
@@ -90,10 +90,10 @@ static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionar
         var crossed:=clampf((a.position-a._jump_origin).dot(front)+.025,.13*f,1.12*f)
         hip-=front*crossed
         span+=crossed
-    var hit:Dictionary=a._floor_ray(hip,hip+front*span)
+    var hit:Dictionary=a.perception.ray(hip,hip+front*span)
     if hit.is_empty():
         hip.y=(a._jump_floor if air else a.position.y)+.57*f
-        hit=a._floor_ray(hip,hip+front*span)
+        hit=a.perception.ray(hip,hip+front*span)
     if hit.is_empty():
         hit=open_rim(a,hip,front,span,a._jump_floor if air else a.position.y,air)
     else:
@@ -104,19 +104,16 @@ static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionar
     return hit
 
 static func ground(a:CharacterBody3D,at:Vector3,above:float,below:float) -> Dictionary:
-    var hit:Dictionary=a._floor_ray(at+Vector3.UP*above,at-Vector3.UP*below)
-    if hit.is_empty() or hit.normal.y<.93:return {}
-    return hit
+    return a.perception.ground(at,above,below)
 
 static func supported(a:CharacterBody3D,at:Vector3,forward:Vector3,clearance:=.03) -> bool:
-    if Vector2(at.x,at.z).length()>20.4-.20:return false
     var side_dir:=forward.cross(Vector3.UP)
     var f:float=a.body_scale
     for offset in [Vector3.ZERO,side_dir*.19,-side_dir*.19,forward*.215,-forward*.215]:
         var foot:Vector3=at+offset*f
         var h:=ground(a,foot,.098,.10)
         if h.is_empty() or absf(foot.y-h.position.y)>clearance:return false
-    return a._surface_room(at,0,a._model.rotation.y)
+    return a.perception.standing_room(at)
 
 # Measure from the supporting surface, independent of the solver's
 # sub-millimetre contact margin. Airborne checks still use current feet.
@@ -129,6 +126,49 @@ static func floor_level(a:CharacterBody3D) -> float:
 static func flat_at(a:CharacterBody3D,p:Vector3) -> bool:
     var h:=ground(a,p,.069,.070)
     return not h.is_empty() and absf(h.position.y-p.y)<.038
+
+# A box exposes its exact rim directly. Imported hulls and triangle
+# meshes use the same measured walkable surface as a manual climb.
+static func face_top(a:CharacterBody3D,hit:Dictionary,floor_y:float) -> float:
+    var box:=box_shape(hit)
+    if box:return box.global_position.y+.5*box.shape.size.y*absf(box.global_basis.y.y)
+    var inside:Vector3=hit.position-hit.normal*.026
+    inside.y=floor_y
+    var high:=ground(a,inside,3.95,.01)
+    if high.is_empty() or high.rid!=hit.rid or high.shape!=hit.shape:return -INF
+    return high.position.y
+
+static func face_depth(a:CharacterBody3D,hit:Dictionary,dir:Vector3,top:float,limit:float) -> float:
+    var box:=box_shape(hit)
+    var edge:Vector3=hit.position
+    edge.y=top
+    if not box:return top_depth(a,edge,dir,limit)
+    # Compute the back edge directly in local space, including rotated fences.
+    var extent:Vector3=box.shape.size*.5
+    var inverse:=box.global_transform.affine_inverse()
+    var o:=inverse*edge
+    var d:=inverse.basis*dir
+    var distance:=INF
+    for axis in [0,2]:
+        if absf(d[axis])<.00001:continue
+        distance=minf(distance,(signf(d[axis])*extent[axis]-o[axis])/d[axis])
+    return distance
+
+static func top_depth(a:CharacterBody3D,edge:Vector3,direction:Vector3,limit:float) -> float:
+    # Follow the walkable top even when a single mesh holds multiple steps.
+    # Search only as far as the longest relevant landing zone.
+    var step:=.07
+    var span:=step
+    while span<limit:
+        if not flat_at(a,edge+direction*span):break
+        span+=step
+    var low:=span-step
+    var high:=span
+    for i in 5:
+        var middle:=(low+high)*.5
+        if flat_at(a,edge+direction*middle):low=middle
+        else:high=middle
+    return low
 
 static func jump_hint(a:CharacterBody3D,hit:Dictionary) -> String:
     var peak:float=pow(4.1,2.)*a.body_scale/(2.*a.GRAVITY)+4.1*sqrt(a.body_scale)/120.
@@ -157,8 +197,9 @@ static func air_reach(a:CharacterBody3D) -> float:
 func _measure(a:CharacterBody3D,hit:Dictionary) -> bool:
     surface=hit.collider as StaticBody3D
     if not surface or surface.is_in_group("no_traversal"):return false
-    contacts.append({"rid":hit.rid,"shape":hit.shape})
-    if hit.has("support"):contacts.append(hit.support)
+    contacts[[hit.rid,hit.shape]]=hit.collider
+    if hit.has("support"):
+        contacts[[hit.support.rid,hit.support.shape]]=hit.support.collider
     scale=a.body_scale
     normal=hit.normal.slide(Vector3.UP).normalized()
     side=normal.cross(Vector3.UP)
@@ -192,20 +233,7 @@ func _measure(a:CharacterBody3D,hit:Dictionary) -> bool:
         fits=true
         break
     if not fits:return false
-    # Follow the walkable top even when a single mesh holds multiple steps.
-    # Search only as far as the longest relevant landing zone.
-    var step:=.07
-    depth=step
-    while depth<2.22:
-        if not flat_at(a,top-normal*depth):break
-        depth+=step
-    var low:=depth-step
-    var high:=depth
-    for i in 5:
-        var middle:=(low+high)*.5
-        if flat_at(a,top-normal*middle):low=middle
-        else:high=middle
-    depth=low
+    depth=top_depth(a,top,-normal,2.22)
     return depth>.07
 
 func inspect(a:CharacterBody3D,hit:Dictionary,air:=false) -> bool:
@@ -342,5 +370,5 @@ func has_headroom(a:CharacterBody3D,p:Vector3) -> bool:
     for sign_x in [-1.,0.,1.]:
         var probe:=p+side*float(sign_x)*.19*scale
         probe.y=base
-        if not a._floor_ray(probe,probe+Vector3.UP*(y-base)).is_empty():return false
+        if not a.perception.ray(probe,probe+Vector3.UP*(y-base)).is_empty():return false
     return true

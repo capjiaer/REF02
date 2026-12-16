@@ -13,6 +13,8 @@ const REBOUND_PAD := .002
 # Time to settle from the 4.9 m/s sprint is close to the captured stop.
 const BRAKE_ACCEL := 16.0
 const PROBE_OFFSET := .23
+const Terrain=preload("res://library/links/terrain.gd")
+const Envelope=preload("res://library/movement/motion_envelope.gd")
 const FlipFlight = preload("res://library/flip_flight.gd")
 
 var hint := ""
@@ -23,7 +25,7 @@ var start := Vector3.ZERO
 var platform: CollisionShape3D
 var braking := false
 var _actor: CharacterBody3D
-var _probe := BoxShape3D.new()
+var _shape_index:=-1
 var _box: CollisionShape3D
 var _size := Vector3.ZERO
 
@@ -38,8 +40,7 @@ func clear() -> void:
     braking = false
 
 func _cast(origin: Vector3, motion: Vector3) -> Dictionary:
-    var ray := PhysicsRayQueryParameters3D.create(origin, origin + motion, _actor.collision_mask)
-    return _actor.get_world_3d().direct_space_state.intersect_ray(ray)
+    return _actor.perception.ray(origin,origin+motion)
 
 func _profile(hit: Dictionary) -> Dictionary:
     if hit.is_empty() or not hit.collider is StaticBody3D:
@@ -54,6 +55,7 @@ func _profile(hit: Dictionary) -> Dictionary:
         spec = course.roof
     else:
         return {}
+    _shape_index=hit.shape
     _box = body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape3D
     if not _box or not _box.shape is BoxShape3D:
         return {}
@@ -145,14 +147,38 @@ func jump_space(direction:Vector3,distance:float) -> float:
             room=minf(room,(_actor.global_position-Vector3(hit.position)).dot(hit.normal)/closing)
     return room
 
-func headroom(height:float) -> bool:
-    var contact:=KinematicCollision3D.new()
-    if not _actor.test_move(_actor.global_transform,Vector3.UP*height,contact,_actor.safe_margin,false,4):return true
-    for i in contact.get_collision_count():
-        if contact.get_normal(i).y<-.35:return false
-    return true
+# Automatic steps use the walking limit. Once airborne it is the
+# actual exposed height that decides if the jump can clear a face.
+func _step_margin(panel:Node3D,reach:float,dt:float,feet:float,vertical:float,hit:Dictionary={}) -> float:
+    if not _actor.office or _actor._pose!=_actor.HEIGHT:return reach
+    var airborne:bool=(_actor.air_link.armed or _actor.air_link.active) and _actor._takeoff<=0.
+    var tread:=panel.is_in_group(&"office_tread")
+    if not tread and not airborne:return reach
+    if not _actor.GroundPatch.safe_surface(panel):return reach
+    var top:float
+    if _actor._panels.has(panel):
+        top=_actor._panels[panel].end.y
+    elif airborne and not hit.is_empty():
+        top=Terrain.face_top(_actor,hit,_actor._jump_floor)
+        if not is_finite(top):return reach
+    else:return reach
+    var support:=minf(feet,_actor._jump_floor) if (_actor.air_link.armed or _actor.air_link.active) else feet
+    if tread and top-support<=_actor.surfaces.stairs.walk_limit(_actor)+.005:return 0.
+    if not airborne:return reach
+    if feet>=top+.004:return 0.
+    # Accelerate towards the lip while rising only if the current arc
+    # actually clears it. The capsule still collides with the riser.
+    var gravity:float=_actor.jump_gravity()
+    var up:=vertical-gravity*dt*.5
+    if up>0. and feet+up*up/(2.*gravity)>=top+.004:
+        # The bottom cap is round. Its width at the lip tends to zero
+        # as the feet clear the obstacle, before the full radius passes.
+        var radius:float=_actor._capsule.radius
+        var h:=clampf(top-feet,0.,radius)
+        return minf(reach,sqrt(h*(2.*radius-h))+.012)
+    return reach
 
-func _approach(velocity: Vector3,dt: float,reach: float,crawling: bool) -> Vector3:
+func _approach(velocity: Vector3,dt: float,reach: float,crawling: bool,at:Vector3,vertical:float,preview:=false) -> Vector3:
     if reach<=0. or velocity.is_zero_approx():
         return velocity
     var direction:=velocity.normalized()
@@ -165,62 +191,70 @@ func _approach(velocity: Vector3,dt: float,reach: float,crawling: bool) -> Vecto
     # walls. Preserve the tangential component for sliding along a wall.
     # A lintel can lie entirely between the old shin and chest rays.
     var samples:=[.20] if crawling else ([.20,.75,1.05,1.32] if _actor._pose==_actor.HEIGHT else [.20,.75,1.05])
+    if preview and _actor.perception.rays_clear(at,travel,lateral,samples[0],samples[-1]):
+        return _slide(velocity,dt,reach,at,vertical,preview)
     for lift in samples:
-        var middle:=_actor.global_position+Vector3.UP*float(lift)
+        var middle:=at+Vector3.UP*float(lift)
         for start: Vector3 in [middle,middle+lateral,middle-lateral]:
             var hit:=_cast(start,travel)
             if hit.is_empty():
                 continue
-            if _actor.office and _actor._pose==_actor.HEIGHT and hit.collider.get_meta("station","")=="Step":
-                var shape:=hit.collider.get_child(0) as CollisionShape3D
-                if shape and shape.global_position.y+shape.shape.size.y*.5-_actor.position.y<=.445:continue
+            var margin:=_step_margin(hit.collider,reach,dt,at.y,vertical,hit)
+            if margin==0.:continue
             var normal: Vector3=hit.normal
             var closing: float=-normal.dot(result)
             if closing<=.00001 or absf(normal.y)>.01:
                 continue
-            var gap: float=(_actor.global_position-Vector3(hit.position)).dot(normal)
-            var room:=maxf(0.,gap-reach)
+            var gap: float=(at-Vector3(hit.position)).dot(normal)
+            var room:=maxf(0.,gap-margin)
             var allowed:=minf(sqrt(2.*BRAKE_ACCEL*room),room/dt)
             if allowed<closing:
-                if -normal.dot(direction)>.90:
+                if not preview and -normal.dot(direction)>.90:
                     braking=true
                 result+=normal*(closing-allowed)
-    return _slide(result,dt,reach)
+    return _slide(result,dt,reach,at,vertical,preview)
 
-func _slide(velocity:Vector3,dt:float,reach:float) -> Vector3:
+func _slide(velocity:Vector3,dt:float,reach:float,p:Vector3,vertical:float,preview:bool) -> Vector3:
     # The next input can turn parallel to a wall after the launch. A ray
     # along velocity then misses the face and the controller creeps into it.
     # Check the nearest point of each *actual* panel, retaining tangential
     # velocity. A raised foot still needs space above the launch support.
     if _actor._pose!=_actor.HEIGHT:return velocity
-    var p:=_actor.global_position
     var floor_y:=p.y
-    if _actor.air_link.armed:floor_y=minf(p.y,_actor._jump_floor)
+    if (_actor.air_link.armed or _actor.air_link.active):floor_y=minf(p.y,_actor._jump_floor)
     var span:=reach+velocity.length()*dt+velocity.length_squared()/(2.*BRAKE_ACCEL)
     var result:=velocity
+    var crown:float=p.y+_actor.fit.standing(_actor.HEIGHT)
     for panel in _actor._panels:
         var box:AABB=_actor._panels[panel]
-        if box.end.y<floor_y+.24 or box.position.y>=p.y+_actor.fit.standing(_actor.HEIGHT):continue
+        if box.end.y<floor_y+.24 or box.position.y>=crown:continue
         if p.x<box.position.x-span or p.x>box.end.x+span or p.z<box.position.z-span or p.z>box.end.z+span:continue
-        if _actor.office and panel.get_meta("station","")=="Step" and box.end.y-floor_y<=.445:continue
+        var margin:=_step_margin(panel,reach,dt,p.y,vertical)
+        if margin==0.:continue
         var nearest:=Vector3(clampf(p.x,box.position.x,box.end.x),p.y,clampf(p.z,box.position.z,box.end.z))
         var gap:=p.distance_to(nearest)
         if gap<=.0001 or gap>span:continue
         var normal:=(p-nearest)/gap
         var closing:=-normal.dot(result)
         if closing<=.00001:continue
-        var room:=maxf(0.,gap-reach)
+        var room:=maxf(0.,gap-margin)
         var allowed:=minf(sqrt(2.*BRAKE_ACCEL*room),room/dt)
         if allowed<closing:
             result+=normal*(closing-allowed)
-    if result.length()<velocity.length()*.25:braking=true
+    if not preview and result.length()<velocity.length()*.25:braking=true
     return result
+
+# Predict from a future pose without moving the real body or setting
+# its braking flag. Reuse the exact same guard when executing the arc.
+func air_velocity(at:Vector3,previous:Vector3,requested:Vector3,accel:float,dt:float,reach:float) -> Vector3:
+    var horizontal:=previous.slide(Vector3.UP).move_toward(requested,accel*dt)
+    return _approach(horizontal,dt,reach,false,at,previous.y,true)
 
 func guard(velocity: Vector3, dt: float, reach: float, crawling:=false) -> Vector3:
     braking=false
     # Walking along the ledge stays possible while holding W after climbing.
     if not is_instance_valid(platform):
-        return _approach(velocity,dt,reach,crawling)
+        return _approach(velocity,dt,reach,crawling,_actor.global_position,_actor.velocity.y)
     var local := platform.to_local(_actor.global_position)
     var speed := platform.global_basis.inverse() * velocity
     for i in [0,2]:
@@ -234,14 +268,15 @@ func guard(velocity: Vector3, dt: float, reach: float, crawling:=false) -> Vecto
 
 
 func can_play(animation: Animation, direction: Vector3,flight: FlipFlight=null,rebound:=false) -> bool:
-    # Swept bounds come from the skinned donor poses, including tucked
-    # knees and the distal tail. Several dozen queries only on a key press.
-    if not animation.has_meta("clearance"):
-        return true
-    var query := PhysicsShapeQueryParameters3D.new()
-    query.shape = _probe
-    query.collision_mask = _actor.collision_mask
-    var state := _actor.get_world_3d().direct_space_state
+    # A conservative primary-body envelope, sampled once per request.
+    if not animation.has_meta("clearance"):return true
+    if flight and animation.has_meta("obstacle_profile") and not flight.terrain.hurdle.too_high:
+        var peak:=0.
+        for p:Vector3 in flight._track:peak=maxf(peak,p.y)
+        if _actor.perception.headroom(peak+.014):return true
+        flight.terrain.cause="起跳上方净空不足"
+        return false
+    var contacts:Dictionary=flight.terrain.contacts if flight else {}
     var facing := Basis(Vector3.UP, atan2(direction.x,direction.z))
     var origin:=_actor.global_position
     if rebound:
@@ -249,34 +284,17 @@ func can_play(animation: Animation, direction: Vector3,flight: FlipFlight=null,r
         # in preflight only. The live physics body still collides with it.
         if not is_instance_valid(_box) or not _box.get_parent().is_in_group(&"wall"):
             return false
-        query.exclude=[_box.get_parent().get_rid()]
+        contacts[[_box.get_parent().get_rid(),_shape_index]]=true
         origin=start
-    var boxes: Array=animation.get_meta("clearance")
-    var count:=ceili((int(animation.get_meta("frames"))-1)/3.)
-    if count<=0 or boxes.size()%count!=0:return false
-    var groups:=roundi(float(boxes.size())/count)
-    var path:PackedVector3Array=animation.get_meta("trajectory",PackedVector3Array())
-    var ratio:float=_actor.fit.ratio
-    for i in boxes.size():
-        # The authoring envelope has a separate group for the tail. It
-        # must not veto a transfer on the no-tail practice mannequin.
-        if groups==2 and i%2==1 and not _actor.Avatar.with_tail:continue
-        var box: AABB=boxes[i]
-        if not is_equal_approx(ratio,1.):
-            var index:=floori(float(i)/groups)*3
-            var expanded:=AABB()
-            for k in range(index,index+4):
-                var at:Vector3=path[mini(k,path.size()-1)] if not path.is_empty() else Vector3.ZERO
-                var scaled:=AABB(at+(box.position-at)*ratio,box.size*ratio)
-                expanded=scaled if not expanded.has_volume() else scaled.merge(expanded)
-            var base:=maxf(.024,expanded.position.y)
-            box=AABB(Vector3(expanded.position.x,base,expanded.position.z),Vector3(expanded.size.x,maxf(.001,expanded.end.y-base),expanded.size.z))
-        if flight:
-            box=flight.sweep(box,floori(float(i)/groups))
-            if not box.has_volume():
-                continue
-        _probe.size = box.size
-        query.transform = Transform3D(facing, origin + facing * box.get_center())
-        if not state.intersect_shape(query, 1).is_empty():
-            return false
-    return true
+    var volumes:=Envelope.volumes(animation,_actor.fit.ratio,flight)
+    var parts:=Envelope.parts.bind(animation,_actor.fit.ratio,flight)
+    var ok:bool=_actor.perception.path_clear(Transform3D(facing,origin),volumes,contacts,parts)
+    if not ok and flight:
+        var part:int=_actor.perception.blocked_part
+        var frame:int=_actor.perception.blocked_interval*3
+        if part in range(Envelope.REGIONS.size()):
+            var last:=mini(frame+3,int(animation.get_meta("frames"))-1)
+            flight.terrain.cause="预计%s受阻 · 第 %d–%d 帧" % [Envelope.REGIONS[part],frame,last]
+        else:
+            flight.terrain.cause="翻转时头顶或身侧有遮挡"
+    return ok

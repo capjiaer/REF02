@@ -22,13 +22,13 @@ def digest(path):
 
 def project_files(mode):
     pinned = ROOT / 'assets/inputs.sha256'
-    result = {'assets/inputs.sha256', 'godot/project.godot', LIB + 'traversal.json',
+    result = {'assets/inputs.sha256', 'godot/project.godot', LIB + 'traversal.json', LIB + 'std_cells.json',
               MOVES + 'expressions.json'}
     for line in pinned.read_text(encoding='utf8').splitlines():
         result.add(line.split('  ', 1)[1])
     for pattern in ('skeleton/*.py', 'skeleton/*.json', 'tests/*.py', 'tests/*.gd',
-                    'godot/*.gd', 'godot/*.tscn', 'godot/*.uid', LIB+'*.gd',
-                    LIB+'*.gdshader', LIB+'*.uid', LIB+'links/*.tres', LIB+'links/*.gd', LIB+'links/*.uid'):
+                    'godot/*.gd', 'godot/*.tscn', 'godot/*.uid', LIB+'**/*.gd',
+                    LIB+'**/*.gdshader', LIB+'**/*.uid', LIB+'links/*.tres'):
         result.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
     if mode == 'motions':
         for key in profiles():

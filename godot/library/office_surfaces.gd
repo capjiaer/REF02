@@ -5,8 +5,8 @@ const Contact=preload("res://library/links/surface_contact.gd")
 const Terrain=preload("res://library/links/terrain.gd")
 const Path=preload("res://library/links/surface_path.gd")
 const CLIPS:={&"StepUp":&"ref_062",&"LedgeUp":&"ref_063",&"ReachUp":&"ref_064",&"Vault":&"ref_034",&"Mantle":&"ref_042"}
-const STATIONS:=["Step","Descent","Platform","Clearance","Support","Vault"]
 var terrain:=Terrain.new()
+var grip:=preload("res://library/links/flip_grip.gd").new()
 var stairs:=preload("res://library/links/stairs.gd").new()
 var active:=false
 var air_request:=false
@@ -35,6 +35,7 @@ func bind(player:AnimationPlayer):
 func reset(a):
     terrain.clear()
     stairs.reset(a)
+    grip.reset()
     air_request=false
     active=false
     _pending=0.
@@ -49,7 +50,8 @@ func get_value(kind:StringName,key:String,fallback:=0.) -> float:
 func step(a,dt:float):
     _cooldown=maxf(0.,_cooldown-dt)
     _pending=maxf(0.,_pending-dt)
-    if not a.office:return
+    grip.seek(a,self)
+    if grip.frame>=0 or grip.letting_go or not a.office:return
     if not a.air_link.armed:
         air_request=false
     if a._key==KEY_F and not a.air_link.active:
@@ -72,6 +74,7 @@ func _mount_from_wall(a) -> bool:
     if not Terrain.supported(a,end,Vector3.FORWARD):return false
     terrain.clear()
     terrain.surface=a.practice.wall
+    terrain.contacts=a.practice.contacts.duplicate()
     terrain.normal=Vector3.BACK
     terrain.side=Vector3.LEFT
     terrain.scale=a.body_scale
@@ -102,11 +105,12 @@ func consider(a,air:=false) -> bool:
     var hit:=Terrain.forward_hit(a,heading,air)
     if hit.is_empty():return false
     var body:Node=hit.collider
-    if air and body.is_in_group(&"ref_climb"):
-        return a.practice.air_grab(a,hit)
-    if body.get_meta("station","") not in STATIONS:return false
+    if not a.GroundPatch.safe_surface(body):return false
+    # A dedicated route owns an interaction only when it accepts that
+    # contact. Other faces of the same solid can expose ordinary ledges.
+    if air and body.is_in_group(&"ref_climb") and a.practice.air_grab(a,hit):return true
     if not air:
-        a.hint="F  攀上台面或翻越     空格后按 F  空中接入"
+        if a.hint=="":a.hint="F  攀上台面或翻越     空格后按 F  空中接入"
         if _pending<=0. and a._key!=KEY_F and a._reach_buffer<=0.:return false
     _from_wall=false
     if not terrain.inspect(a,hit,air):
@@ -156,13 +160,16 @@ func _prepare(a) -> bool:
     var count:=raw.size()-_sample_first
     var heading:=-terrain.normal
     if not Terrain.supported(a,terrain.finish,heading):return false
-    if not terrain.across and terrain.depth<.56*a.body_scale:return false
+    # A held catch has already checked both soles and the two-hand
+    # patch. Allow a shorter stopping stance than a running dismount.
+    if not terrain.across and grip.frame<0 and terrain.depth<.56*a.body_scale:return false
     var offset:=PackedFloat32Array()
     offset.resize(count)
     _arc.clear()
     for i in count:
         var u:=i/float(count-1)
         var p:=contact.point(_sample_first+i) if assisted else _base_pos(u)
+        if grip.frame>=0:p=grip.point(_sample_first+i,p)
         var section:Array=raw[_sample_first+i]
         var z:float=(p-terrain.top).dot(heading)
         var lift:=maxf(0.,_height(section,z)-p.y)
@@ -219,14 +226,25 @@ func _prepare(a) -> bool:
             var f:=_sample_first+i
             var weight:=.06 if assisted and f>=contact.first and f<=contact.last else .25
             _arc[i].y+=maxf(0.,copy[i-1].y+copy[i+1].y-2.*copy[i].y)*weight
+    # Frame from the verified two-palm bank. The conservative clearance
+    # margin for a free swing would leave the fingertips in the air here.
+    if grip.frame>=0:
+        var held:=grip.frame-_sample_first
+        if held<=0 or held>=count-1:return false
+        _arc[held]=grip.point(grip.frame,_arc[held])
     if _arc[0].distance_to(terrain.origin)>.18 or _arc[-1].distance_to(terrain.finish)>.065:
         failed_at="落脚高差 %s / %s"%[_arc[0]-terrain.origin,_arc[-1]-terrain.finish]
         return false
     _arc[0]=terrain.origin
     _arc[-1]=terrain.finish
-    for i in range(0,count,2):
+    # Check the approach, the highest pose, the support and the finish.
+    # During playback the motor sweeps each actual displacement.
+    var peak:=0
+    for i in range(1,count):
+        if _arc[i].y>_arc[peak].y:peak=i
+    for i in [0,peak,clampi(grip.frame-_sample_first if grip.frame>=0 else count/2,0,count-1),count-1]:
         var p:=_arc[i]
-        if not terrain.has_headroom(a,p) or not a._surface_room(p,0,0.,terrain.surface):
+        if not terrain.has_headroom(a,p) or not a.perception.standing_room(p,terrain.contacts):
             failed_at="净空 %d / %s"%[i,p]
             return false
     return true
@@ -268,22 +286,30 @@ func _begin(a,pair:Dictionary) -> void:
     a._key=0
     a.hint=""
 
+func _lose_support(a:CharacterBody3D) -> void:
+    if grip.frame>=0:
+        grip.release(a,self)
+        return
+    active=false
+    grip.reset()
+    _cooldown=.25
+    a._finish_action()
+
 func tick(a,dt:float):
     if not is_instance_valid(terrain.surface):
-        active=false
-        a._finish_action()
+        _lose_support(a)
         return
+    if grip.pause(a,self):return
     var elapsed:float=minf(a._duration,a._elapsed+dt*a._action_rate)
+    if grip.frame>=0 and elapsed>=grip.frame/60.:
+        elapsed=grip.frame/60.
+        a._clip_tick=maxf(0.,elapsed-a._elapsed)/a._action_rate
+        grip.holding=true
     var u:float=(elapsed-_sample_first/60.)/(a._duration-_sample_first/60.)
     var target:Vector3=a.MotionPath.sample(_arc,u)
-    if not a._surface_room(target,0,0.,terrain.surface):
-        active=false
-        _cooldown=.25
-        a._finish_action()
+    if not a.motor.transfer(target,terrain.contacts):
+        _lose_support(a)
         return
-    # The fitted path crosses the supporting box only. Other surfaces and
-    # dynamic obstacles remain in the overlap test for the entire action.
-    a.global_position=target
     a._elapsed=elapsed
     if elapsed<a._duration-.00001:return
     var keep:float=a.ref_links.RULES.carry(a.ref_links.family(_onto))
@@ -293,8 +319,6 @@ func tick(a,dt:float):
     active=false
     _cooldown=.20
     a._jump=a.JUMP
-    a.velocity=Vector3.DOWN*.6
-    a.move_and_slide()
-    a.apply_floor_snap()
+    a.motor.settle()
     a.velocity=a._held*(keep*4.9 if a._sprint else 1.65)
     a._exit_pace=a.velocity.length()

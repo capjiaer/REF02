@@ -35,7 +35,7 @@ func step(key:=0,z:=-1,sprint:=true,x:=0) -> void:
     a._key=key
     a._drive(dt,x,z,sprint,false,false)
 
-func ready_at(h:float,phase:int) -> bool:
+func ready_at(h:float,phase:int,subdivisions:=0) -> bool:
     context="%s %.0f cm #%d"%[lab.body.get_meta("profile"),100.*h,phase]
     a.reset_player(1)
     a.position.z=10.
@@ -44,10 +44,12 @@ func ready_at(h:float,phase:int) -> bool:
         check(false,"未切入目标身高")
         return false
     for j in roundi(.68*hz):step()
-    if a._anim.current_animation!=&"ref_010":
+    var loop:StringName=a.choices.sprint() if subdivisions>0 else &"ref_010"
+    if a._anim.current_animation!=loop:
         check(false,"没有进入冲刺循环")
         return false
-    a._anim.seek((phase-1)/30.,true)
+    var sample_time:float=a._anim.current_animation_length*(phase-1)/subdivisions if subdivisions>0 else (phase-1)/30.
+    a._anim.seek(sample_time,true)
     a._anim.advance(0.)
     return true
 

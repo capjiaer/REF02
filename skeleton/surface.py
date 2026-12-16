@@ -43,6 +43,16 @@ class Surface:
                           ['hand','upperarm','lowerarm','thumb','index','middle','pinky','ring'])[self.main]
         self.legs=np.isin(np.array([k.split('_')[0] for k in self.names]),
                           ['thigh','calf','foot','ball'])[self.main]
+        # Only the primary body contributes to locomotion clearance.
+        # Accessory and appendage meshes may animate independently.
+        self.body=self.part=='Mannequin'
+        # Use dominant skin weights only for partitioning. Every sampled
+        # vertex is still deformed by its original four influences.
+        sides = [np.char.endswith(self.joint,'_'+s) for s in ('l','r')]
+        limbs = [mask & side for mask in (self.arms, self.legs) for side in sides]
+        core = ~np.logical_or.reduce(limbs)
+        self.regions = [np.flatnonzero(self.body & mask) for mask in [core, *limbs]]
+        assert all(map(len, self.regions)) and sum(map(len,self.regions)) == self.body.sum()
         self.tail=self.part=='Tail'
         # Contact samples must include fingers after skinning. A wrist joint
         # can sit several centimetres above the lowest part of a flat palm.
@@ -62,13 +72,12 @@ class Surface:
     def extend_reach(self,limits,name,poses):
         """Measure body space ahead of the capsule from the actual bind.
 
-        Do not measure an upright runner with a crawling arm or the entire
-        length of a trailing tail. Only a *backward* crawl needs the latter.
+        Use the relevant stance and direction for each motion.
         """
         from directional import CYCLES
         if name in CYCLES:
             axis=np.asarray(CYCLES[name].axis,dtype='f')
-            furthest=max(float((self.skin(p) @ axis).max()) for p in poses[::2])
+            furthest=max(float((self.skin(p)[self.body] @ axis).max()) for p in poses[::2])
             limits[name]=round(furthest+.05,4)
             return
         if name in ('crawl','crawl_back','crawl_enter','crawl_exit','prone_to_crouch','crouch_to_prone'):
@@ -88,41 +97,35 @@ class Surface:
             # interpolation and the shallow decorative panel above the box.
             if i%2 and i!=len(poses)-1:
                 continue
-            front=self.skin(pose)[:,2]
+            front=self.skin(pose)[self.body,2]
             limits[zone]=max(limits.get(zone,0.),round(float(front.max())+.05,4))
             if name=='crawl_back':
                 limits['reverse']=max(limits.get('reverse',0.),round(float(-front.min())+.05,4))
 
-    def clearance(self,poses):
-        """Conservative swept bounds for voluntary tricks, relative to the start.
-
-        The hit box is checked once on request. The body still moves through
-        normal physics. Separate the long appendages to avoid obstructing the
-        empty space between a tucked leg and a trailing tail.
+    def clearance(self, poses):
+        """Cover all primary vertices, then keep the five tighter bounds.
+        Each interval includes its endpoints AND the intervening 60 Hz
+        poses. Round millimetres outwards so quantisation never opens a gap.
         """
-        samples=[]
-        main=~self.tail
-        groups=(main,self.tail) if self.tail.any() else (main,)
-        prior=None
-        for i,p in enumerate(poses):
-            if i%3 and i!=len(poses)-1:
-                continue
-            xyz=self.skin(p)+np.array(p.travel,dtype='f')
-            current=[]
-            for j,mask in enumerate(groups):
-                v=xyz[mask] if len(groups)>1 else xyz
-                low=v.min(0)
-                high=v.max(0)
-                current.append((low,high))
-                if prior is None:
+        ranges, detail = [], []
+        for index, pose in enumerate(poses):
+            xyz = self.skin(pose) + np.array(pose.travel, dtype='f')
+            parts = [xyz[region] for region in self.regions]
+            low = np.stack([p.min(0) for p in parts])
+            high = np.stack([p.max(0) for p in parts])
+            if index:
+                lower = np.minimum(lower, low)
+                upper = np.maximum(upper, high)
+                if index % 3 and index != len(poses)-1:
                     continue
-                lower=np.minimum(low,prior[j][0])-.020
-                upper=np.maximum(high,prior[j][1])+.020
-                lower[1]=max(.036,lower[1])
-                if upper[1]>lower[1]:
-                    samples.append([round(float(x),5) for x in (*lower,*upper)])
-            prior=current
-        return samples
+                lo = np.floor(lower*1000).astype(int) - 20
+                hi = np.ceil(upper*1000).astype(int) + 20
+                lo[:, 1] = np.maximum(36, lo[:, 1])
+                hi[:, 1] = np.maximum(37, hi[:, 1])
+                ranges.append((np.concatenate([lo.min(0), hi.max(0)]) / 1000.).tolist())
+                detail.extend(np.concatenate([lo, hi], axis=1).tolist())
+            lower, upper = low, high
+        return ranges, detail
 
     def contact_profile(self):
         """Select extreme vertices on each side of the ankle and toe flexion.

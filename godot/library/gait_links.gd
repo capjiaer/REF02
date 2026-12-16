@@ -84,6 +84,10 @@ func _start(actor, name: StringName, target: StringName) -> void:
     if actor.choices.selected.turn=="company" and rotating():
         _duration=.33 if name.begins_with("pivot_") else .31
         actor._bridge.capture(actor._anim,.11,false)
+    # Contact can still leave residual speed after the landing. A compressed
+    # braking take should pick up the actual shoulder and wrist pose.
+    if actor.choices.chained and name.begins_with("walk_stop") and actor.choices.original(actor._anim.current_animation)==&"jump_land":
+        actor._bridge.capture(actor._anim,.105,false)
     var rate:=anim.length/_duration
     if entry>0.:
         rate*=1.-entry/actor._anim.get_animation(&"ref_012").length

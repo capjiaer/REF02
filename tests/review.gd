@@ -70,6 +70,11 @@ func _run() -> void:
             actor._drive(DT,0,-1,true)
             actor.recent.record(actor,DT)
         var early:=joints()
+        var early_motion:Dictionary=actor.recent.movement().duplicate()
+        var early_entry:Dictionary=actor.ref_links.last_entry.duplicate()
+        var early_exit:Dictionary=actor.ref_links.last_exit.duplicate()
+        var early_height:float=actor._capsule.height
+        check(early_motion.has("vertical_mps") and early_motion.has("surface"),"未记录运动观察数据")
         var position: Vector3=actor.position
         var sample_at: float=actor._anim.current_animation_position
         for i in 30:
@@ -83,7 +88,18 @@ func _run() -> void:
         key(KEY_LEFT)
         check(actor.frozen and actor.recent.offset==30 and actor.position==live_pos,"回看时挪动了胶囊")
         verify(early,"回看片段开头的混合帧")
+        var saved:Dictionary=actor.ref_links.last_exit
+        actor.ref_links.last_exit={"to":"future"}
         var note: Dictionary=world.feedback.describe(world)
+        actor.ref_links.last_exit=saved
+        var attempt:Dictionary=note.get("last_flip",{})
+        check(not attempt.is_empty() and not attempt.air and attempt.clip=="run_backflip" and attempt.result=="已接入" and attempt.seconds_ago<.10,"回放丢失了起翻信息 "+str(attempt))
+        check(note.entry==early_entry and note.exit==early_exit and note.collision_height_m==early_height,
+            "回看时混入了后续动作的衔接或碰撞高度")
+        key(KEY_F1)
+        check(world.get_node("HUD").show_motion and note.movement==early_motion,"运动观察或反馈未读取回看帧")
+        key(KEY_F1)
+        check(not world.get_node("HUD").show_motion,"F1 未关闭运动观察")
         check(note.view=="实机回看" and note.clip=="run_backflip" and absf(note.clip_seconds-sample_at)<.0001,
             "反馈时间没有读取回看帧")
         check(absf(note.seconds_before_pause-.5)<.00001 and absf(note.controller_xyz_m[2]-position.z)<.0001,
@@ -114,6 +130,6 @@ func _run() -> void:
         key(KEY_T)
         check(actor.recent.frames.is_empty() and actor.recent.offset==0,"切换骨架后残留旧数据")
         key(KEY_R)
-        check(not actor.frozen and actor.recent.frames.is_empty(),"重置后残留旧数据")
+        check(not actor.frozen and actor.recent.frames.is_empty() and actor.recent.last_flip().is_empty(),"重置后残留旧数据")
     print("REVIEW_OK" if not errors else "REVIEW_FAILED "+str(errors))
     quit(1 if errors else 0)

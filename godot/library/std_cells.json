@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "cells": {
+    "stride": {
+      "title": "奔跑步态",
+      "enable": true,
+      "input": "ground",
+      "output": "ground",
+      "uses": { "run": true }
+    },
+    "takeoff": {
+      "title": "起跳",
+      "enable": true,
+      "input": "ground",
+      "output": "air",
+      "uses": { "jump": true, "frontflip": true, "backflip": true, "sideflip": true }
+    },
+    "flight": {
+      "title": "腾空",
+      "enable": true,
+      "input": "air",
+      "output": "air",
+      "uses": { "jump": true }
+    },
+    "turn_front": {
+      "title": "向前翻转",
+      "enable": true,
+      "input": "air",
+      "output": "air",
+      "uses": { "frontflip": true }
+    },
+    "turn_back": {
+      "title": "向后翻转",
+      "enable": true,
+      "input": "air",
+      "output": "air",
+      "uses": { "backflip": true }
+    },
+    "turn_side": {
+      "title": "侧向翻转",
+      "enable": true,
+      "input": "air",
+      "output": "air",
+      "uses": { "sideflip": true }
+    },
+    "land": {
+      "title": "落地缓冲",
+      "enable": true,
+      "input": "air",
+      "output": "ground",
+      "uses": { "jump": true, "frontflip": true, "backflip": true, "sideflip": true }
+    }
+  },
+  "actions": {
+    "run": {
+      "title": "奔跑",
+      "preview": "run",
+      "chain": ["stride"],
+      "takes": [
+        ["ref_010"],
+        ["run"],
+        ["parkour_run"]
+      ]
+    },
+    "jump": {
+      "title": "跳跃",
+      "preview": "jump",
+      "chain": ["takeoff", "flight", "land"],
+      "takes": [
+        ["ref_017", "ref_018", "ref_019"],
+        ["jump_start", "jump_air", "jump_land"],
+        ["run_jump_start", "run_jump_air", "run_jump_land"],
+        ["run_jump_r_start", "run_jump_r_air", "run_jump_r_land"],
+        ["walk_jump_start", "walk_jump_air", "walk_jump_land"],
+        ["walk_jump_r_start", "walk_jump_r_air", "walk_jump_r_land"]
+      ]
+    },
+    "frontflip": {
+      "title": "前空翻",
+      "preview": "front",
+      "chain": ["takeoff", "turn_front", "land"],
+      "takes": [
+        ["ref_043"],
+        ["ref_043_r"],
+        ["ref_043_flow"],
+        ["ref_043_flow_r"],
+        ["ref_061"],
+        ["ref_061_r"],
+        ["ref_061_flow"],
+        ["ref_061_flow_r"],
+        ["frontflip"],
+        ["run_frontflip"]
+      ]
+    },
+    "backflip": {
+      "title": "后空翻",
+      "preview": "back",
+      "chain": ["takeoff", "turn_back", "land"],
+      "takes": [
+        ["ref_044"],
+        ["ref_044_r"],
+        ["backflip"],
+        ["run_backflip"]
+      ]
+    },
+    "sideflip": {
+      "title": "侧空翻",
+      "preview": "side",
+      "chain": ["takeoff", "turn_side", "land"],
+      "takes": [
+        ["ref_058"],
+        ["ref_059"],
+        ["sideflip"],
+        ["sideflip_left"],
+        ["run_sideflip"],
+        ["run_sideflip_left"]
+      ]
+    }
+  },
+  "abut": {
+    "stride": ["takeoff"],
+    "takeoff": ["flight", "turn_front", "turn_back", "turn_side"],
+    "flight": ["land", "turn_front", "turn_back"],
+    "turn_front": ["land"],
+    "turn_back": ["land"],
+    "turn_side": ["land"],
+    "land": ["stride", "takeoff"]
+  }
+}

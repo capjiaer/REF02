@@ -14,6 +14,8 @@ var preview:=preload("res://library/motion_preview.gd").new()
 var _drag:=false
 var _old_time_scale:=1.
 var _signature:Array=[]
+const CELL_PAGE:=3
+var cell_panel:=preload("res://library/std_cell_panel.gd").new()
 const HEADER:=164.
 const ROW:=54.
 var screen:=Control.new()
@@ -48,7 +50,9 @@ func setup(lab) -> void:
 func open() -> void:
     if visible or studio.finder.opened:
         return
+    if cell_panel.actions.is_empty() and page==CELL_PAGE:page=0
     draft=actor.choices.selected.duplicate()
+    cell_panel.book.restore(actor.choices.cells.disabled)
     _prior_pause=get_tree().paused
     _grab=actor.has_mouse_look()
     actor.release_mouse_look()
@@ -70,6 +74,7 @@ func close(commit:bool) -> void:
         return
     if commit:
         actor.choices.apply(draft)
+        actor.choices.cells.restore(cell_panel.book.disabled)
         if actor.choices.save_local():
             hud.notice("已应用动作搭配   ·   F4 再调整")
         else:
@@ -84,10 +89,11 @@ func close(commit:bool) -> void:
 
 func _sync() -> void:
     if not visible:return
-    var key:String=Choices.PAGES[page][focus][0]
-    var which:=[key,draft.duplicate()]
+    var key:String=cell_panel.family() if page==CELL_PAGE else Choices.PAGES[page][focus][0]
+    var which:=[key,draft.duplicate(),cell_panel.book.disabled.duplicate()]
     if _signature!=which:
         _signature=which
+        preview.runner.choices.cells.restore(cell_panel.book.disabled)
         preview.select(key,draft)
 
 func _physics_process(delta:float) -> void:
@@ -96,7 +102,7 @@ func _physics_process(delta:float) -> void:
     screen.queue_redraw()
 
 func _set_page(n:int) -> void:
-    page=posmod(n,Choices.PAGES.size())
+    page=posmod(n,CELL_PAGE if cell_panel.actions.is_empty() else CELL_PAGE+1)
     focus=0
     _hover=-1
 
@@ -109,6 +115,7 @@ func _choice(line:Array) -> int:
 func _click(action:Array) -> void:
     match action[0]:
         "tab": _set_page(action[1])
+        "cell_use","cell_master","cell_focus":cell_panel.click(action)
         "select":
             focus=action[1]
             var line:Array=Choices.PAGES[page][focus]
@@ -117,7 +124,10 @@ func _click(action:Array) -> void:
             var reset:=Choices.new()
             reset.company()
             draft=reset.selected.duplicate()
-        "classic": draft=Choices.new().selected.duplicate()
+            cell_panel.book.restore({})
+        "classic":
+            draft=Choices.new().selected.duplicate()
+            cell_panel.book.restore({})
         "apply": close(true)
         "cancel": close(false)
         "row": focus=action[1]
@@ -180,10 +190,14 @@ func _input(event:InputEvent) -> void:
         if event.echo and key not in [KEY_DOWN,KEY_UP,KEY_LEFT,KEY_RIGHT]:
             return
         _hover=-1
-        var lines:Array=Choices.PAGES[page]
+        if page==CELL_PAGE and cell_panel.input(key):
+            _sync()
+            screen.queue_redraw()
+            return
+        var lines:Array=[] if page==CELL_PAGE else Choices.PAGES[page]
         match key:
             KEY_TAB: _set_page(page+(-1 if event.shift_pressed else 1))
-            KEY_1, KEY_2, KEY_3: _set_page(key-KEY_1)
+            KEY_1, KEY_2, KEY_3, KEY_4: _set_page(key-KEY_1)
             KEY_UP, KEY_DOWN: focus=posmod(focus+(-1 if key==KEY_UP else 1),lines.size())
             KEY_LEFT, KEY_RIGHT:
                 var line:Array=lines[focus]
@@ -247,23 +261,14 @@ func _preview(info:Array) -> void:
     _button(Rect2(1092,692,108,45),"半速  P",["slow"],preview.slow)
     _button(Rect2(1208,692,116,45),"重置视角",["view"],false)
 
-func _paint() -> void:
-    if not visible or draft.is_empty() or not preview.live:
-        return
-    var size:=screen.size
-    _scale=minf(1.24,minf((size.x-24.)/FRAME.x,(size.y-24.)/FRAME.y))
-    _offset=((size-FRAME*_scale)*.5).round()
-    screen.draw_rect(Rect2(Vector2.ZERO,size),Color("07101edb"))
-    screen.draw_set_transform(_offset,0.,Vector2.ONE*_scale)
-    points.clear()
-    _box(Rect2(0,0,FRAME.x,FRAME.y),INK,18)
-    _box(Rect2(30,30,6,30),LIME,3)
-    _text(52,56,"动作搭配",27,WHITE,true)
-    _text(199,54,"训练暂停   /   预览中",16,SOFT)
-    _text(529,54,"三套灰模共用   ·   保存在本机",16,SOFT)
-    for i in Choices.TABS.size():
-        _button(Rect2(30+171*i,80,160,44),str(i+1)+"    "+Choices.TABS[i],["tab",i],i==page)
-    _text(568,108,"Tab 换页   ↑ ↓ 选行   ← → 切换",15,SOFT)
+func _active_line() -> Array:
+    if page!=CELL_PAGE:return Choices.PAGES[page][focus]
+    for tab in Choices.PAGES:
+        for line in tab:
+            if line[0]==cell_panel.family():return line
+    return Choices.PAGES[0][2]
+
+func _draw_choices() -> void:
     _text(44,152,"动作",14,SOFT,true)
     _text(207,152,"触发",14,SOFT,true)
     _text(357,152,"当前选择",14,SOFT,true)
@@ -287,8 +292,31 @@ func _paint() -> void:
     var info:Array=lines[focus]
     _box(Rect2(30,604,776,62),PANEL)
     _text(44,642,info[_choice(info)][2],16,MINT,false,750)
+
+func _paint() -> void:
+    if not visible or draft.is_empty() or not preview.live:
+        return
+    var size:=screen.size
+    _scale=minf(1.24,minf((size.x-24.)/FRAME.x,(size.y-24.)/FRAME.y))
+    _offset=((size-FRAME*_scale)*.5).round()
+    screen.draw_rect(Rect2(Vector2.ZERO,size),Color("07101edb"))
+    screen.draw_set_transform(_offset,0.,Vector2.ONE*_scale)
+    points.clear()
+    _box(Rect2(0,0,FRAME.x,FRAME.y),INK,18)
+    _box(Rect2(30,30,6,30),LIME,3)
+    _text(52,56,"动作搭配",27,WHITE,true)
+    _text(199,54,"训练暂停   /   预览中",16,SOFT)
+    _text(529,54,"三套灰模共用   ·   保存在本机",16,SOFT)
+    var tabs:=CELL_PAGE if cell_panel.actions.is_empty() else CELL_PAGE+1
+    for i in tabs:
+        var label:String="动作单元" if i==CELL_PAGE else Choices.TABS[i]
+        _button(Rect2(30+153*i,80,144,44),str(i+1)+"    "+label,["tab",i],i==page)
+    _text(657,108,"Tab 换页   ↑ ↓ ← →",15,SOFT)
+    if page==CELL_PAGE:cell_panel.paint(self)
+    else:_draw_choices()
     _button(Rect2(30,692,130,45),"公司全套",["reset"],false)
     _button(Rect2(172,692,133,45),"本地全套",["classic"],false)
     _button(Rect2(431,692,128,45),"取消   Esc",["cancel"],false)
     _button(Rect2(570,692,236,45),"应用并返回    Enter",["apply"],true,LIME)
-    _preview(info)
+    _preview(_active_line())
+    if page==CELL_PAGE:cell_panel.overlay(self)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## One preference per player intent. Support feet, transitions and clip IDs
 ## remain a controller detail. Stored values are stable names, never indices.
+const StdCells=preload("res://library/std_cells.gd")
 const PATH := "user://motion_choices_v2.json"
 const TABS := ["移动","翻腾与闪避","低姿与转身"]
 # id, control label, trigger, [persistent id, label, concrete clips / explanation]
@@ -113,6 +114,8 @@ const COMPANY := {
     "links":"company","air":"company","duck":"company","sneak":"company","prone":"company",
     "crawl":"company","turn":"company"
 }
+var cells:=StdCells.new()
+var _sprint_bound:=false
 var selected := {}
 var loops := {}
 var base := {}
@@ -143,6 +146,7 @@ func apply(data:Dictionary) -> void:
                 if typeof(data.get(k))==TYPE_STRING and data[k]==line[n][0]:
                     selected[k]=line[n][0]
                     break
+    _sprint_bound=cells.binding("run",[sprint()])
     loops.clear()
     actions.clear()
     for k in CHANNELS:
@@ -159,6 +163,7 @@ func mixed() -> void:
     apply(MIXED)
 
 func company() -> void:
+    cells.restore({})
     apply(COMPANY)
 
 func set_one(k:String,value:String) -> void:
@@ -179,6 +184,7 @@ func read_local(path:=PATH) -> void:
             var values:=COMPANY.duplicate()
             values.merge(data.choices,true)
             apply(values)
+            if data.get("disabled_cells") is Dictionary:cells.restore(data.disabled_cells)
 
 func save_local() -> bool:
     if not persistent:
@@ -186,7 +192,7 @@ func save_local() -> bool:
     var file:=FileAccess.open(_local_path,FileAccess.WRITE)
     if file==null:
         return false
-    file.store_string(JSON.stringify({"version":2,"choices":selected},"  "))
+    file.store_string(JSON.stringify({"version":2,"choices":selected,"disabled_cells":cells.disabled},"  "))
     file.flush()
     var ok:=file.get_error()==OK
     file.close()
@@ -194,6 +200,9 @@ func save_local() -> bool:
 
 func original(key:StringName) -> StringName:
     return base.get(key,key)
+
+func run_available() -> bool:
+    return cells.run_enabled and _sprint_bound
 
 func sprint() -> StringName:
     return RUN[["parkour","regular","company"].find(selected.run)]

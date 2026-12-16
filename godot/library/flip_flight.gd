@@ -1,8 +1,10 @@
 extends RefCounted
-## Retarget a recorded, level-ground flip onto a lower landing.
+## Retarget a recorded flip to the measured takeoff and landing surfaces.
 ## Times in public methods are always the original animation clock in seconds.
 ## The controller, support, buffered roll and replay all address the same pose.
 const MotionPath=preload("res://library/motion_path.gd")
+const TerrainFlip=preload("res://library/links/flip_terrain.gd")
+var terrain:=TerrainFlip.new()
 const HZ:=60.
 const GRAVITY:=16.8
 const MIN_DROP:=.10
@@ -11,6 +13,7 @@ const FOOT_INSET:=.13
 const MAX_EXTENSION:=1.45
 
 var drop:=0.
+var open_end:=false
 var entry:=0.
 var push:=0.
 var touch:=0.
@@ -43,7 +46,8 @@ func _shape_run() -> void:
         _track[i]=_along*(forward+stop)+Vector3.UP*_baked[i].y
 
 func landing_speed() -> float:
-    return ((_land-_launch)*Vector3(1.,0.,1.)).length()/seconds if drop>0. else stride.air_speed
+    if terrain.active:return terrain.landing_speed
+    return ((_land-_launch)*Vector3(1.,0.,1.)).length()/seconds if drop>0. or open_end else stride.air_speed
 var _along:=Vector3.ZERO
 var _origin:=Vector3.ZERO
 var _launch:=Vector3.ZERO
@@ -53,22 +57,7 @@ var _first:=0
 var _last:=0
 
 func _floor(actor: CharacterBody3D,point: Vector3) -> float:
-    var ray:=PhysicsRayQueryParameters3D.create(point+Vector3.UP*.075,point-Vector3.UP*(MAX_DROP+.1),actor.collision_mask)
-    var hit:=actor.get_world_3d().direct_space_state.intersect_ray(ray)
-    if hit.is_empty() or hit.normal.y<.97:
-        return INF
-    return point.y-hit.position.y
-
-func _edge(actor: CharacterBody3D,axis: Vector3,distance: float) -> float:
-    var lo:=0.
-    var hi:=distance
-    for i in 11:
-        var mid:=(lo+hi)*.5
-        if _floor(actor,actor.global_position+axis*mid)<MIN_DROP:
-            lo=mid
-        else:
-            hi=mid
-    return lo
+    return actor.perception.drop_at(point,MAX_DROP,MIN_DROP)
 
 func _prepare_step(room: float,behind: float) -> void:
     # Cut at the last plant if a full approach would run past the lip.
@@ -89,15 +78,22 @@ func _prepare_step(room: float,behind: float) -> void:
 func _step(raw: Vector3) -> Vector3:
     return (raw-_origin)*Vector3(_scale,1.,_scale)
 
-func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float) -> bool:
+func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float,cell:Dictionary={}) -> bool:
     _track=anim.get_meta("trajectory")
     var marks: Array=anim.get_meta("markers")
-    _first=int(marks[-2][1])
-    _last=int(marks[-1][1])
+    if not cell.is_empty():
+        _first=cell.first
+        _last=cell.limit
+    else:
+        # Multi-stage stunts still use their own last pair of contacts.
+        _first=int(marks[-2][1])
+        _last=int(marks[-1][1])
     push=_first/HZ
     touch=_last/HZ
     _along=(_track[_last]*Vector3(1,0,1)).normalized()
     _shape_run()
+    var measured:=terrain.plan(actor,self,anim,facing)
+    if measured!=TerrainFlip.PASS:return measured==TerrainFlip.SOLVED
     var axis:=facing*_along
     var home:=actor.global_position
     var reach:=_track[_last].dot(_along)
@@ -113,48 +109,69 @@ func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float) ->
     var lower:=_floor(actor,home+axis*reach)
     if lower<MIN_DROP:
         return true
-    if lower>MAX_DROP:
-        return false
-    var lip:=_edge(actor,axis,reach)
+    var free_exit:=anim.has_meta("obstacle_profile")
+    open_end=lower>MAX_DROP
+    if open_end and not free_exit:return false
+    var lip:float=actor.perception.rim_distance(axis,reach,MIN_DROP)
     # The round-off needs space for two real hand plants and a rebound.
     # Do not remove the support portion of a multi-contact skill.
     if marks.size()>2 and lip<_track[_first].dot(_along)+FOOT_INSET:
         return false
     var rear:=1.
     if _floor(actor,home-axis*rear)>=MIN_DROP:
-        rear=_edge(actor,-axis,rear)
+        rear=actor.perception.rim_distance(-axis,rear,MIN_DROP)
     _prepare_step(maxf(0.,lip-FOOT_INSET),maxf(0.,rear-FOOT_INSET))
-    drop=lower
+    drop=0. if open_end else lower
     var crest:=.0
     for i in range(_first,_last+1):
         crest=maxf(crest,_track[i].y)
     _speed=sqrt(2.*GRAVITY*maxf(.48,crest-_launch.y))
     _land=_track[_last]-_track[_first]+_launch
-    # Stop just above the measured plane. A sub-millimetre overlap would
-    # make the final floor probe start inside the ground on some ticks.
-    _land.y+=.001-drop
-    seconds=(_speed+sqrt(_speed*_speed+2.*GRAVITY*(_launch.y-_land.y)))/GRAVITY
-    # Keep moving away from the ledge throughout the extra descent. Clear
-    # the near rim with the whole capsule before going below launch level.
+    # Keep the horizontal velocity from the recorded flight. There is
+    # no sideways target search. A missing landing simply ends the turn
+    # at takeoff height and passes the current velocity to locomotion.
     var level_time:=(_speed+sqrt(_speed*_speed+2.*GRAVITY*_launch.y))/GRAVITY
     var span:=(_land-_launch).dot(_along)
+    seconds=(_speed+sqrt(_speed*_speed+2.*GRAVITY*(_launch.y+drop)))/GRAVITY
     var extra:=span*(seconds/level_time-1.)
     var required:=(lip+radius+.08-_launch.dot(_along))*seconds/level_time-span
-    if required>MAX_EXTENSION:
-        return false
-    _land+=_along*clampf(maxf(extra,required),0.,MAX_EXTENSION)
-    # A valid touchdown also needs room under both feet and the recovery step.
+    if free_exit:terrain.departure(actor)
+    if not open_end and required<=MAX_EXTENSION:
+        _land.y+=.001-drop
+        _land+=_along*clampf(maxf(extra,required),0.,MAX_EXTENSION)
+        if _supported(actor,home,axis):return true
+    if not free_exit:return false
+    open_end=true
+    drop=0.
+    seconds=level_time
+    _land=_track[_last]-_track[_first]+_launch
+    # Clear the lip by our own radius while turning. Never project
+    # sideways or steer towards any destination beyond the ledge.
+    _land+=_along*maxf(0.,lip+radius+.08-_land.dot(_along))
+    return true
+
+func _supported(actor:CharacterBody3D,home:Vector3,axis:Vector3) -> bool:
     var side:=Vector3.UP.cross(axis)*.20
     for point in [_land,sample((_track.size()-1)/HZ)]:
         var centre:=home+axis*_along.dot(point)
         for offset: Vector3 in [Vector3.ZERO,side,-side,axis*.18,-axis*.18]:
-            if absf(_floor(actor,centre+offset)-drop)>.035:
-                return false
+            if absf(_floor(actor,centre+offset)-drop)>.035:return false
     return true
+
+func exit_velocity() -> Vector3:
+    if seconds<=.0:
+        # A moving landing vanished after planning. Sample the last
+        # airborne frames, before the recorded standing recovery.
+        var v:=(_track[_last]-_track[_last-3])*(HZ/3.)
+        v.y=minf(v.y,-GRAVITY*(touch-push)*.5)
+        return v
+    var v:=(_land-_launch)/seconds
+    v.y=_speed-GRAVITY*seconds
+    return v
 
 func advance(at: float,dt: float) -> float:
     # Consume fractional ticks at both boundaries, including at 30 Hz.
-    if drop==0.:return at+dt
+    if drop==0. and not open_end:return at+dt
     if at<push:
         var step:=minf(push-at,dt)
         at+=step
@@ -171,7 +188,7 @@ func phase(at: float) -> float:
 
 func sample(at: float) -> Vector3:
     var raw:=MotionPath.sample(_track,at*HZ/(_track.size()-1))
-    if drop==0.:return raw
+    if (drop==0. and not open_end) or terrain.active:return raw
     if at<=push:
         return _step(raw)
     if at>=touch:
@@ -187,13 +204,14 @@ func sweep(box: AABB,interval: int) -> AABB:
     # Translate both ends and their midpoint. The lower floor is valid support.
     var first:=interval*3
     var last:=mini(first+3,_track.size()-1)
-    if last<=roundi(entry*HZ):
+    if (open_end and first>=_last) or last<=roundi(entry*HZ):
         return AABB()
     var bounds:=AABB()
     for i in range(maxi(first,roundi(entry*HZ)),last+1):
         var delta:=sample(i/HZ)-_baked[i]
         var moved:=AABB(box.position+delta,box.size)
         bounds=bounds.merge(moved) if bounds.has_volume() else moved
+    if terrain.active:return bounds
     var floor_y:=-drop+.028
     if bounds.position.y<floor_y:
         bounds.size.y-=floor_y-bounds.position.y

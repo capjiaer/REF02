@@ -18,6 +18,7 @@ var active:=false
 var recovering:=false
 var _retreat:=Vector3.ZERO
 var wall:Node3D
+var contacts:Dictionary={}
 var box:AABB
 var normal:=Vector3.ZERO
 var along:=Vector3.ZERO
@@ -36,6 +37,7 @@ func clear() -> void:
     recovering=false
     _retreat=Vector3.ZERO
     wall=null
+    contacts.clear()
     _tread=PackedVector3Array()
     _cool=0.
     _lead=0.
@@ -47,8 +49,7 @@ func cool(dt:float) -> void:
 
 func _ray(a,offset:Vector3,length:Vector3) -> Dictionary:
     var p:Vector3=a.global_position+offset
-    var query:=PhysicsRayQueryParameters3D.create(p,p+length,a.collision_mask,[a.get_rid()])
-    return a.get_world_3d().direct_space_state.intersect_ray(query)
+    return a.perception.ray(p,p+length)
 
 func _measure(a,hit:Dictionary,group:StringName) -> bool:
     if hit.is_empty() or not hit.collider.is_in_group(group) or hit.collider not in a._panels:
@@ -57,6 +58,7 @@ func _measure(a,hit:Dictionary,group:StringName) -> bool:
     if absf(n.y)>.01:
         return false
     wall=hit.collider
+    contacts={[hit.rid,hit.shape]:wall}
     box=a._panels[wall]
     normal=n
     if absf(a.global_position.y-box.position.y)>.045:
@@ -72,13 +74,9 @@ func _measure(a,hit:Dictionary,group:StringName) -> bool:
     return n.z>.999 and a._facing.dot(along)>.88 and absf(a.global_position.x-box.get_center().x)<box.size.x*.5-.72
 
 func _space(a,p:Vector3) -> bool:
-    var q:=PhysicsShapeQueryParameters3D.new()
-    a._probe.height=a.fit.standing(a.HEIGHT)-.034
-    q.shape=a._probe
-    q.transform=Transform3D(Basis.IDENTITY,p+Vector3.UP*(a.fit.standing(a.HEIGHT)*.5+.012))
-    q.collision_mask=a.collision_mask
-    q.exclude=[a.get_rid(),wall.get_rid()]
-    return a.get_world_3d().direct_space_state.intersect_shape(q,1).is_empty()
+    var height:float=a.fit.standing(a.HEIGHT)
+    return a.perception.capsule_clear(p+Vector3.UP*(height*.5+.012),
+            (a.RADIUS-.008)*a.fit.ratio,height-.034,contacts)
 
 func _step_ready(a) -> bool:
     if absf(box.size.y-.50)>.002 or box.size.z<2.3:
@@ -172,6 +170,7 @@ func air_grab(a,hit:Dictionary) -> bool:
     if stand<.24 or stand>1.24 or a.position.y>target.end.y-1.86*a.body_scale:return false
     normal=Vector3.BACK
     wall=hit.collider
+    contacts={[hit.rid,hit.shape]:wall}
     box=target
     _base=a.position
     _base.z=box.end.z+CLIMB_GAP*a.body_scale
@@ -231,30 +230,40 @@ func _detach(a,v:Vector3,land:=false) -> void:
     a._finish_action()
     a._next_window=0.
     a._key=0
-    a.velocity=v
     a._launch_plane=box.position.y
     if land:
-        a.velocity.y=-.36
-        a.move_and_slide()
+        a.motor.settle()
         a._air_time=0.
         if a.is_on_floor():
+            a.velocity=v.slide(Vector3.UP)
             return
+    a.velocity=v
     recovering=true
     a._air_time=.11
     a._bridge.capture(a._anim,.145,false)
     a._play(a.JUMP[1],"离墙下落",.12)
     # move_and_collide does not refresh the stored floor flag. Let the
     # next input see the actual takeoff, even at a coarse physics rate.
-    a.move_and_slide()
+    a.motor.slide()
 
 func align_surface(a,dt:float) -> void:
     # Evaluate the skinned finger, knuckle, knee and shoe support *after*
     # mixing clips. Two clear end poses can still intersect in between.
-    var crossing:bool=a.surfaces.active and a.surfaces._from_wall and a._bridge.busy()
-    if not active and not crossing and _retreat==Vector3.ZERO:
+    var crossing:bool=a.surfaces.grip.letting_go or (a.surfaces.active and a.surfaces._from_wall and a._bridge.busy())
+    var taking_off:bool=a._flight!=null and a._flight.terrain.active and a._flight.phase(a._elapsed)<.36
+    var approaching:bool=taking_off and (a._flight.terrain.hurdle.active or not a._flight.terrain.rear_hit.is_empty())
+    if not active and not crossing and not approaching and _retreat==Vector3.ZERO:
         return
     var delta:=Vector3.ZERO
-    if crossing:
+    if approaching:
+        var route=a._flight.terrain
+        var obstacle=route.hurdle
+        var hit:Dictionary=obstacle.contact if obstacle.active else route.rear_hit
+        var away:Vector3=hit.normal
+        var edge:Vector3=hit.position
+        edge.y=a._start.y+(obstacle.rise if obstacle.active else route._behind_top)
+        delta=away*a._sole.clear_edge(away,edge+_retreat,.022)
+    elif crossing:
         var n:Vector3=a.surfaces.terrain.normal
         delta=n*a._sole.clear_edge(n,a.surfaces.terrain.top+_retreat)
     elif active and a._action!=STEP:
@@ -291,7 +300,7 @@ func _climb(a,dt:float,x:int,z:int) -> void:
     if z>0 and goal.y<=box.position.y+.047:
         _switch(a,LET_GO)
         return
-    a.move_and_collide(goal-old)
+    a.motor.move(goal-old)
     var delta:Vector3=a.global_position-old
     var move:=CLING
     if absf(delta.x)>.0001 or absf(delta.y)>.0001:
@@ -324,7 +333,7 @@ func _run(a,dt:float) -> void:
         return
     var distance:float=(a.global_position-Vector3(hit.position)).dot(normal)
     speed+=normal*clampf((RUN_GAP*a.body_scale-distance)*12.,-2.4,2.4)
-    if a.move_and_collide(speed*dt):
+    if a.motor.move(speed*dt):
         _detach(a,normal*.8+Vector3.DOWN)
 
 func tick(a,dt:float,x:int,z:int) -> void:
@@ -334,7 +343,7 @@ func tick(a,dt:float,x:int,z:int) -> void:
     if _approach>0.:
         _approach=maxf(0.,_approach-dt)
         var dest:=_begin.lerp(_base,1.-_approach/_lead)
-        if a.move_and_collide(dest-a.global_position):
+        if a.motor.move(dest-a.global_position):
             _detach(a,Vector3.ZERO,true)
             return
         if _approach<=0.:
@@ -349,7 +358,7 @@ func tick(a,dt:float,x:int,z:int) -> void:
     if key==GRAB:
         var dest:=_base+Vector3.UP*.09*smoothstep(.24,.74,t)
         if _airborne_grip and _lead>0.:dest=_begin.lerp(dest,smoothstep(0.,_lead,a._elapsed))
-        if a.move_and_collide(dest-a.global_position):
+        if a.motor.move(dest-a.global_position):
             _detach(a,Vector3.DOWN)
         elif t>=1.:
             _switch(a,CLING)
@@ -357,23 +366,22 @@ func tick(a,dt:float,x:int,z:int) -> void:
         var destination:Vector3=a._start+normal*(.29*smoothstep(.31,1.,t))
         var drop:float=maxf(0.,a._elapsed-.10)
         destination.y=maxf(box.position.y+.003,a._start.y-.5*a.GRAVITY*drop*drop)
-        a.move_and_collide(destination-a.global_position)
+        a.motor.move(destination-a.global_position)
         if t>=1.:
             _detach(a,normal*1.15+Vector3.DOWN*(drop*a.GRAVITY),destination.y<box.position.y+.018)
     elif key==STEP:
         var offset:=MotionPath.sample(_tread,t)
         var position:=_base+along*offset.z+Vector3.UP*offset.y
-        if not _space(a,position):
+        if not a.motor.transfer(position,contacts):
             _detach(a,Vector3.DOWN)
             return
-        a.global_position=position
         if t>=1.:
             _detach(a,along*1.62 if a._held.dot(along)>.5 else Vector3.ZERO,true)
     elif key in RUN:
         _run(a,dt)
     elif key in KICK:
         _fall.y-=a.GRAVITY*dt
-        if a.move_and_collide(_fall*dt):
+        if a.motor.move(_fall*dt):
             _detach(a,Vector3.DOWN)
         elif t>=1.:
             _detach(a,_fall)

@@ -1,4 +1,9 @@
-param([ValidateSet('play','studio','company','office','mix','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions')][string] $Mode='play')
+param([ValidateSet('play','studio','company','office','mix','cells','test-cells','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions','terrain','jumps','sweep')][string] $Mode='play',
+      [int]$Seed=42013, [ValidateRange(1,10000)][int]$Rounds=6,
+      [ValidateSet(30,60,120)][int]$Rate=60, [ValidateSet('all','dragonkin','woman','man')][string]$Body='all',
+      [ValidateSet(0,120,135,150,165,180)][int]$Cm=0,
+      [ValidateRange(0,20)][int]$Station=0,
+      [ValidateSet('all','bar','bench','grade','shelf','roof','late','cliff','vanish','join')][string]$Case='all')
 $ErrorActionPreference='Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'godot'
@@ -27,7 +32,7 @@ if ($Mode -ne 'actions') {
     $godot = Find-MotionTool 'godot.exe' 'Godot Engine\godot.windows.opt.tools.64.exe' $env:GODOT_EXE
 }
 $verify = $Mode -in @('test','build','motions')
-if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
+if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','sweep','test-cells','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
     New-Item -ItemType Directory -Path $logs -Force | Out-Null
 }
 if ($verify -or $Mode -in @('views','actions')) {
@@ -57,22 +62,61 @@ if ($Mode -in @('build','motions')) {
 if ($verify -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
     Invoke-LabGodot 'import' @('--import')
 }
+function Invoke-CellConfigurationChecks {
+    Invoke-LabGodot 'cell-spec' @('--script','../tests/std_cell_spec.gd','--quit-after','180') 'STD_CELL .*errors=0'
+    Invoke-LabGodot 'cell-menu' @('--script','../tests/std_cell_menu.gd','--quit-after','600','--','--office') 'CELL_MENU .*errors=0'
+}
+function Invoke-CellConnections([string]$hz) {
+    Invoke-LabGodot "cells-$hz" @('--script','../tests/std_cells.gd','--quit-after','900','--',$hz,'--office') '(?s)CELL_ABUT .*errors=0.*OFFICE_OK'
+    Invoke-LabGodot "cell-sources-$hz" @('--script','../tests/std_cell_sources.gd','--quit-after','900','--',$hz,'--office') '(?s)CELL_SOURCES .*errors=0.*OFFICE_OK'
+}
+if ($Mode -eq 'test-cells') {
+    Invoke-CellConfigurationChecks
+    Invoke-CellConnections $Rate
+    Write-Host 'CELL_CHECKS_OK'
+    return
+}
+if ($Mode -eq 'sweep') {
+    $options = @('--script','../tests/terrain_sweep.gd','--quit-after','900','--',"$Rate",'--office',"--seed=$Seed","--rounds=$Rounds")
+    if ($Body -ne 'all') { $options += "--body=$($Body.ToLowerInvariant())" }
+    if ($Cm) { $options += "--cm=$Cm" }
+    if ($Case -ne 'all') { $options += "--case=$($Case.ToLowerInvariant())" }
+    Invoke-LabGodot "replay-$Rate" $options '(?s)TERRAIN_RESULTS .*errors=0.*OFFICE_OK'
+    return
+}
 if ($verify) {
     foreach ($suite in @('smoke','optical','studio','review','company','preview')) {
         Invoke-LabGodot $suite @('--script',"../tests/$suite.gd",'--quit-after','600') ($suite.ToUpperInvariant() + '_OK')
     }
+    Invoke-CellConfigurationChecks
     Invoke-LabGodot 'preview-sizes' @('--script','../tests/preview.gd','--quit-after','900','--','--office','sizes') 'PREVIEW_SIZES_OK'
     foreach ($hz in @('30','60','120')) {
         Invoke-LabGodot "choices-$hz" @('--script','../tests/choices.gd','--quit-after','900','--',$hz) 'CHOICES_OK'
         Invoke-LabGodot "office-response-$hz" @('--script','../tests/choices.gd','--quit-after','900','--',$hz,'--office') 'CHOICES_OK'
+        Invoke-CellConnections $hz
         Invoke-LabGodot "links-$hz" @('--script','../tests/links.gd','--quit-after','900','--',$hz,'--office') 'LINKS_OK'
         Invoke-LabGodot "support-$hz" @('--script','../tests/support.gd','--quit-after','900','--',$hz,'--office') 'SUPPORT_OK'
+        Invoke-LabGodot "entries-$hz" @('--script','../tests/flip_entries.gd','--quit-after','900','--',$hz,'--office') 'ENTRY_OK'
         Invoke-LabGodot "wall-jumps-$hz" @('--script','../tests/wall_jumps.gd','--quit-after','900','--',$hz,'--office') 'WALL_INPUT_OK'
         Invoke-LabGodot "air-transfers-$hz" @('--script','../tests/air_transfers.gd','--quit-after','900','--',$hz,'--office') 'AIR_TRANSFER_OK'
+        $airArgs = @('--script','../tests/air_flips.gd','--quit-after','900','--',$hz,'--office')
+        if ($hz -eq '120') { $airArgs += 'skin' }
+        Invoke-LabGodot "air-flips-$hz" $airArgs '(?s)AIR_PATH .*errors=0.*OFFICE_OK'
         $courtArgs = @('--script','../tests/office.gd','--quit-after','900','--',$hz,'--office')
         if ($hz -eq '120') { $courtArgs += 'skin' }
         Invoke-LabGodot "office-$hz" $courtArgs 'OFFICE_OK'
         Invoke-LabGodot "sizes-$hz" ($courtArgs + @('sizes')) 'OFFICE_OK'
+        $stairArgs = @('--script','../tests/stair_jumps.gd','--quit-after','900','--',$hz,'--office')
+        if ($hz -eq '120') { $stairArgs += 'skin' }
+        Invoke-LabGodot "stairs-$hz" $stairArgs '(?s)STAIR_RESULT .*errors=0.*OFFICE_OK'
+        $flipArgs = @('--script','../tests/flip_routes.gd','--quit-after','900','--',$hz,'--office')
+        if ($hz -eq '120') { $flipArgs += 'skin' }
+        Invoke-LabGodot "flips-$hz" $flipArgs '(?s)FLIP_TERRAIN .*errors=0.*OFFICE_OK'
+        $edgeArgs = @('--script','../tests/edge_flips.gd','--quit-after','900','--',$hz,'--office')
+        if ($hz -eq '120') { $edgeArgs += 'skin' }
+        Invoke-LabGodot "edges-$hz" $edgeArgs '(?s)SIDE_EDGE .*errors=0.*OFFICE_OK'
+        Invoke-LabGodot "framework-$hz" @('--script','../tests/movement_framework.gd','--quit-after','900','--',$hz,'--office') '(?s)MOVEMENT_CONTRACT .*errors=0.*OFFICE_OK'
+        Invoke-LabGodot "terrain-$hz" @('--script','../tests/terrain_sweep.gd','--quit-after','900','--',$hz,'--office','--rounds=6') '(?s)TERRAIN_RESULTS .*errors=0.*OFFICE_OK'
         $pairArgs = @('--script','../tests/sequences.gd','--quit-after','900','--',$hz,'--office')
         Invoke-LabGodot "combinations-$hz" $pairArgs 'SEQUENCES_OK'
         Invoke-LabGodot "sized-pairs-$hz" ($pairArgs + @('sizes')) 'SEQUENCES_OK'
@@ -84,6 +128,8 @@ if ($verify) {
     Invoke-LabGodot 'wall_surface' @('--script','../tests/wall_surface.gd','--quit-after','600') 'COURSE_OK'
     Invoke-LabBlender 'tests\office_surface.py'
     Invoke-LabBlender 'tests\office_surface.py' @('sizes')
+    Invoke-LabBlender 'tests\office_surface.py' @('stairs')
+    Invoke-LabBlender 'tests\flip_surface.py'
     Invoke-LabBlender 'tests\ref_surface.py'
     Invoke-LabBlender 'tests\check_surface.py'
     if ($Mode -eq 'test') { Invoke-LabBlender 'tools\height_report.py' }
@@ -99,8 +145,8 @@ if ($verify) {
 } elseif ($Mode -eq 'views') {
     & (Join-Path $PSScriptRoot 'views.ps1') -Godot $godot -Project $project
     Invoke-LabBlender 'tools\references.py'
-} elseif ($Mode -in @('film','stunts','compare','sprints','heights')) {
-    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights')
+} elseif ($Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps')) {
+    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights') -Terrain:($Mode -eq 'terrain') -Jumps:($Mode -eq 'jumps')
 } elseif ($Mode -eq 'editor') {
     Start-Process -FilePath $godot -WorkingDirectory $project -ArgumentList '--editor --path .' -WindowStyle Normal
 } elseif ($Mode -eq 'company') {
@@ -110,7 +156,11 @@ if ($verify) {
 } else {
     $playArgs = '--path .'
     if ($env:REF02_COMPATIBILITY -eq '1') { $playArgs += ' --rendering-method gl_compatibility' }
-    if ($Mode -eq 'office') { $playArgs += ' -- --office' }
+    if ($Mode -eq 'office') {
+        $playArgs += ' -- --office'
+        if ($Station -gt 0) { $playArgs += " --station=$Station" }
+    }
     if ($Mode -eq 'mix') { $playArgs += ' -- --moves' }
+    if ($Mode -eq 'cells') { $playArgs += ' -- --office --cells' }
     Start-Process -FilePath $godot -WorkingDirectory $project -ArgumentList $playArgs -WindowStyle Normal
 }

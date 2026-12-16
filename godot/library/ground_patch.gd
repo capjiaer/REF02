@@ -16,15 +16,11 @@ static func supported(actor: CharacterBody3D, at: Vector3, facing: Vector3, scal
     var side:=across*.19*scale
     var along:=facing*.215*scale
     var span:=.045 if flat else TOLERANCE*scale
-    var state:=actor.get_world_3d().direct_space_state
-    var ray:=PhysicsRayQueryParameters3D.create(at,at,actor.collision_mask,[actor.get_rid()])
     var low:=INF
     var high:=-INF
     for shift: Vector3 in [Vector3.ZERO,side,-side,along,-along]:
-        ray.from=at+shift+Vector3.UP*(span+.025)
-        ray.to=at+shift-Vector3.UP*(span+.025)
-        var hit:=state.intersect_ray(ray)
-        if hit.is_empty() or hit.normal.y<MIN_UP or not safe_surface(hit.collider):
+        var hit:Dictionary=actor.perception.ground(at+shift,span+.025,span+.025,MIN_UP)
+        if hit.is_empty() or not safe_surface(hit.collider):
             return false
         var y:float=hit.position.y
         if absf(y-at.y)>span:
@@ -32,6 +28,30 @@ static func supported(actor: CharacterBody3D, at: Vector3, facing: Vector3, scal
         low=minf(low,y)
         high=maxf(high,y)
     return high-low<=span
+
+# A moving landing can plant the leading foot while the trailing foot
+# is still over the lip. Compare to the local grade, not a level plane.
+static func moving_landing(actor:CharacterBody3D,at:Vector3,facing:Vector3,travel:Vector3,scale:float) -> Dictionary:
+    # A sweep already found a walkable contact. Check under the sole,
+    # including heel and toe, without changing the position of the body.
+    var tip:=travel.normalized()*.075*scale
+    for offset:Vector3 in [Vector3.ZERO,tip,-tip]:
+        var mid:Dictionary=actor.perception.ground(at+offset,.06,.075,MIN_UP)
+        if mid.is_empty() or not safe_surface(mid.collider):continue
+        if stance(actor,mid,facing,scale):return mid
+    return {}
+
+static func stance(actor:CharacterBody3D,mid:Dictionary,facing:Vector3,scale:float) -> bool:
+    var side:=Vector3.UP.cross(facing)*.19*scale
+    var ahead:=facing*.215*scale
+    var support:=0
+    for offset:Vector3 in [side,-side,ahead,-ahead]:
+        var pos:Vector3=mid.position+offset
+        var hit:Dictionary=actor.perception.ground(pos,.16,.16,MIN_UP)
+        if hit.is_empty() or not safe_surface(hit.collider):continue
+        var slope:=maxf(absf(offset.dot(mid.normal))/mid.normal.y,absf(offset.dot(hit.normal))/hit.normal.y)
+        if absf(hit.position.y-pos.y)<=slope+.026:support+=1
+    return support>=3
 
 static func grounded_path(actor: CharacterBody3D,clip: Animation,facing: Vector3,scale: float) -> bool:
     var axis:=Basis(Vector3.UP,atan2(facing.x,facing.z))

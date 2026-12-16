@@ -25,6 +25,12 @@ BOXES = {'vault':[BAR], 'top':[BAR], 'climb':[WALL], 'catch':[WALL],
 
 
 SIZES=(120,135,150,165,180)
+RAMP_STAIRS=BOXES['rise11']+[
+    ((9.05+2*j,0.,-10.5),(10.95+2*j,.42*(3-j),-6.5)) for j in range(3)]
+TREADS={f't{cm}_{route}_{gait}':STEPS if route=='high' else RAMP_STAIRS
+        for cm in SIZES for route in ('stairs','last','high','side') for gait in ('walk','sprint')}
+TREADS.update({f't{cm}_series':STEPS+[WALL] for cm in SIZES})
+TREADS.update({f't{cm}_edge':RAMP_STAIRS for cm in SIZES})
 DIMENSIONS={f'h{cm}_{name}':boxes for cm in SIZES
             for name,boxes in {'wall':[WALL],'angle':[WALL],'bar':[BAR],
                                'run':[],'duck':HIGH,'crawl':LOW,
@@ -74,36 +80,35 @@ def support_result(label, limb, samples):
                 span_mm=round(float(span),3))
 
 
-def evaluate(model, name, stride=1):
-    info, frames=model.capture('court_'+name)
-    use=np.isin(model.parts, ['Mannequin','Eyes','Horns','Wings'])
+def visible_surface(model, info, frames, boxes, stride=1, *, knees=False, sample=None, surface=None, primary=False):
+    """Skin the visible vertices once, for clearance and any load/contact tests."""
+    use=(model.parts=='Mannequin' if primary else
+         np.isin(model.parts,['Mannequin','Eyes','Horns','Wings']))
     joint, part = model.joint[use], model.parts[use]
-    lane = name[5:] if name in DIMENSIONS else name
-    support = support_window(info, lane, model.arms[use], joint) if stride == 1 else None
-    samples = []
     score=999.
     worst=None
     # Keep exactly the visible layout from this suite. The optional tail
     # has an independent contact suite and is hidden in the office preset.
-    visible_names=[n if not n.startswith('tail_') else 'hidden' for n in model.names]
+    hidden=('tail_','wing_','horn_') if primary else ('tail_',)
+    visible_names=[n if not n.startswith(hidden) else 'hidden' for n in model.names]
     ratio=info.get('ratio',1.)
-    if name in DIMENSIONS:
-        assert abs(info['height']-int(name[1:4])*.01)<.0001
     angles=frames[:,:,:3].copy()/ratio
-    turns=measure_turn(visible_names,angles,[])
+    extra=('thigh_l','thigh_r','calf_l','calf_r') if knees else ()
+    turns=measure_turn(visible_names,angles,[],extra)
     for i in range(0,len(frames),16*stride):
-        xyz=model.skin(frames[i:i+16*stride:stride])[:,use]
-        if support:
-            limb, selected, window, target = support
-            for j, points in enumerate(xyz):
-                if i+j in window:
-                    samples.append(sample_support(points[selected], target))
+        skin=model.skin(frames[i:i+16*stride:stride])
+        xyz=skin[:,use]
+        if sample:
+            for j, pose in enumerate(skin):
+                sample(i+j*stride, pose)
         closest=xyz[:,:,1].copy()
-        for low,high in (DIMENSIONS[name] if name in DIMENSIONS else BOXES[name]):
+        for low,high in boxes:
             gap=np.maximum(low[0]-xyz[:,:,0],xyz[:,:,0]-high[0])
             for d in (1,2):
                 gap=np.maximum(gap,np.maximum(low[d]-xyz[:,:,d],xyz[:,:,d]-high[d]))
             np.minimum(closest,gap,out=closest)
+        if surface:
+            np.minimum(closest,surface(xyz),out=closest)
         minimum=float(closest.min())
         if minimum<score:
             f,v=np.unravel_index(closest.argmin(),closest.shape)
@@ -111,6 +116,23 @@ def evaluate(model, name, stride=1):
             clip=next(c for at,c in reversed(info['events']) if at<=t)
             worst=[round(minimum*1000.,2),t,str(part[v]),str(joint[v]),clip]
             score=minimum
+    return worst,turns
+
+
+def evaluate(model, name, stride=1):
+    info, frames=model.capture('court_'+name)
+    boxes = TREADS if name in TREADS else DIMENSIONS if name in DIMENSIONS else BOXES
+    lane = name[5:] if boxes is not BOXES else name
+    support = support_window(info, lane, model.arms, model.joint) if stride == 1 else None
+    samples = []
+    if boxes is not BOXES:
+        assert abs(info['height']-int(name[1:4])*.01)<.0001
+    def sample(frame, pose):
+        limb, selected, window, target = support
+        if frame in window:
+            samples.append(sample_support(pose[selected], target))
+    worst,turns=visible_surface(model,info,frames,boxes[name],stride,
+                                knees=boxes is TREADS,sample=sample if support else None)
     print('OFFICE_SKIN',model.id,name,len(frames),worst,turns,flush=True)
     row = dict(profile=model.id,station=name,frames=len(frames),minimum=worst,turn=turns)
     if support:
@@ -124,7 +146,7 @@ def main(stride=1, ids=('dragonkin','woman','man'), names=BOXES):
         model=Imported(key)
         for name in names:rows.append(evaluate(model,name,stride))
     if stride==1:
-        report='height_skin' if names is DIMENSIONS else 'office_skin'
+        report='stair_skin' if names is TREADS else 'height_skin' if names is DIMENSIONS else 'office_skin'
         (DIRECTORY/(report+'.json')).write_text(json.dumps(rows,indent=2,ensure_ascii=False)+'\n',encoding='utf8')
     bad=[r for r in rows if not r['minimum'] or r['minimum'][0]<-3.0 or r['turn'][0]>50.]
     if bad:
@@ -139,4 +161,4 @@ def main(stride=1, ids=('dragonkin','woman','man'), names=BOXES):
 
 
 if __name__=='__main__':
-    main(names=DIMENSIONS if 'sizes' in sys.argv else BOXES)
+    main(names=TREADS if 'stairs' in sys.argv else DIMENSIONS if 'sizes' in sys.argv else BOXES)

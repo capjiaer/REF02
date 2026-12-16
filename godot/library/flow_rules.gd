@@ -38,7 +38,7 @@ static func moving_exit(a,phase:float) -> bool:
     if phase<RECOVERY[a._action]:return false
     # No early exits over an exposed edge or down a drop.
     var here:Vector3= a.global_position
-    var contact:Dictionary=a._floor_ray(here+Vector3.UP*.12,here-Vector3.UP*.065)
+    var contact:Dictionary=a.perception.ray(here+Vector3.UP*.12,here-Vector3.UP*.065)
     return not contact.is_empty() and contact.normal.y>.82 and absf(here.y-contact.position.y)<.035
 
 static func landing_request(a,code:int,dt:float) -> float:
@@ -50,7 +50,7 @@ static func landing_request(a,code:int,dt:float) -> float:
     var gravity:float=a.jump_gravity()
     var offset:=Vector3(a.velocity.x,0.,a.velocity.z)*horizon
     var p:Vector3=a.global_position+offset
-    var ray:Dictionary=a._floor_ray(p+Vector3.UP*.1,p-Vector3.UP*(absf(a.velocity.y)*horizon+.5*gravity*horizon*horizon+.12))
+    var ray:Dictionary=a.perception.ray(p+Vector3.UP*.1,p-Vector3.UP*(absf(a.velocity.y)*horizon+.5*gravity*horizon*horizon+.12))
     if ray.is_empty() or ray.normal.y<.77:return 0.
     var left:float=maxf(0.,p.y-ray.position.y)
     var t:float=(sqrt(a.velocity.y*a.velocity.y+2.*gravity*left)+a.velocity.y)/gravity

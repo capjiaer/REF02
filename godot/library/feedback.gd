@@ -30,9 +30,10 @@ func describe(scene) -> Dictionary:
     var record:={
         "schema":1, "view":state, "tail_visible":scene.Avatar.with_tail and profile=="dragonkin" and not (studio.active and studio.measuring and studio._hide_parts), "profile":profile, "skeleton_visible":scene.view!=0,
         "motion_choices":actor.choices.selected.duplicate(),
-        "height_m":actor.fit.height, "source_height_m":actor.fit.native, "collision_height_m":actor._capsule.height,
+        "height_m":actor.fit.height, "source_height_m":actor.fit.native, "collision_height_m":sample.get("collision_height",actor._capsule.height),
         "course":"REF02" if actor.office else "lab",
-        "entry":actor.ref_links.last_entry.duplicate(), "exit":actor.ref_links.last_exit.duplicate(),
+        "entry":sample.get("entry",actor.ref_links.last_entry).duplicate(),
+        "exit":sample.get("exit",actor.ref_links.last_exit).duplicate(),
         "body_sha256":anim.get_animation_library(&"").get_meta("body_sha256"),
         "catalog_sha256":anim.get_animation_library(&"").get_meta("catalog_sha256"),
         "motion_code":anim.get_animation(key).get_meta("code","") if key else "",
@@ -52,7 +53,11 @@ func describe(scene) -> Dictionary:
             record.merge({"selected":studio.selected,"timeline_seconds":studio.at,
                 "timeline_frame_60hz":roundi(studio.at*60.),"obstacle_visible":studio._show_feature})
     else:
-        record.merge({"action":sample.get("action",actor.action_label),
+        var flip:Dictionary=actor.recent.last_flip()
+        if not flip.is_empty():record.last_flip=flip
+        if actor.office:record.station=actor.station
+        record.merge({"movement":actor.recent.movement().duplicate(),
+            "action":sample.get("action",actor.action_label),
             "speed_mps":sample.get("speed",actor.speed_mps),"seconds_before_pause":actor.recent.age(),
             "facing_mode":sample.get("facing_mode",actor.footwork.enabled),
             "controller_xyz_m":_array(sample.get("origin",actor.global_position))})

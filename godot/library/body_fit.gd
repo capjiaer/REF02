@@ -18,7 +18,6 @@ func apply(a,meters:float) -> void:
     ratio=height/native
     a.body_scale=height/sizing.reference_height
     a._model.scale=Vector3.ONE*ratio
-    a._probe.radius=(a.RADIUS-.008)*ratio
     a._set_height(a._pose)
     var library:AnimationLibrary=a._anim.get_animation_library(&"")
     a._reach=library.get_meta("reach").duplicate()
@@ -41,15 +40,9 @@ func set_at_rest(a,meters:float) -> bool:
     var old:=override_m
     var factor:float=(meters if meters>0. else native)/native
     # Check before enlarging, including a lintel just above the head.
-    var shape:=CapsuleShape3D.new()
-    shape.radius=a.RADIUS*factor
-    shape.height=standing(a.HEIGHT,meters)-.025
-    var q:=PhysicsShapeQueryParameters3D.new()
-    q.transform=Transform3D(Basis.IDENTITY,a.global_position+Vector3.UP*(shape.height*.5+.025))
-    q.shape=shape
-    q.collision_mask=a.collision_mask
-    q.exclude=[a.get_rid()]
-    if not a.get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():return false
+    var h:=standing(a.HEIGHT,meters)-.025
+    var centre:Vector3=a.global_position+Vector3.UP*(h*.5+.025)
+    if not a.perception.capsule_clear(centre,a.RADIUS*factor,h):return false
     if is_equal_approx(old,meters):return true
     apply(a,meters)
     a.recent.reset(a._anim.get_parent() as Skeleton3D)

@@ -30,11 +30,12 @@ func expect(ok:bool,why:String):
     if errors<18:push_error("%s %s station=%s %s %s | %s | %s"%( [id,label,a.station,why,a.position,seen.keys(),a.surfaces.failed_at] ))
     errors+=1
 
-func key(code:int):
+func key(code:int,shift:=false):
     for press in [true,false]:
         var event:=InputEventKey.new()
         event.keycode=code
         event.physical_keycode=code
+        event.shift_pressed=shift
         event.pressed=press
         root.push_input(event,true)
 
@@ -77,6 +78,9 @@ func start(lane:int,episode:String,record:=true):
     hold(.08)
     seen.clear()
     if not save or not record:return
+    capture(episode)
+
+func capture(episode:String):
     info={"name":"court_"+episode,"hz":hz,"frames":0,"ratio":a.fit.ratio,"height":a.fit.height,"clips":{},"events":[],"pressure":[]}
     out=FileAccess.open(folder+"/"+id+"."+info.name+".bin",FileAccess.WRITE)
 
@@ -195,9 +199,11 @@ func sizes():
 
 func real_course():
     a.choices.company()
-    for lane in range(1,18):
-        var code:int=KEY_0+lane if lane<=9 else a.Office.KEYS.find_key(lane)
-        key(code)
+    for lane in range(1,a.Office.ORIGINS.size()+1):
+        var shifted:bool=a.Office.SHIFT_KEYS.values().has(lane)
+        var keys:Dictionary=a.Office.SHIFT_KEYS if shifted else a.Office.KEYS
+        var code:int=KEY_0+lane if lane<=9 else keys.find_key(lane)
+        key(code,shifted)
         expect(a.station==lane and a.global_position.is_equal_approx(a.Office.ORIGINS[lane-1]),"出生点错误")
         key(KEY_0)
         expect(a.station==lane,"重试")
@@ -266,7 +272,7 @@ func real_course():
         expect(("ref_049" if left else "ref_050") in seen and ("ref_051" if left else "ref_052") in seen and a.is_on_floor(),"踏墙跳出")
     start(10,"stairs",false)
     hold(5.4,-1)
-    expect(a.position.y>1.22 and "jump_air" not in seen and a.surfaces.stairs.count>=3,"连续上楼梯")
+    expect(absf(a.position.y-1.60)<.025 and "jump_air" not in seen and a.surfaces.stairs.count==4,"连续走上坡顶")
     platforms()
     stop()
 

@@ -70,6 +70,7 @@ def bake(body,path,verify=False):
     actions={}
     paths={}
     clearance={}
+    detail_mm={}
     import obstacle_profile
     transfers={}
     reach={}
@@ -100,6 +101,8 @@ def bake(body,path,verify=False):
             elif name=='ref_062':
                 support=np.flatnonzero(np.isin(surface.joint,('foot_r','ball_r','ball_leaf_r')))
             transfers[name]=obstacle_profile.profile(surface.part,(surface.skin(p) for p in poses),support)
+            if name=='ref_064':
+                transfers[name]['grip_mm']=obstacle_profile.grip_anchors(surface,poses)
         assert len(poses)==frames, (name,len(poses),frames)
         surface.extend_reach(reach,name,poses)
         if verify:
@@ -108,7 +111,7 @@ def bake(body,path,verify=False):
         actions[name]['check_space']=('flip' in name or name.endswith('roll') or name in ('step_left','step_right')
                                      or group=='特技' or ref02.has_clearance(name))
         if actions[name]['check_space']:
-            clearance[name]=surface.clearance(poses)
+            clearance[name],detail_mm[name]=surface.clearance(poses)
         if hasattr(poses[0],'travel'):
             paths[name] = [[round(v,6) for v in p.travel] for p in poses]
         channel('pelvis','translation',[list(rest['root'].inverted() @ p.hip) for p in poses])
@@ -138,6 +141,7 @@ def bake(body,path,verify=False):
     (meta.parent/(body.key+'.paths.json')).write_text(json.dumps(paths)+'\n',encoding='utf-8')
     assert set(reach)=={'ground','leap','vertical','prone','reverse',*CYCLES}
     contact={'profile':body.key,'body_sha256':digest,
-             'support':surface.contact_profile(),'clearance':clearance,'reach':reach,'transfers':transfers}
+             'support':surface.contact_profile(),'clearance':clearance,'clearance_detail_mm':detail_mm,
+             'reach':reach,'transfers':transfers}
     (meta.parent/(body.key+'.support.json')).write_text(json.dumps(contact,separators=(',',':'))+'\n',encoding='utf-8')
     print('BAKED',body.key,len(actions),'takes',flush=True)

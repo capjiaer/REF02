@@ -73,6 +73,19 @@ func extract(id: String, source: String, human: bool) -> bool:
                     var high := Vector3(row[3],row[4],row[5])
                     volumes.append(AABB(low,high-low))
                 anim.set_meta("clearance",volumes)
+                # The older packs only supplied whole-body intervals.
+                if contact.has("clearance_detail_mm"):
+                    var detail:Array[AABB]=[]
+                    var rows:Array=contact.clearance_detail_mm.get(name,[])
+                    if rows.is_empty() or rows.size()!=5*volumes.size():
+                        push_error("身体分区数量与动作长度不符 "+id+" / "+name)
+                        root3d.free()
+                        return false
+                    for row in rows:
+                        var lower:=Vector3(row[0],row[1],row[2])*.001
+                        var upper:=Vector3(row[3],row[4],row[5])*.001
+                        detail.append(AABB(lower,upper-lower))
+                    anim.set_meta("clearance_detail",detail)
             if paths.has(name):
                 var motion := PackedVector3Array()
                 for row in paths[name]:

@@ -34,6 +34,28 @@ def metrics(folder, stem, rate, tag, success):
     return items
 
 
+def entry_summary(logs, expected):
+    lines = [
+        '## 冲刺接本地前后翻', '',
+        '沿用公司庭院的平地和身高切换，选择本地前翻、后翻。常规奔跑、跑酷冲刺和公司冲刺各等分为 20 个步相。每个步相分别按 Q 或 E，下一帧松开方向。按键当帧必须选中跑动片段并推进动作时钟。',
+        '',
+        '每次测到切入后 0.22 秒。脚底间距使用实时蒙皮采样点，整体抬高指脚底校正给灰模增加的高度。最大转速取骨盆和双腿在角色骨架坐标系中的相邻帧转角除以物理步长。另用本地场记录做完整顶点检查。',
+        '',
+        '| 频率 | 切入次数 | 脚底最小间距 mm | 最大整体抬高 mm | 最大转速 °/s |',
+        '| --- | ---: | ---: | ---: | ---: |',
+    ]
+    for hz in RATES:
+        raw = read_log(logs, 'entries', hz, 'ENTRY_OK')
+        runs = re.findall(r'^ENTRY_SIZE (\w+) (\d+) n=(\d+) .* errors=0$', raw, re.M)
+        require(Counter((name, int(cm)) for name, cm, _ in runs) == Counter(expected), (hz, 'entries'))
+        require([int(n) for _, _, n in runs] == list(range(120, 1801, 120)), hz)
+        row = metrics(logs, 'entries', hz, 'FLIP_ENTRY', 'ENTRY_OK')
+        require(int(row['count']) == len(expected)*3*20*2, (hz, row))
+        require(float(row['minimum']) >= 0 and float(row['lift']) <= 50 and float(row['turn']) <= 1800, row)
+        lines.append(f"| {hz} Hz | {row['count']} | {row['minimum']} | {row['lift']} | {row['turn']} |")
+    return lines + ['', '明细见 `build/logs/entries-30.log`、`entries-60.log`、`entries-120.log`。', '']
+
+
 def selected_action(report, row, size):
     """Pair the actual played actions with the corresponding mesh verification."""
     label = 'court_' + row['station']
@@ -53,6 +75,309 @@ def selected_action(report, row, size):
     return ('跳＋' if 'ref_017' in clips else '') + names[action]
 
 
+def stair_summary(logs, report, expected):
+    lines = [
+        '## 坡顶和楼梯',
+        '',
+        '普通跳一栏全程不按 F。F6 从 42 厘米台阶接到最后 34 厘米的坡顶。F10 连跳四级 60 厘米台阶，最后跨过 23 厘米的间隙，再向上跳 68 厘米到绿边墙顶。另测 6 号斜坡、F8 侧面平台、F7 过高平台及无方向原地跳。',
+        '',
+        '| 物理频率 | 普通跳 | 其中跨级期间按下 | 其中仅前脚有支撑 | 最慢离地 | 走或跑上坡顶 | 另测绿顶 |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ]
+    for hz in RATES:
+        raw = read_log(logs, 'stairs', hz, 'OFFICE_OK')
+        runs = re.findall(r'^STAIR_HEIGHT (\w+) t(\d+)_ checks=\d+ errors=0$', raw, re.M)
+        require(Counter((name, int(cm)) for name, cm in runs) == Counter(expected), (hz, 'stairs'))
+        values = metrics(logs, 'stairs', hz, 'STAIR_RESULT', 'OFFICE_OK')
+        total, edge, toe, walks = (int(values[k]) for k in ('jumps', 'edge', 'toe', 'walks'))
+        delay = round(float(values['slowest'].removesuffix('s')) * 1000)
+        require((total, edge, walks, int(values['summit'])) == (585, 360, 30, 225) and 120 <= toe <= edge, (hz, values))
+        lines.append(f'| {hz} Hz | {total} | {edge} | {toe} | {delay} ms | {walks} | 225 |')
+    lines += [
+        '',
+        '离地要求角色上升超过 1.5 厘米且仍在上升。跨级检查覆盖慢走和冲刺，在四级台阶的前脚接触帧及其后约 50、100 毫秒按跳。前脚支撑只统计胶囊中心尚未到达台面的情况。',
+        '',
+        '下表汇总 120 Hz 下每档身高的三套灰模，每套取 10 条路线做逐帧检查。F8 一栏指从该站点按 W 和空格，含冲刺和非冲刺两种。最小间距和最大转角取本档所有路线的极值，转角检查包含双腿。',
+        '',
+        '| 身高 | F6 坡顶 | F10 连跳 | F8 侧面 84 cm | 检查帧数 | 最小间距 mm | 最大单帧转角 |',
+        '| --- | --- | --- | --- | ---: | ---: | ---: |',
+    ]
+    shots = {f"{route}_{gait}" for route in ("stairs", "last", "high", "side")
+             for gait in ("walk", "sprint")} | {"series", "edge"}
+    seen = Counter()
+    groups = defaultdict(list)
+    for row in json.loads((report / "stair_skin.json").read_bytes()):
+        tag, shot = row["station"].split("_", 1)
+        size = int(tag[1:])
+        require(tag == f't{size}' and shot in shots, row)
+        seen[row["profile"], size, shot] += 1
+        path = report / f"{row['profile']}.court_{row['station']}.json"
+        take = json.loads(path.read_bytes())
+        require(take["name"] == 'court_' + row['station'] and take["hz"] == 120 and
+                take["frames"] == row["frames"] > 0 and abs(take["height"] * 100 - size) < .01, path)
+        require(not {'ref_062', 'ref_063', 'ref_064'} & take["clips"].keys(), path)
+        require(row["minimum"][0] >= -3. and row["turn"][0] <= 50., row)
+        groups[size].append(row)
+    require(seen == Counter((name, size, shot) for name, size in expected for shot in shots), 'stair captures')
+    for size in SIZES:
+        rows = groups[size]
+        frames = sum(r["frames"] for r in rows)
+        gap = min(r["minimum"][0] for r in rows)
+        turn = max(r["turn"][0] for r in rows)
+        side = '改用 F' if size == 120 else '跳上'
+        lines.append(f'| {size} cm | 走、跑和跳均通过 | 连上四级再到绿顶 | {side} | {frames} | {gap:.2f} | {turn:.2f}° |')
+    lines += [
+        '',
+        'F7 正对 1.60 米的直壁，五档普通起跳都应被挡住。站着够不到时可以跳起后按 F。F10 连跳从最低一级开始，逐级向上，每级单独按一次空格。Shift + F10 可直接到白色最后一级。另测绿顶时，每套灰模按五档身高和三个方向，分别试冲刺跳、空格后约 60 毫秒再按 W、地面 F、空中 F 和地面 Q。',
+        '',
+    ]
+    return lines
+
+
+def air_summary(logs, report, expected):
+    lines = [
+        '## 普通跳和空中接翻',
+        '',
+        '每次对照从同一位置、用同样的方向和冲刺输入跳两次。第二次在同一帧先按空格再按 Q 或 E，或者在蹬地、离地后接翻。同帧用例通过游戏的按键事件入口送入。逐帧比较角色控制器的位置，落地必须在同一物理帧。接翻还要出现头低于骨盆的倒置姿势。拒绝时继续普通跳，落地后不能补翻。',
+        '',
+        '| 物理频率 | 对照组 | 其中同帧输入 | 完成翻转 | 预期保留普通跳 | 最大位置差 mm |',
+        '| --- | ---: | ---: | ---: | ---: | ---: |',
+    ]
+    for hz in RATES:
+        raw = read_log(logs, 'air-flips', hz, 'OFFICE_OK')
+        runs = re.findall(r'^AIR_HEIGHT (\w+) a(\d+)_ trials=\d+ errors=0$', raw, re.M)
+        require(Counter((k, int(cm)) for k, cm in runs) == Counter(expected), (hz, 'air-flips'))
+        v = metrics(logs, 'air-flips', hz, 'AIR_PATH', 'OFFICE_OK')
+        require(tuple(int(v[k]) for k in ('pairs','turns','fallback','chords')) == (345,327,18,60)
+                and float(v['drift_mm']) < 3., (hz, v))
+        lines.append(f"| {hz} Hz | {v['pairs']} | {v['chords']} | {v['turns']} | {v['fallback']} | {v['drift_mm']} |")
+    shots = Counter()
+    rows = json.loads((report / 'air_skin.json').read_bytes())
+    for row in rows:
+        tag, route, command = row['station'].split('_')
+        size = int(tag[1:])
+        name = row['profile']
+        path = report / f"{name}.court_{row['station']}.json"
+        take = json.loads(path.read_bytes())
+        prefix = 'ref_044' if command.startswith('e') else 'ref_043'
+        require(take['name'] == 'court_'+row['station'] and take['hz'] == 120 and
+                take['frames'] == row['frames'] > 0 and abs(take['height']*100-size) < .01 and
+                any(c.startswith(prefix) for c in take['clips']), path)
+        require(row['minimum'][0] >= -3. and row['turn'][0] <= 50., row)
+        shots[name,size,route,command] += 1
+    cases = ['bar_q50','close_q50','side_q50','top_q150','ramp_q150','tread_q150','close_e50']
+    require(shots == Counter((name, size, *c.split('_')) for name, size in expected
+                             for c in cases if c != 'side_q50' or size >= 135), 'air captures')
+    lines += [
+        '',
+        '覆盖平地、坡面、坡顶、楼梯、白阶到绿顶的两种距离、84 厘米台阶和两道低栏。每档保留普通跳的 18 组包括 15 组在绿顶前等到约 420 毫秒才按 Q，以及 3 组 120 厘米角色跳向 84 厘米台阶。',
+        '',
+        f"120 Hz 另取 {len(rows)} 段空中接翻，共 {sum(r['frames'] for r in rows):,} 帧。按灰模主身体的蒙皮顶点检查，最小有符号间距 {min(r['minimum'][0] for r in rows):.2f} 毫米，最大相邻帧转角 {max(r['turn'][0] for r in rows):.2f}°。不含角、翼或服装。",
+        '',
+    ]
+    return lines
+
+
+def verify_cell_sources(logs, hz, clips):
+    raw = read_log(logs, 'cell-sources', hz, 'OFFICE_OK')
+    rows = re.findall(r'^CELL_SOURCES (\w+) hz=(\d+) clips=(\d+) moves=(\d+) denied=(\d+) errors=0$', raw, re.M)
+    seen = re.findall(r'^CELL_CLIPS (\w+) (.+)$', raw, re.M)
+    for group in (rows, seen):
+        require(Counter(row[0] for row in group) == Counter(BODIES.keys()), (hz, 'cell source actors'))
+    for body, series in seen:
+        require(Counter(json.loads(series)) == Counter(clips), (hz, body, 'unplayed or duplicate take'))
+    # Nine action variants, three link modes. Check both directions for side
+    # flips, three sprint loops from either lead, then three walking variants.
+    comparisons = 9 * 3
+    moves = comparisons + 2 * 3 + comparisons * 3 * 2 + 3 * 2
+    for body, rate, count, opened, denied in rows:
+        require((int(rate), int(count), int(opened), int(denied)) == (hz, len(clips), moves, comparisons),
+                (hz, body, 'incomplete preset comparisons'))
+    return sum(int(row[3]) for row in rows), sum(int(row[4]) for row in rows)
+
+
+def cell_summary(logs, expected):
+    rules = json.loads((ROOT / 'godot/library/std_cells.json').read_bytes())
+    catalog = json.loads((ROOT / 'godot/library/motions/humanoid.json').read_bytes())
+    raw = read_log(logs, 'cell-spec', None, 'STD_CELL ')
+    matched = re.findall(r'^STD_CELL clips=(\d+) bound=(\d+) split=(\d+) ranges=(\d+) checks=\d+ errors=0$', raw, re.M)
+    require(len(matched) == 1, 'cell-spec')
+    clips, bound, split, segments = map(int, matched[0])
+    takes = {clip for action in rules['actions'].values() for take in action['takes'] for clip in take}
+    require(clips == len(catalog) and bound == len(takes) and segments == clips + 2 * split, 'cell binding count')
+    ui = read_log(logs, 'cell-menu', None, 'CELL_MENU ')
+    require(re.search(r'^CELL_MENU checks=\d+ errors=0$', ui, re.M), 'cell-menu')
+    cells = rules['cells']
+    approved = {src+'>'+dst for src, targets in rules['abut'].items() for dst in targets}
+    lines = [
+        '## 标准单元与有向衔接', '',
+        f"动作库共 {clips} 个片段，{bound} 个用于本轮规则，其中 {split} 个按离地和触地分段。含其他保留完整的片段，共 {segments} 段。检查源帧无遗漏、无重叠，F4 预览和场内开关隔离，确认保存、取消和读取旧版配置。",
+        '',
+        '| 物理频率 | 逐身高校验的有序组合 | 常规动作组 | 空中接翻 | 关闭后拒绝或回退 | 其中单帧触地接跑 |',
+        '| --- | ---: | ---: | ---: | ---: | ---: |',
+    ]
+    total = Counter()
+    trials = rejected = 0
+    for hz in RATES:
+        opened, denied = verify_cell_sources(logs, hz, takes)
+        trials += opened
+        rejected += denied
+        raw = read_log(logs, 'cells', hz, 'OFFICE_OK')
+        runs = re.findall(r'^CELL_HEIGHT (\w+) (\d+) pairs=(\d+) errors=0$', raw, re.M)
+        require(Counter((k, int(cm)) for k, cm, _ in runs) == Counter(expected)
+                and all(int(n) == len(approved) for _, _, n in runs), (hz, 'cell sizes'))
+        v = metrics(logs, 'cells', hz, 'CELL_ABUT', 'OFFICE_OK')
+        counts = tuple(int(v[k]) for k in ('checked', 'moves', 'linked', 'denied', 'contacts'))
+        require(counts == tuple(len(expected)*n for n in (len(cells)**2, 7, 2, 16, 1)), (hz, v))
+        evidence = re.findall(r'^CELL_EDGES (.+)$', raw, re.M)
+        require(len(evidence) == 1, (hz, 'cell edges'))
+        weights = json.loads(evidence[0])
+        require(set(weights) == approved and len(weights) == int(v['pairs'])
+                and min(weights.values()) >= len(expected), (hz, weights))
+        total.update(weights)
+        lines.append(f"| {hz} Hz | " + " | ".join(map(str, counts)) + " |")
+    lines += [
+        '',
+        '从左栏接到上栏。数字为测试观察到的连接次数。× 表示前一单元结束时的接触条件不符合下一单元的入口。— 表示条件相符但没有登记该方向，保持关闭。数量只代表已跑过的组合，不能说明所有姿势都适合混合。',
+        '',
+        '| 从 ↓ 到 → | ' + ' | '.join(c['title'] for c in cells.values()) + ' |',
+        '| --- |' + ' ---: |'*len(cells),
+    ]
+    for src, unit in cells.items():
+        values = []
+        for dst, other in cells.items():
+            count = total[src+'>'+dst]
+            values.append(str(count) if count else ('×' if unit['output'] != other['input'] else '—'))
+        lines.append('| '+unit['title']+' | '+' | '.join(values)+' |')
+    return lines + [
+        '',
+        f"以上共观察到 {sum(total.values())} 次衔接。另在三套灰模的原始身高分别切换 9 个动作版本。冲刺切入时交叉测试 3 条跑姿、3 种衔接模式与左右领步。三档频率合计执行 {trials} 次动作和 {rejected} 次禁用测试。每套模型在每档频率均实际播放了登记的 {bound} 个片段，包含步行跨跳、镜像前翻和冲刺侧翻。仅统计通过输入选中的片段。",
+        '',
+        '冲刺前翻可在触地当帧进入下一步，按实际触地、支撑脚和跑步入口记录。跳起后接翻沿用这次起跳，独立检查空中是否允许翻转。总开关在动作中途改变时，不中断在途的碰撞和落地处理。',
+        '',
+    ]
+
+
+def edge_summary(logs, report, expected):
+    heights = set(expected) | {(name, 0) for name in BODIES}
+    routes = ('lower', 'arm', 'left', 'corner', 'off', 'gap', 'rise')
+    lines = [
+        '## 贴边起翻',
+        '',
+        '三套灰模各测原始身高和五档缩放。七个位置包括贴右侧楼梯、离开侧壁 26 厘米、镜像贴左侧、绿台棱角、落脚中心越出台面、双台之间的狭缝，以及白阶顶靠墙处。检查确实翻转、沿起始方向前进、没有异常位移并重新着地。侧偏统计截止到转入自由下落前，碰撞后的滑移单独交给物理处理。',
+        '',
+        '| 物理频率 | 起翻次数 | 台面外转下落 | 最大侧偏 mm |',
+        '| --- | ---: | ---: | ---: |',
+    ]
+    for hz in RATES:
+        raw = read_log(logs, 'edges', hz, 'OFFICE_OK')
+        runs = re.findall(r'^SIDE_HEIGHT (\w+) b(\d+)_ count=\d+ errors=0$', raw, re.M)
+        require(Counter((name, int(size)) for name, size in runs) == Counter(heights), (hz, 'edges'))
+        v = metrics(logs, 'edges', hz, 'SIDE_EDGE', 'OFFICE_OK')
+        require(int(v['attempts']) == len(routes)*len(heights) and int(v['exits']) == len(heights)
+                and float(v['drift_mm']) < 3., (hz, v))
+        lines.append(f"| {hz} Hz | {v['attempts']} | {v['exits']} | {v['drift_mm']} |")
+    shots = Counter()
+    rows = json.loads((report / 'edge_skin.json').read_bytes())
+    for row in rows:
+        name = row['profile']
+        tag, route = row['station'].split('_')
+        size = int(tag[1:])
+        path = report / f"{name}.court_{row['station']}.json"
+        take = json.loads(path.read_bytes())
+        prefix = 'ref_044' if route in ('lower', 'arm', 'left', 'rise') else 'ref_043'
+        require(take['name'] == 'court_'+row['station'] and take['hz'] == 120 and
+                take['frames'] == row['frames'] == 270 and
+                (abs(take['height']*100-size) < .01 if size else abs(take['ratio']-1.) < .001) and
+                any(c.startswith(prefix) for c in take['clips']), path)
+        require(row['minimum'][0] >= -3. and row['turn'][0] <= 50., row)
+        wrist = row['wrist']
+        require(take['events'][1][0] == wrist['cut'] and wrist['step_mm'] < (150. if route == 'off' else 60.)
+                and wrist['change_mm'] < 75., row)
+        shots[name, size, route] += 1
+    require(shots == Counter((name, size, route) for name, size in heights for route in routes), 'edge captures')
+    grounded = max(r['wrist']['step_mm'] for r in rows if not r['station'].endswith('_off'))
+    falling = max(r['wrist']['step_mm'] for r in rows if r['station'].endswith('_off'))
+    lines += [
+        '',
+        f"从片段切换前 3 个采样点起一直量到结束，双腕相邻帧最大位移在普通收势时为 {grounded:.2f} 毫米，在台外转下落时为 {falling:.2f} 毫米。两种上限分别为 60 和 150 毫米。下落时世界速度较大，还检查相邻两步位移向量之差，最大 {max(r['wrist']['change_mm'] for r in rows):.2f} 毫米，上限 75 毫米。这些是当前灰模的回归阈值。",
+        '',
+        f"120 Hz 检查 {len(rows)} 段，共 {sum(r['frames'] for r in rows):,} 帧。主身体与地面和相邻实体之间的最小有符号间距为 {min(r['minimum'][0] for r in rows):.2f} 毫米，受测关节最大相邻帧转角 {max(r['turn'][0] for r in rows):.2f}°。未计角、翼和服装。",
+        '',
+    ]
+    return lines
+
+
+def terrain_summary(logs, report, expected):
+    lines = [
+        '## 空翻、抓沿和地形变化', '',
+        '每档身高都覆盖公司庭院与本地场的前、后翻。庭院抓沿登顶与松手另外计数。每个频率另有 15 次从 F7 转镜头、按 S 倒步、松开后按 E 抓沿和 C 松手的检查。最大轨迹偏差取庭院空翻期间实际位置与计划位置的距离。框架检查包含等尺寸盒子、凸包和三角网格的动作与落脚位置一致性、前方立柱对手腕轨迹的影响、同一物体多块碰撞形状、台沿落脚误差，以及支撑移走和删除。',
+        '',
+        '| 物理频率 | 庭院空翻 | 本地场路线 | 庭院抓沿登顶 | 庭院抓沿松手 | 最大轨迹偏差 mm | 框架检查 | 生成地形 |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ]
+    for hz in RATES:
+        raw = read_log(logs, 'flips', hz, 'OFFICE_OK')
+        runs = re.findall(r'^FLIP_HEIGHT (\w+) f(\d+)_ count=\d+ errors=0$', raw, re.M)
+        require(Counter((name, int(cm)) for name, cm in runs) == Counter(expected), (hz, 'flips'))
+        v = metrics(logs, 'flips', hz, 'FLIP_TERRAIN', 'OFFICE_OK')
+        q = metrics(logs, 'terrain', hz, 'TERRAIN_RESULTS', 'OFFICE_OK')
+        c = metrics(logs, 'framework', hz, 'MOVEMENT_CONTRACT', 'OFFICE_OK')
+        require(tuple(int(v[k]) for k in ('attempts','correct','local','grabs','releases')) ==
+                (531,531,60,30,30) and int(v['turned']) == len(expected), (hz, v))
+        require(int(q['seed']) == 42013 and int(q['count']) == 6*9*2*len(expected), (hz, q))
+        require(int(c['checks']) == 471, (hz, c))
+        drift = float(v['drift'])*1000.
+        lines.append(f"| {hz} Hz | {v['correct']} | {v['local']} | {v['grabs']} | {v['releases']} | "
+                     f"{drift:.1f} | {c['checks']} | {q['count']} |")
+    lines += [
+        '',
+        '从种子 42013 开始连续取六组。每组包含矮栏、宽台、坡面、落差、低顶、途中出现墙、深断崖、途中失去落点和斜向跨坡顶接缝，各试向前与向后两个方向。生成场景检查运动结果，未对每个随机地形做逐顶点测量。',
+        '',
+        '以下是 120 Hz 固定路线的逐帧结果。用灰模身体网格检查与地形的间距，允许 3 mm 误差。抓沿还检查双手的支撑距离和滑动范围。角、翼、衣物等附加部位不参与这组判定。',
+        '',
+        '| 身高 | 片段 | 帧数 | 最小间距 mm | 最大单帧转角 | 手掌最大离面 mm | 手掌最大滑动 mm |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ]
+    counts = Counter()
+    groups = defaultdict(list)
+    palms = defaultdict(list)
+    for row in json.loads((report / 'flip_skin.json').read_bytes()):
+        tag, route, mode = row['station'].split('_')
+        size = int(tag[1:])
+        name = row['profile']
+        key = (name, size, route, mode)
+        require(tag == f'f{size}' and (name, size) in expected and row['frames'] > 0, key)
+        require(row['minimum'][0] >= -3 and row['turn'][0] <= 50, key)
+        counts[key] += 1
+        groups[size].append(row)
+        if route in ('climb', 'letgo'):
+            grip = row['grip']
+            hands = grip['hands']
+            require(grip['depth_mm'] >= 5. and sorted(p['limb'] for p in hands) == ['hand_l','hand_r'], key)
+            require(all(p['samples'] >= 48 and -3. <= p['gap_mm'] <= 15. and p['span_mm'] <= 6.
+                        for p in hands), key)
+            palms[size].extend(hands)
+    shots = Counter()
+    for name, size in expected:
+        routes = 'up down cross away flush stair first side bar55 bar80'.split()
+        if size >= 135:
+            routes.append('bar105')
+        shots.update((name,size,r,m) for r in routes for m in 'qes')
+        shots.update((name,size,r,m) for r in ('climb','letgo') for m in '01')
+        shots.update((name,size,r,'q') for r in ('seam','posts','barSprint'))
+    require(counts == shots, ('flip_skin', shots-counts, counts-shots))
+    for size in SIZES:
+        rows = groups[size]
+        frames = sum(row['frames'] for row in rows)
+        gap = min(row['minimum'][0] for row in rows)
+        angle = max(row['turn'][0] for row in rows)
+        hand_gap = max(p['gap_mm'] for p in palms[size])
+        slide = max(p['span_mm'] for p in palms[size])
+        lines.append(f'| {size} cm | {len(rows)} | {frames} | {gap:.2f} | {angle:.2f}° | {hand_gap:.2f} | {slide:.2f} |')
+    return lines + ['', '逐帧明细保存在 build/validation/flip_skin.json。', '']
+
+
 def summarize(build):
     logs = build / 'logs'
     report = build / 'validation'
@@ -69,8 +394,8 @@ def summarize(build):
         '',
         '## 输入与衔接',
         '',
-        '| 频率 | 墙前起跳 | 最慢离地 | 抓蓝墙 | 登台 | 登台峰值速度 | 指定身高衔接 | 原身高衔接 |',
-        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+        '| 频率 | 墙前起跳 | 最慢离地 | 抓蓝墙 | 登台 | 其中按 F 前已上台 | 登台峰值速度 | 指定身高衔接 | 原身高衔接 |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ]
     for hz in RATES:
         raw = read_log(logs, 'sizes', hz, 'OFFICE_OK')
@@ -90,10 +415,10 @@ def summarize(build):
         delay = round(float(wall['launch'].removesuffix('s')) * 1000)
         require((int(wall['count']), caught, reached, *pairs) == (1680, 180, 900, 810, 162), hz)
         speed = float(air['peak'].removesuffix('m/s'))
-        lines.append(f"| {hz} Hz | {wall['count']} | {delay} ms | {caught} | {reached} | {speed:.3f} m/s | {pairs[0]} | {pairs[1]} |")
+        lines.append(f"| {hz} Hz | {wall['count']} | {delay} ms | {caught} | {reached} | {air['landed_first']} | {speed:.3f} m/s | {pairs[0]} | {pairs[1]} |")
     lines += [
         '',
-        '离地取控制器比起点高 1.5 厘米的时刻。登台速度按进入动作到落地期间的控制器位移计算。各次起跳还须实际升高超过 32 厘米。这些数值不包含设备和显示延迟。',
+        '离地取控制器比起点高 1.5 厘米的时刻。若按 F 时已经跳到目标高度，还须验证此前实际腾空及按 F 后仍站稳目标台面。登台速度按进入动作到落地期间的控制器位移计算。各次起跳还须实际升高超过 32 厘米。这些数值不包含设备和显示延迟。',
         '',
         '另测同一面墙上方距地 2.45 米的临时顶板。每档物理频率下，三套角色共 6 次可跳（120、135 厘米），9 次被拦住（150、165、180 厘米）。移开顶板后，9 次都等到再次按键才起跳。这些用例单独计数。',
         '',
@@ -140,7 +465,13 @@ def summarize(build):
         '扶沿和迈阶取 R063 左手、R062 右脚承重阶段内离台面最大的间隙。支撑平移取该阶段手或脚的蒙皮中心在水平面上移动范围的包围盒对角线长度。破折号表示该组未触发相应承重动作。',
         '',
     ]
+    deepest = min(rows, key=lambda r: r['minimum'][0])
+    distance, frame, _, joint, clip = deepest['minimum']
+    negative = sum(row['minimum'][0] < 0 for row in rows)
     lines += [
+        f"按每条路线的最小值统计，{negative} 条出现负间距。此组验收容差为 3 毫米。最小间距 {distance:.2f} 毫米，"
+        f"发生在{BODIES[deepest['profile']]} `{deepest['station']}` 第 {frame} 帧，片段 `{clip}`，顶点主要绑定到 `{joint}`。帧号从 0 起，按 120 Hz 计。",
+        '',
         '## 实际选中的动作',
         '',
         '取 120 Hz 的播放记录。迈阶为 R062，扶沿为 R063，高攀为 R064。“跳＋”表示按空格起跳后再按 F。F7、F8 和 F10 先在地面尝试 F，站着够不到时再跳。两条绿色通道一律从外侧起跳。空中选择会随按键时机变化。',
@@ -161,6 +492,12 @@ def summarize(build):
         '在仓库根目录运行 `.\\tools\\motion.ps1 test` 重新生成。明细见 `build/validation/height_skin.json`，汇总见 `build/validation/height_summary.md`。',
         '',
     ]
+    lines += entry_summary(logs, expected)
+    lines += stair_summary(logs, report, expected)
+    lines += air_summary(logs, report, expected)
+    lines += edge_summary(logs, report, expected)
+    lines += cell_summary(logs, expected)
+    lines += terrain_summary(logs, report, expected)
     return '\n'.join(lines)
 
 

@@ -130,9 +130,10 @@ func plan(a,move:StringName,flight) -> void:
     if not a.choices.chained or move not in Choices.FRONT+Choices.BACK:return
     var first:=int(opening.get("entry",1))
     var curve:=a._anim.get_animation(move) as Animation
-    var marks:Array=curve.get_meta("markers")
-    var push:=float(marks[0][1])/60.
-    var strike:=float(marks[1][1])/60.
+    var span:Dictionary=a.choices.cells.turn_span(move)
+    if span.is_empty():return
+    var push:=float(span.first)/60.
+    var strike:=float(span.limit)/60.
     flight.entry=clampf((first-1)/RULES.fps,0.,push-.05)
     if move not in Choices.FRONT or not move.contains("_flow"):return
     var forward:float=a.get_real_velocity().dot(a._facing)
@@ -144,7 +145,7 @@ func plan(a,move:StringName,flight) -> void:
     stride.approach_time=push-flight.entry
     stride.weight=smoothstep(1.95,2.85,forward)
     var raw:PackedVector3Array=curve.get_meta("trajectory")
-    var stock:float=(raw[int(marks[1][1])]-raw[int(marks[0][1])]).length()/(strike-push)
+    var stock:float=(raw[span.limit]-raw[span.first]).length()/(strike-push)
     var ratio:=.88 if move.begins_with("ref_061") else .92
     stride.air_speed=lerpf(stock,forward*ratio,stride.weight)
     stride.approach_length=stride.approach_time*(forward+stride.air_speed)*.5
@@ -225,11 +226,13 @@ func resume(a,dt:float) -> bool:
     if pace<.35 and not _queued:return false
     var gait:=&"Run" if a._sprint else (&"Jog" if a._jog else &"Walk")
     var clip:=&"run" if a._sprint else (&"ref_060" if a._jog else &"walk")
+    if not _queued and gait==&"Run" and a.choices.cells.abut("land","stride")!="allowed":return false
     var strike:=stride.strike_frame(gait)
     var axis:Vector3=a._axis
     var old:String=a._action
     var queued:=_queued!=0
     var support:=stride.landing_side
+    var stride_contact:float=stride.landing_at
     var rolling:=not stride.braking
     last_exit={"from":old,"at":a._elapsed,"to":str(TARGET[_queued] if queued else gait),
         "frame":strike,"speed":pace,"support":"左" if stride.landing_side==0 else "右"}
@@ -239,8 +242,12 @@ func resume(a,dt:float) -> bool:
     a._finish_action()
     a._jump=a.JUMP
     a._air_time=0.
-    a.velocity=Vector3.DOWN*.50
-    a.move_and_slide()
+    a.motor.settle()
+    # A running landing can last a single contact tick. Preserve its source
+    # marker even when the stride is already the only visible pose this frame.
+    if a.is_on_floor():
+        var contact:Dictionary=a.choices.cells.at(old,stride_contact)
+        if contact.get("cell")=="land":last_exit.contact=contact
     a.velocity=axis*pace
     a._exit_pace=pace
     if not queued:

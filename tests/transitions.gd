@@ -331,11 +331,21 @@ func _clearance() -> void:
         _go(.12,0)
         var from: Vector3=actor.position
         _step(key)
-        _check(actor._action==&"" and actor._blocked>0.0 and actor.hint.contains("F"),"靠墙发起动作没有给出空间提示")
-        _go(.15,0)
-        _check(actor.position.distance_to(from)<.003,"被阻拦后产生了位移")
-        _step(KEY_F)
-        _check(actor._action==&"wall","动作空间不足后不能正常攀墙")
+        if key==KEY_Q:
+            _check(actor._takeoff>0.,"朝高墙翻转未转为起跳")
+            _go(1.65,0)
+            var grasp:Vector3=actor.position
+            _go(.25,0)
+            _check(actor.surfaces.grip.holding and history.has(&"ref_064") and actor.position.distance_to(grasp)<.002,"高墙未可靠挂住")
+            _step(KEY_F)
+            _go(1.2,0)
+            _check(not actor.surfaces.active and actor.is_on_floor() and absf(actor.position.y-1.85)<.02,"抓住台沿后 F 未上墙")
+        else:
+            _check(actor._action==&"" and actor._blocked>0.0 and actor.hint.contains("F"),"靠墙发起动作没有给出空间提示")
+            _go(.15,0)
+            _check(actor.position.distance_to(from)<.003,"被阻拦后产生了位移")
+            _step(KEY_F)
+            _check(actor._action==&"wall","动作空间不足后不能正常攀墙")
         _reset()
         _step(key)
         _check(actor._action!=&"" and actor._blocked==0.0,"空地误拦截")

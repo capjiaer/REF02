@@ -218,9 +218,13 @@ func _test_switch() -> void:
 func _test_collision() -> void:
     _reset()
     actor.position.z = -1.1
+    var minimum:=INF
+    var took:=false
     for i in 150:
         _frame(KEY_Q if i==0 else 0)
-    _check(actor.position.z > -1.85 and actor.position.y < .005, "前空翻穿过低栏或悬空")
+        if actor._action==&"frontflip":took=true
+        if actor.position.z< -2. and actor.position.z> -2.45:minimum=minf(minimum,actor.position.y)
+    _check(took and is_finite(minimum) and minimum>.90 and actor.position.z< -2.45-actor._capsule.radius and actor.is_on_floor() and actor.position.y<.005,"前空翻未清过低栏或落地异常")
     _reset()
     for i in 28:
         _frame(KEY_X if i==0 else 0,-1)

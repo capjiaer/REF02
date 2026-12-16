@@ -11,7 +11,7 @@ var motion_menu:=preload("res://library/motion_menu.gd").new()
 
 func _title() -> void:
     get_window().title = "动作训练场 · %s · %d 段 · F4 动作搭配与预览" % [("原外观" if Avatar.detailed else "统一灰模")+(" · 鳞尾" if Avatar.with_tail else " · 无尾"), $Studio.names.size()]
-    if $Arena.office:get_window().title="REF02 公司庭院 · 多身高衔接版 · "+get_window().title
+    if $Arena.office:get_window().title="REF02 公司庭院 · 运动框架版 · 台沿接触更新 · "+get_window().title
 
 func switch_course() -> void:
     if $Studio.active or motion_menu.visible:return
@@ -33,7 +33,16 @@ func _ready() -> void:
     add_child(motion_menu)
     motion_menu.setup(self)
     var options:=OS.get_cmdline_user_args()
-    if "--moves" in options:
+    if $Runner.office:
+        for arg in options:
+            if arg.begins_with("--station="):
+                var lane:=arg.trim_prefix("--station=")
+                if lane.is_valid_int() and int(lane) in range(1,$Runner.Office.ORIGINS.size()+1):
+                    $Runner.reset_player(int(lane))
+    if "--cells" in options:
+        motion_menu.page=motion_menu.CELL_PAGE
+        motion_menu.open.call_deferred()
+    elif "--moves" in options:
         motion_menu.page=0
         motion_menu.focus=2
         motion_menu.open.call_deferred()
@@ -119,6 +128,8 @@ func _unhandled_input(event: InputEvent) -> void:
                     $Studio.enter($Runner,$HUD,Avatar.people[profile])
             KEY_K: feedback.save(self)
             KEY_O: feedback.export_views(self)
+            KEY_F1:
+                if not $Studio.active:$HUD.show_motion=not $HUD.show_motion
             KEY_H: $HUD.toggle_help()
             KEY_TAB: Engine.time_scale = 0.35 if Engine.time_scale == 1.0 else 1.0
             KEY_B:

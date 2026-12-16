@@ -79,10 +79,11 @@ func start(a,side:int,landing:bool,direction:Vector3,seconds:float) -> void:
         reach=touch
     _span=clampf(reach+(.36 if landing else .39)*scale,.17*scale,.75*scale)
 
-func protect(a,plane:float,dt:float) -> void:
-    # A jump can interrupt Sprint_Entry -> Sprint_Exit mid-stride. Bend the
-    # penetrating knee before asking the sole pass to raise the whole body.
-    if not a._bridge.busy() or absf(plane)>.025 or _side>=0:return
+func protect(a,plane:float,dt:float,launching:=false) -> void:
+    # A crossfade can drive a swinging foot through the ground. Protect
+    # only the loaded portion. Once airborne the donor knee is free.
+    if _side>=0 or not is_finite(plane):return
+    if not launching and (not a._bridge.busy() or absf(plane)>.025):return
     var threshold:float=plane/a.fit.ratio-.028
     if a._sole.lowest(false,Vector3.UP,true)>=threshold:return
     _bind(a._anim.get_parent() as Skeleton3D)
@@ -91,7 +92,16 @@ func protect(a,plane:float,dt:float) -> void:
         if lift<=0.:continue
         var c:Array=_legs[leg]
         _solve(c,_rig.get_bone_global_pose(c[0]),_rig.get_bone_global_pose(c[1]),
-            _rig.get_bone_global_pose(c[2]),Vector3.UP*minf(lift,.18),1.,dt)
+            _rig.get_bone_global_pose(c[2]),Vector3.UP*minf(lift,.22 if launching else .18),1.,dt,launching)
+
+func clear_tread(a,lift:Vector2,dt:float) -> void:
+    if lift.x<.002 and lift.y<.002:return
+    _bind(a._anim.get_parent() as Skeleton3D)
+    for side in 2:
+        if lift[side]<.002:continue
+        var leg:Array=_legs[side]
+        _solve(leg,_rig.get_bone_global_pose(leg[0]),_rig.get_bone_global_pose(leg[1]),
+            _rig.get_bone_global_pose(leg[2]),Vector3.UP*(lift[side]/a.fit.ratio),1.,dt,true)
 
 func apply(a,plane:float,dt:float) -> void:
     if _side<0:return
@@ -135,7 +145,7 @@ func apply(a,plane:float,dt:float) -> void:
     offset=offset.limit_length(.26)*weight
     _solve(c,thigh,knee,foot,offset,weight,dt)
 
-func _solve(c:Array,thigh:Transform3D,knee:Transform3D,foot:Transform3D,offset:Vector3,weight:float,dt:float) -> void:
+func _solve(c:Array,thigh:Transform3D,knee:Transform3D,foot:Transform3D,offset:Vector3,weight:float,dt:float,tread:=false) -> void:
     for j in 3:_solver.set_bone_rest(j,_rig.get_bone_rest(c[j]))
     var target:=foot.origin+offset
     var reach:=thigh.origin.distance_to(knee.origin)+knee.origin.distance_to(foot.origin)-.003
@@ -151,6 +161,15 @@ func _solve(c:Array,thigh:Transform3D,knee:Transform3D,foot:Transform3D,offset:V
     if pole.length()<.0005:pole=Vector3.BACK
     _target.position=target
     _pole.position=knee.origin+pole.normalized()*.24
+    if tread:
+        # Carry the donor's bend plane with the ankle as it rises. Using
+        # the old knee relative to the raised foot can reverse the pole.
+        var axis:=(foot.origin-thigh.origin).normalized()
+        var aim:=(target-thigh.origin).normalized()
+        var bend:=(knee.origin-thigh.origin).slide(axis)
+        var forward:=Vector3.BACK.slide(axis).normalized()
+        bend+=forward*maxf(.0,.025-bend.dot(forward))
+        _pole.position=thigh.origin+Quaternion(axis,aim)*bend.normalized()*.42
     _solver.set_bone_pose(0,thigh)
     _solver.set_bone_pose(1,_rig.get_bone_pose(c[1]))
     _solver.set_bone_pose(2,_rig.get_bone_pose(c[2]))

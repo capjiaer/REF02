@@ -118,8 +118,8 @@ func fire(kind:StringName,button:int):
         if not sent and a._action==initial and (a._duration-a._elapsed)/a._action_rate<=.088:
             sent=true
             press=button
-        # After a vault the rail is still immediately behind the landing.
-        # A rear flip is only possible if the player turns to a clear side.
+        # The straight return over the same rail is checked separately.
+        # Keep this variant to exercise camera-relative turning.
         var turn:=kind==&"Vault" and button==KEY_E
         if turn and sent:a._yaw=PI*.5
         step(press,-int(turn and sent),false,-1 if press in [KEY_X,KEY_J] else 0)
@@ -228,15 +228,18 @@ func fixed_platforms():
 
 func blocked_routes():
     # Never pass an impossible request to the next stance or action.
-    label="越栏后背对矮栏，不可后翻撞栏"
+    label="越栏后后翻越回同一根矮栏"
     start(&"Vault",KEY_E)
     for n in 3*hz:
         if not a.surfaces.active or a._duration-a._elapsed<=.075:break
         step()
     check(a.surfaces.active and a._duration-a._elapsed<=.075,"越栏衔接窗口未到达")
     step(KEY_E)
-    hold(.65)
-    check("ref_044" not in events and "ref_044_r" not in events and a.is_on_floor() and a.position.z< -1.7,"未拦住背向矮栏的后翻")
+    var height:=INF
+    for j in roundi(1.76*hz):
+        step()
+        if absf(a.position.z+1.)<.32:height=minf(height,a.position.y)
+    check(("ref_044" in events or "ref_044_r" in events) and height>.8 and is_finite(height) and a.is_on_floor() and a.position.z>-.68+a._capsule.radius,"后翻没有完整越过矮栏落回原侧")
     label="窄台拒绝滚翻"
     reset(14)
     step(KEY_F)
