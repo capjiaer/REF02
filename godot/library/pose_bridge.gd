@@ -2,6 +2,9 @@ extends RefCounted
 ## Blending two back-facing pelvis poses through the rest orientation can
 ## send the entire body around the long arc. Cross the seam directly in
 ## local joint space. Every next target still comes from the running clip.
+const RigPose=preload("res://library/links/rig_pose.gd")
+var _limbs:Dictionary[int,Quaternion]={}
+var _incoming:Dictionary[int,Quaternion]={}
 var _rig: Skeleton3D
 var _old: Array[Quaternion] = []
 var _pelvis := -1
@@ -15,7 +18,19 @@ var _first := true
 var _steps:=false
 var _legs:=PackedInt32Array()
 
+# When an elbow and wrist support the trunk, interpolating both joints
+# in local space adds the shoulder swing to the wrist. Match orientations
+# in skeleton space instead. Always solve proximal to distal.
+func capture_prone(player:AnimationPlayer,duration:float) -> void:
+    capture(player,duration,false)
+    for side in ["l","r"]:
+        for key in ["upperarm_","lowerarm_","hand_","thigh_","calf_","foot_"]:
+            var i:=_rig.find_bone(key+side)
+            if i>=0:_limbs[i]=_rig.get_bone_global_pose(i).basis.get_rotation_quaternion().normalized()
+
 func clear() -> void:
+    _limbs.clear()
+    _incoming.clear()
     _old.clear()
     _rig=null
 
@@ -59,7 +74,11 @@ func apply(dt: float) -> void:
     # interpolation does not drag both hands through the edge.
     var palms:=_support() if _anchor_palms else Vector3.ZERO
     var u:=smoothstep(0.,_length,_time)
+    # Sample all incoming limbs before changing any of their ancestors.
+    for i in _limbs:
+        _incoming[i]=_rig.get_bone_global_pose(i).basis.get_rotation_quaternion().normalized()
     for i in _old.size():
+        if _limbs.has(i):continue
         var target:=_rig.get_bone_pose_rotation(i).normalized()
         if _anchor_palms or (_steps and i in _legs):
             _rig.set_bone_pose_rotation(i,_old[i].slerp(target,u).normalized())
@@ -70,6 +89,11 @@ func apply(dt: float) -> void:
                 _old[i]=(_old[i]*target.inverse()).normalized()
             var correction:=_old[i].slerp(Quaternion.IDENTITY,u)
             _rig.set_bone_pose_rotation(i,(correction*target).normalized())
+    for i in _limbs:
+        var q:=_incoming[i]
+        if _first:_limbs[i]=(_limbs[i]*q.inverse()).normalized()
+        var blended:=(_limbs[i].slerp(Quaternion.IDENTITY,u)*q).normalized()
+        RigPose.rotate_joint(_rig,i,Basis(blended))
     _first=false
     _rig.set_bone_pose_position(_pelvis,_hip.lerp(_rig.get_bone_pose_position(_pelvis),u))
     if not _anchor_palms:

@@ -246,9 +246,9 @@ func _slide(velocity:Vector3,dt:float,reach:float,p:Vector3,vertical:float,previ
 
 # Predict from a future pose without moving the real body or setting
 # its braking flag. Reuse the exact same guard when executing the arc.
-func air_velocity(at:Vector3,previous:Vector3,requested:Vector3,accel:float,dt:float,reach:float) -> Vector3:
+func air_velocity(at:Vector3,previous:Vector3,requested:Vector3,accel:float,dt:float,reach:float,extra:=Vector3.ZERO) -> Vector3:
     var horizontal:=previous.slide(Vector3.UP).move_toward(requested,accel*dt)
-    return _approach(horizontal,dt,reach,false,at,previous.y,true)
+    return _approach(horizontal+extra,dt,reach,false,at,previous.y,true)
 
 func guard(velocity: Vector3, dt: float, reach: float, crawling:=false) -> Vector3:
     braking=false
@@ -289,12 +289,15 @@ func can_play(animation: Animation, direction: Vector3,flight: FlipFlight=null,r
     var volumes:=Envelope.volumes(animation,_actor.fit.ratio,flight)
     var parts:=Envelope.parts.bind(animation,_actor.fit.ratio,flight)
     var ok:bool=_actor.perception.path_clear(Transform3D(facing,origin),volumes,contacts,parts)
-    if not ok and flight:
-        var part:int=_actor.perception.blocked_part
-        var frame:int=_actor.perception.blocked_interval*3
-        if part in range(Envelope.REGIONS.size()):
-            var last:=mini(frame+3,int(animation.get_meta("frames"))-1)
-            flight.terrain.cause="预计%s受阻 · 第 %d–%d 帧" % [Envelope.REGIONS[part],frame,last]
-        else:
-            flight.terrain.cause="翻转时头顶或身侧有遮挡"
+    if not ok and flight:flight.terrain.cause=obstruction(animation)
     return ok
+
+# A level side flip can use the original take with no adapted flight.
+# The same failed envelope still identifies the part and source frames.
+func obstruction(animation:Animation) -> String:
+    var part:int=_actor.perception.blocked_part
+    var frame:int=_actor.perception.blocked_interval*3
+    if part in range(Envelope.REGIONS.size()):
+        var last:=mini(frame+3,int(animation.get_meta("frames"))-1)
+        return "预计%s受阻 · 第 %d–%d 帧" % [Envelope.REGIONS[part],frame,last]
+    return "翻转时头顶或身侧有遮挡"

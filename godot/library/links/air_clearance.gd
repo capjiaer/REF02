@@ -1,6 +1,8 @@
 extends RefCounted
 ## Measure the ground crossed by the actual jump. Only verified top faces
 ## get a support allowance. A second shape on the same body still blocks.
+const Terrain=preload("res://library/links/terrain.gd")
+var wall:Dictionary={}
 const Ground=preload("res://library/ground_patch.gd")
 const Grade=preload("res://library/links/grade.gd")
 var _top:Dictionary={}
@@ -23,6 +25,7 @@ func _remember(hit:Dictionary) -> void:
     _top[key]=hit
 
 func clear(a:CharacterBody3D,arc:PackedVector3Array,heading:Vector3,bands:Array,landing:Dictionary) -> bool:
+    wall={}
     _top.clear()
     _base=minf(a._jump_floor,arc[-1].y)
     _support(a,a._jump_origin)
@@ -51,7 +54,7 @@ func clear(a:CharacterBody3D,arc:PackedVector3Array,heading:Vector3,bands:Array,
         var hi:=box.end+Vector3(b[4],b[3],b[1])*scale
         lo.y=maxf(lo.y,_base+.018-root.origin.y)
         path.append(AABB(lo,hi-lo))
-    if not a.perception.path_clear(root,path,_top):return false
+    if not a.perception.path_clear(root,path,_top) and not _wall_room(a,arc,root,path,bands):return false
     # A single imported mesh can contain both the tread and an overhang.
     # Recheck the part above its measured plane without exempting that mesh.
     for key in _top:
@@ -72,6 +75,67 @@ func clear(a:CharacterBody3D,arc:PackedVector3Array,heading:Vector3,bands:Array,
             upper.position.y=lower
             if not a.perception.box_clear(root.translated_local(upper.get_center()),upper.size,other):return false
     return true
+
+# Only the actor can shorten a free-air pose. A solid in front may be
+# approached tangentially or head on. Prove there is room behind it, without
+# excluding the wall itself, its parent, or other shapes on the same body.
+func _wall_room(a:CharacterBody3D,arc:PackedVector3Array,root:Transform3D,path:Array[AABB],bands:Array) -> bool:
+    var hit:=Terrain.forward_hit(a,root.basis.z,true)
+    if hit.is_empty() or absf(hit.normal.y)>.025 or hit.normal.dot(root.basis.z)>-.90:return false
+    var n:Vector3=hit.normal.slide(Vector3.UP).normalized()
+    for p in arc:
+        if (p-hit.position).dot(n)<a._capsule.radius+.036*a.body_scale:return false
+    var axis:=root.basis.inverse()*n
+    var shell:float=(root.origin-hit.position).dot(n)
+    var shifted:Array[AABB]=[]
+    var peak:=0.
+    for b in path:
+        var gap:=shell+axis.dot(b.get_center())-.5*axis.abs().dot(b.size)
+        peak=maxf(peak,.024-gap)
+        b.position+=axis*maxf(0.,.024-gap)
+        shifted.append(b)
+    if peak<=0.:return false
+    # Reserve the entire range of the correction, including its easing
+    # tails. The original wall and everything behind us still participate.
+    for i in path.size():
+        var furthest:=path[i]
+        furthest.position+=axis*peak
+        shifted[i]=shifted[i].merge(furthest)
+    if not a.perception.path_clear(root,shifted,_top):return false
+    path.assign(shifted)
+    var depth:=0.
+    for band:Array in bands:depth=maxf(depth,band[1])
+    var rim:Vector3=hit.position
+    rim.y=Terrain.face_top(a,hit,a._jump_floor)
+    if not is_finite(rim.y):return false
+    wall=hit
+    wall.rim=rim
+    wall.span=depth*a.body_scale
+    wall.high=smoothstep(.32,.80,(rim.y-root.origin.y)/a.body_scale)
+    wall.limit=peak
+    return true
+
+# Ask the blended skin how much to withdraw. Keep the jump's physics
+# trajectory and the direction along the wall, including on a retreating E.
+func withdrawal(a:CharacterBody3D,previous:Vector3,phase:float) -> Vector3:
+    if wall.is_empty() or not is_instance_valid(wall.collider) or not wall.collider.is_inside_tree():return Vector3.ZERO
+    var n:Vector3=wall.normal.slide(Vector3.UP).normalized()
+    var sk:=a._anim.get_parent() as Skeleton3D
+    var scale:float=a.body_scale
+    var rim:Vector3=wall.rim
+    var need:float=a._sole.clear_edge(n,rim+previous,.017*scale)
+    var head:=sk.to_global(sk.get_bone_global_pose(sk.find_bone(&"head")).origin)-previous
+    if head.y<rim.y+.18*scale:
+        need=maxf(need,.18*scale-(head-rim).dot(n))
+    # Begin making room during the entry blend, before the first hand/foot
+    # reaches full extension. Keep it for the return past the rim too.
+    # Sample the height once at the link, so passing the top of the wall
+    # does not instantly turn off the ease while the feet are still rising.
+    var distance:float=(a.global_position-rim).dot(n)
+    var reserve:=maxf(0.,wall.span-.03*scale-distance)*lerpf(.8,1.,wall.high)
+    var t:=clampf(phase/lerpf(.325,.185,wall.high),0.,1.)
+    var ease:=t*(1.+t*(1.-t))*(1.-smoothstep(.74,1.02,phase))
+    return n*minf(wall.limit,maxf(need,reserve*ease))
 
 # Only the part of a bent limb crossing a raised edge needs lifting.
 # Never raise the whole mesh to the destination at the start of a jump.

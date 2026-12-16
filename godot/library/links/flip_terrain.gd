@@ -47,7 +47,9 @@ func _behind(a:CharacterBody3D) -> void:
     # The actor facing a wall may still evade away from it. A full-body
     # box includes empty space between the arm and the trailing shoe.
     var src:=a.position+Vector3.UP*.065*_scale
-    var hit:=Terrain.joined_face(a,a.perception.ray(src,src-_axis*.97*_scale))
+    var reach:=.97*_scale
+    if hurdle.active:reach=maxf(reach,pose.half_span+.025)+maxf(0.,-hurdle.launch)
+    var hit:=Terrain.joined_face(a,a.perception.ray(src,src-_axis*reach))
     if hit.is_empty() or hit.normal.dot(_axis)<.78:return
     if not a.GroundPatch.safe_surface(hit.collider):return
     var high:=Terrain.face_top(a,hit,a.position.y)
@@ -72,6 +74,16 @@ func _landing(a:CharacterBody3D,distance:float) -> bool:
     return true
 
 func _fit_arc(f,travel:float,original:PackedVector3Array) -> void:
+    # Reserve the launch only once. A correction added after fitting
+    # the arc would push the capsule back into the obstacle it must clear.
+    if is_finite(_back):
+        var required:=hurdle.launch
+        for i in range(_push,_push+ceili((_touch-_push)*Clearance.EDGE)):
+            var u:=(i-_push)/float(_touch-_push)
+            var y:=4.*hurdle.peak*u*(1.-u)+rise*smoothstep(0.,.88,u)
+            var trailing:=pose.below(i,_behind_top+.025-y).x
+            required=maxf(required,.021-_back-trailing)
+        hurdle.launch=maxf(hurdle.launch,minf(required,hurdle.front-hurdle.gap))
     hurdle.fit_distance(travel)
     var launch:=hurdle.launch
     var peak:=hurdle.peak
@@ -123,7 +135,7 @@ func _slope(f,raw:PackedVector3Array) -> void:
     title="沿坡"
 
 func _clear_rear(f) -> void:
-    if not is_finite(_back):return
+    if hurdle.active or not is_finite(_back):return
     var offset:=0.
     for i in range(_entry+1,_touch):
         var p:Vector3=f._track[i]
@@ -133,6 +145,27 @@ func _clear_rear(f) -> void:
     for i in range(_entry+1,_touch):
         var weight:=smoothstep(_entry,_entry+8,i)*(1.-smoothstep(_push+4,_touch,i))
         f._track[i]+=_along*(weight*offset)
+
+var _tuck:=Vector2.ZERO
+
+# With the torso between two faces the trailing leg can no longer clear
+# the rear lip by moving the body. Keep the original ankle angle and
+# close only the affected knee until the shoe clears the top.
+func clear_trailing_foot(a:CharacterBody3D,dt:float) -> void:
+    if rear_hit.is_empty() or not hurdle.active:return
+    if a._flight.phase(a._elapsed)>.40 and _tuck.is_zero_approx():return
+    var normal:Vector3=rear_hit.normal
+    var sk:=a._anim.get_parent() as Skeleton3D
+    var origin:=sk.global_position
+    a._sole.lowest(false,sk.global_basis.transposed()*normal,true)
+    var space:float=(origin-rear_hit.position).dot(normal)
+    var needed:Vector2=Vector2.ONE*(.027*_scale-space)-a._sole.per_foot
+    a._sole.lowest(false,sk.global_basis.transposed()*Vector3.UP,true)
+    var edge:float=a._start.y+_behind_top+.013*_scale-origin.y
+    for leg in 2:
+        var push:=needed[leg] if a._sole.per_foot[leg]<edge else 0.
+        _tuck[leg]=clampf(maxf(push,_tuck[leg]-dt*3.2*_scale),0.,.39*_scale)
+    a.ref_links.plant.offset_feet(a,_tuck,normal,dt)
 
 # For a downhill departure, a heel or palm in the broad pose envelope
 # may be over the support we just left. Never pick another landing point.
@@ -159,10 +192,10 @@ func plan(a:CharacterBody3D,f,take:Animation,basis:Basis) -> int:
     var peak:=0.
     for i in range(_push,_touch+1):peak=maxf(peak,raw[i].y)
     hurdle.peak=peak
-    _behind(a)
     var graded:=grade.measure(a,_axis,reach,pre)
+    if not graded:hurdle.inspect(a,_axis,_sign<0.,limit,reach,pre,f.stride!=null)
+    _behind(a)
     if not graded:
-        hurdle.inspect(a,_axis,_sign<0.,limit,reach,pre,f.stride!=null)
         if hurdle.active:
             var clearance:=hurdle.rise+.085*_scale
             hurdle.peak=maxf(hurdle.peak,pose.required_peak(_push,_touch,clearance,Clearance.EDGE))

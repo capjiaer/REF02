@@ -1,7 +1,9 @@
 extends RefCounted
 ## Owns character displacement. The animation clock can propose a delta,
 ## never a destination to catch up to after a blocked step.
+const TOUCH_GAP:=.004
 var _body:CharacterBody3D
+var _foot:CollisionShape3D
 
 func _init(body:CharacterBody3D) -> void:
     _body=body
@@ -12,6 +14,44 @@ func slide(snap:=-1.) -> bool:
     var blocked:=_body.move_and_slide()
     _body.floor_snap_length=original
     return blocked
+
+# This ray lives entirely inside the standing capsule. Enable it only for
+# a confirmed landing, never for a wall test or to bridge a missing floor.
+func _touch_floor() -> void:
+    if not _foot:
+        var ray:=SeparationRayShape3D.new()
+        ray.length=.10
+        _foot=CollisionShape3D.new()
+        _foot.name="LandingProbe"
+        _foot.shape=ray
+        _foot.rotation.x=PI*.5
+        _foot.position.y=ray.length
+        _body.add_child(_foot)
+    _foot.disabled=false
+    var snap:=_body.floor_snap_length
+    _body.floor_snap_length=3.*TOUCH_GAP
+    snap_to_floor()
+    _body.floor_snap_length=snap
+    _foot.disabled=true
+
+# Use the same last step for the live body and for midair predictions.
+func approach(at:Vector3,level:float) -> float:
+    return minf(0.,level+TOUCH_GAP-at.y)
+
+# Only the final millimetres of an actual level crossing use vertical
+# floor snap. Preserve the horizontal slide and the normal gravity step
+# whenever a wall redirects the motion away from the measured support.
+func descend(dt:float) -> void:
+    var feet:=_body.global_position
+    var speed:=_body.velocity.y
+    var level:float=_body.perception.level_crossing(feet,_body.velocity*dt)
+    if not is_finite(level):
+        slide()
+        return
+    _body.velocity.y=approach(feet,level)/dt
+    slide()
+    if not _body.is_on_floor():_touch_floor()
+    _body.velocity.y=0. if _body.is_on_floor() else speed
 
 func snap_to_floor() -> void:
     _body.apply_floor_snap()

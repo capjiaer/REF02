@@ -47,12 +47,39 @@ func test(from:Transform3D,travel:Vector3,hit:KinematicCollision3D=null,limit:=1
     sweep_count+=1
     return _body.test_move(from,travel,hit,_body.safe_margin,false,limit)
 
+# With a long diagonal sweep a capsule can skip a flat contact by a tick.
+# Confirm that the feet cross the same static plane under BOTH ends.
+# Leave slopes, lips, moving platforms and open air to the regular sweep.
+func level_crossing(at:Vector3,step:Vector3) -> float:
+    if step.y>=0.:return -INF
+    var end:=ground(at+step,-step.y,0.,.99999)
+    if end.is_empty() or not _body.GroundPatch.safe_surface(end.collider):return -INF
+    var start:=ground(at,0.,-step.y,.99999)
+    if start.is_empty() or start.rid!=end.rid or start.shape!=end.shape:return -INF
+    if absf(start.position.y-end.position.y)>.001:return -INF
+    return end.position.y
+
 func headroom(height:float) -> bool:
     var hit:=KinematicCollision3D.new()
     if not test(_body.global_transform,Vector3.UP*height,hit,4):return true
     for i in hit.get_collision_count():
         if hit.get_normal(i).y<-.35:return false
     return true
+
+# A tucked mesh can pass below a beam that stops the upright capsule.
+# Check the crown over the whole arc, including roofs offset from launch.
+# A clear broad box costs one query. Only refine close to geometry.
+func crown_obstruction(facing:Basis,path:PackedVector3Array) -> int:
+    var height:float=_body._capsule.height
+    var r:float=_body._capsule.radius+.006
+    var root:=Transform3D(facing,_body.global_position+Vector3.UP*(height-_body._capsule.radius))
+    var bounds:=AABB()
+    for p in path:bounds=bounds.expand(p)
+    bounds=bounds.grow(r)
+    if box_clear(root.translated_local(bounds.get_center()),bounds.size):return -1
+    for i in path.size():
+        if not capsule_clear(root*path[i],r,r*2.):return i
+    return -1
 
 func _query(shape:Shape3D,pose:Transform3D) -> PhysicsShapeQueryParameters3D:
     var q:=PhysicsShapeQueryParameters3D.new()

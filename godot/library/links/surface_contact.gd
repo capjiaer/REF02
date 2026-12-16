@@ -14,6 +14,7 @@ var _foot:bool
 var _terrain
 var _depth:float
 var _lateral:int
+var support_delta:=0.
 
 func prepare(terrain,profile:Dictionary,scale:float,start:int,duration:float) -> bool:
     track=profile.get("support_mm",[])
@@ -36,6 +37,10 @@ func prepare(terrain,profile:Dictionary,scale:float,start:int,duration:float) ->
         last=19
         _depth=76.
         _lateral=track[14][0]
+    # The pressure point lies to one side of the actor. On a grade the
+    # two hand positions can differ by more than ten centimetres.
+    var support:Vector3=terrain.side*_lateral-terrain.normal*_depth
+    support_delta=-support.dot(terrain.top_up)*.001*scale/terrain.top_up.y
     if terrain.entering_from_air:
         var chord:=_anchor(first).distance_to(terrain.origin)
         var step_time:=maxf(.1,duration)/float(track.size()-1)
@@ -51,7 +56,7 @@ func prepare(terrain,profile:Dictionary,scale:float,start:int,duration:float) ->
 func _anchor(frame:int) -> Vector3:
     var v:Array=track[frame]
     var delta:Vector3=_terrain.side*float(_lateral-v[0])+_terrain.normal*(float(v[2])-_depth)-Vector3.UP*float(v[1])
-    return _terrain.top+delta*.001*_scale+Vector3.UP*.003
+    return _terrain.top+delta*.001*_scale+Vector3.UP*(.003+support_delta)
 
 func point(frame:int) -> Vector3:
     if frame>=first and frame<=last:return _anchor(frame)

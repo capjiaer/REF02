@@ -145,6 +145,18 @@ func _height(section:Array,offset:float,gap:=.009) -> float:
     for j in range(start,end+1):bottom=minf(bottom,section[j])
     return maxf(y,terrain.top.y+gap-bottom*.001*size_factor)
 
+# Invert the height test. On the approach a fingertip sometimes reaches a
+# higher part of the rim one frame early. Keep the root just outside until
+# the same recorded pose can support the height without a vertical snap.
+func _approach_depth(section:Array,z:float,ceiling:float) -> float:
+    var cell:float=_profile.step_mm*.001*size_factor
+    var origin:float=section[0]*.001*size_factor
+    var first:=maxi(1,1+floori((-z-.016-origin)/cell))
+    for j in range(section.size()-1,first-1,-1):
+        if section[j]*.001*size_factor<ceiling:
+            return minf(z,-origin-j*cell-.0161)
+    return z
+
 func _prepare(a) -> bool:
     failed_at=""
     var clip:StringName=CLIPS[terrain.kind]
@@ -159,13 +171,23 @@ func _prepare(a) -> bool:
     if assisted:_sample_first=contact.entry
     var count:=raw.size()-_sample_first
     var heading:=-terrain.normal
-    if not Terrain.supported(a,terrain.finish,heading):return false
+    if not Terrain.supported(a,terrain.finish,heading,.03,Vector3.UP if terrain.across else terrain.top_up):return false
     # A held catch has already checked both soles and the two-hand
     # patch. Allow a shorter stopping stance than a running dismount.
     if not terrain.across and grip.frame<0 and terrain.depth<.56*a.body_scale:return false
     var offset:=PackedFloat32Array()
     offset.resize(count)
     _arc.clear()
+    var grade:=terrain.graded_mount()
+    var lead:=grade and not terrain.entering_from_air
+    var step_y:=.061 if assisted else .042
+    var plant_z:=0.
+    if lead and assisted:
+        var span:=maxi(1,contact.first-_sample_first)
+        var anchor:=contact.point(contact.first)
+        plant_z=(anchor-terrain.top).dot(heading)
+        step_y=maxf(step_y,(anchor.y-terrain.origin.y)/span+.002)
+    var high_side:=absf(terrain.top_up.dot(terrain.side))*.265*terrain.scale/terrain.top_up.y
     for i in count:
         var u:=i/float(count-1)
         var p:=contact.point(_sample_first+i) if assisted else _base_pos(u)
@@ -175,7 +197,10 @@ func _prepare(a) -> bool:
         var lift:=maxf(0.,_height(section,z)-p.y)
         var score:=lift*lift
         var ds:=0.
-        if score>.0001 and i>0 and i<count-1:
+        # Sample zero is still the outgoing standing pose. On an incline
+        # find room for the approaching hand along the normal before
+        # computing the height envelope. The real first point stays fixed.
+        if score>.0001 and (i>0 or lead) and i<count-1:
             # Move a knee back from the leading face before lifting the
             # entire root. On exit the trailing heel needs room in front.
             var sign_step:=1. if terrain.across and u>.53 else -1.
@@ -202,6 +227,25 @@ func _prepare(a) -> bool:
         var frame:=_sample_first+i
         var gripping:=assisted and contact.near_support(frame)
         var gap:=.003 if gripping else .009
+        if grade:
+            # Meet a known palm or toe at its measured level. A two-hand
+            # reach needs the higher side of the support patch.
+            if assisted and frame<=contact.last+1:gap+=contact.support_delta
+            elif not assisted:gap+=high_side*(1.-smoothstep(.53,.83,i/float(count-1)))
+        if lead and i>0 and i<count-1 and (not assisted or frame<contact.first):
+            var low:=terrain.top.y+gap-terrain.origin.y-step_y*i
+            if low>0.:
+                var adjusted:=_approach_depth(raw[frame],z,low)
+                for j in [frame-1,frame+1]:
+                    adjusted=_approach_depth(raw[j],adjusted,low-.020)
+                if assisted:
+                    # Keep the hand's first bearing point reachable. Start
+                    # lifting earlier instead of rushing into the last key.
+                    var reachable:=plant_z-.066*terrain.scale*(contact.first-frame)
+                    adjusted=maxf(adjusted,minf(z,reachable))
+                adjusted=maxf(z-offset[i]-.396,adjusted)
+                p+=heading*(adjusted-z)
+                z=adjusted
         var required:=maxf(floor_y,_height(raw[frame],z,gap))
         # During support the supporting limb's vertical velocity cancels the root's.
         if i>0 and i<count-1:
@@ -209,15 +253,28 @@ func _prepare(a) -> bool:
                 var travel:=.020
                 if gripping:travel=maxf(travel,contact.support_travel(frame,n))
                 required=maxf(required,_height(raw[n],z,gap)-travel)
+        if lead:
+            # Sample zero is the outgoing stand. The live skin is measured
+            # again after blending each frame in the movement controller.
+            var blend:=smoothstep(0.,.09,i*duration/float(raw.size()-1))
+            required=lerpf(p.y,required,blend)
+            p=_arc[i].lerp(p,blend)
         p.y=maxf(p.y,required)
         _arc[i]=p
+    if lead and assisted:
+        for i in range(1,contact.first-_sample_first+1):
+            step_y=maxf(step_y,minf(.10,(_arc[i].y-terrain.origin.y)/i))
     # A bounded envelope smooths the support switch without cutting corners
     # through the physical edge. Only lift a sample, never push it downward.
     for k in 2:
         for j in range(count-1):
             var i:=count-1-j if k else j
             var neighbour:=i-1 if k else i+1
-            _arc[i].y=maxf(_arc[i].y,_arc[neighbour].y-.080)
+            if grade:
+                # Propagate a required rise across the whole approach.
+                _arc[neighbour].y=maxf(_arc[neighbour].y,_arc[i].y-step_y)
+            else:
+                _arc[i].y=maxf(_arc[i].y,_arc[neighbour].y-.080)
     for k in 2:
         var copy:=_arc.duplicate()
         for i in range(1,count-1):

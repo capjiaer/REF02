@@ -18,8 +18,14 @@ godot --path godot -- --office
 | 想试什么 | 操作 |
 | --- | --- |
 | 走、跑、停 | 鼠标转镜头，WASD 移动，Alt + W 慢跑，Shift + W 冲刺。跑中松开 W，或直接反按 S |
+| [冲刺跳接前翻](docs/预览/跳接对照.mp4) | 按 1 回直道。Shift + W 跑稳，先单按空格。复位后同速起跳，空格后紧接 Q。原身高白龙娘约从 4.00 米增至 4.80 米 |
+| 左右侧翻 | A + X 向左，X 或 D + X 向右。公司版空中横移与 E 的腾空距离相同。空间不够时先试原短侧翻 |
 | 前翻接跑 | 按 1，Shift + W 跑稳后按 Q。一直按住可续跑，空中松键可收步。再试前翻下落时按 V |
+| [潜行和匍匐](docs/预览/低姿移速.mp4) | 按 1 回中央，用 W 步行。C 切潜行，Z 切匍匐，再按同一个键恢复。步行 1.65 米/秒，潜行 1.32 米/秒，匍匐 1.155 米/秒 |
 | 贴墙跳 | 按 3，冲向蓝墙，快到墙面或已贴住时按空格。空中按 F 抓墙，接着按 W 向上爬。斜跳时可沿墙移动 |
+| 面墙接翻和坡侧攀爬 | Shift + F7 到墙前，空格后点 Q 或 E。Shift + F9 到坡侧，试 F 或空格后按 F |
+| 蓝墙速降 | Shift + F11 后按 F 抓墙，按 W 上爬。松开 W，点 F 松手，下落中再点 F 抓回。空格蹬离后要先落地 |
+| 绿台夹缝 | 按 `Shift + [` 或 `Shift + ]`，站定后按 E。对比紧贴矮台和站在两台中间起跳。按 0 重试 |
 | 低通道 | 4 号用 C 蹲行，5 号用 Z 匍匐。用 `[` 和 `]` 到外侧，试空格起跳接 F 登顶 |
 | 对比身高 | 在庭院空旷处站稳，PgUp / PgDn 切换 120、135、150、165、180 厘米，Home 恢复角色原身高，T 换角色 |
 | 坡面与台阶 | 按 6 走到坡中，试 Q、E。F6 沿楼梯按住 W 或跑向坡顶，最后一级可跳。F10 按住 W，落稳后按空格逐级跳上 60 厘米台阶 |
@@ -59,6 +65,10 @@ godot --path godot -- --office
 
 ```powershell
 .\tools\motion.ps1 test-cells
+.\tools\motion.ps1 test-contacts -Rate 60
+.\tools\motion.ps1 test-flights -Rate 60
+.\tools\motion.ps1 jumps
+.\tools\motion.ps1 gaits
 .\tools\motion.ps1 test
 .\tools\motion.ps1 motions
 .\tools\motion.ps1 actions
@@ -69,6 +79,9 @@ godot --path godot -- --office
 ```
 
 - `test-cells` 检查单元属性、片段区间、F4 菜单、各个版本的实际播放和角色走过的衔接。默认 60 Hz，可用 `-Rate 30` 或 `-Rate 120` 单独复测。
+- `test-contacts` 检查两张地图的步速、贴墙跳接、夹缝后翻、坡侧攀爬和松手再抓。默认 60 Hz。选 `-Rate 120` 还会用 Blender 自带的 Python 检查实际蒙皮。
+- `test-flights` 逐帧对照普通跳和接翻，测左右侧翻、平地增程、窄台和低顶。选 `-Rate 120` 时额外核对蒙皮。用 `jumps` 录制[五组同屏对照](docs/预览/跳接对照.mp4)。
+- `gaits` 同步录制三条 6 秒的移动轨迹，输出到 `build/preview/gaits/motion-lab.mp4`。需要支持 libx264 的 FFmpeg。
 - `test` 核验 [165 项输入摘要](assets/inputs.sha256) 和动作索引，运行控制器与蒙皮检查。日志在 `build/logs/`，逐帧结果在 `build/validation/`。结束后可在 `build/validation/height_summary.md` 查看本机的身高实测表。
 - `motions` 保留现有体型，重新烘焙、验证并发布动作。改了骨架、身体部件或蒙皮时用 `build` 全量构建。两种流程都在 `build/staging/` 隔离生成，发布前检查源文件。手工雕改请另存副本。
 - `actions` 把烘焙结果挂回可编辑的 Blender 副本。新克隆先运行 `motions` 生成中间文件，再运行 `actions`。三种体型的副本位于 `build/actions/`。

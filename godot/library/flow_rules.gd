@@ -2,6 +2,9 @@ extends RefCounted
 ## Supplements REF02's 15 stock exits. The original windows and recorded
 ## takeoffs are never rewritten. The destination still performs its own
 ## space, support and stance checks in the controller.
+# Releasing an existing grip leaves the hands close to the wall. Join
+# R036 after the initial airborne arm swing, in one-based 30 Hz frames.
+const REGRAB:={"entry":18,"blend":.21,"support":"hands","source":"release"}
 const MORE:={
     &"Vault":[KEY_E,KEY_X,KEY_J,KEY_C],
     &"Mantle":[KEY_C,KEY_J],

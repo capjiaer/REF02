@@ -3,6 +3,7 @@ extends RefCounted
 # material is only needed for sustained wall climbing. All distances in m.
 var kind:StringName=&""
 var top:=Vector3.ZERO
+var top_up:=Vector3.UP
 var edge:=Vector3.ZERO
 var normal:=Vector3.ZERO
 var side:=Vector3.ZERO
@@ -21,8 +22,12 @@ var base_y:=0.
 var routes:Array[Dictionary]=[]
 var origin:=Vector3.ZERO
 
+func graded_mount() -> bool:
+    return top_up!=Vector3.UP and not across
+
 func clear():
     kind=&""
+    top_up=Vector3.UP
     reason=""
     surface=null
     contacts.clear()
@@ -70,9 +75,11 @@ static func open_rim(a:CharacterBody3D,from:Vector3,dir:Vector3,span:float,groun
         var sample:=base+dir*span*float(frac)
         var under:Dictionary=a.perception.ray(sample,sample+Vector3.UP*(reach+.30))
         if under.is_empty() or under.normal.y>-.93 or not under.collider is StaticBody3D:continue
-        var src:=base
-        src.y=under.position.y+.012
-        var face:Dictionary=a.perception.ray(src,src+dir*span)
+        # Follow the measured underside. A level ray aimed downhill or
+        # uphill can miss the thin vertical rim even with a valid top.
+        var along:=dir-Vector3.UP*dir.dot(under.normal)/float(under.normal.y)
+        var src:Vector3=under.position-along*span*float(frac)+Vector3.UP*.012
+        var face:Dictionary=a.perception.ray(src,src+along*span)
         if face.is_empty() or face.rid!=under.rid or face.shape!=under.shape:continue
         if face.normal.dot(dir)>-.64 or absf(face.normal.y)>.14:continue
         if (foot-face.position).dot(face.normal)<-.01:continue
@@ -96,6 +103,12 @@ static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionar
         hit=a.perception.ray(hip,hip+front*span)
     if hit.is_empty():
         hit=open_rim(a,hip,front,span,a._jump_floor if air else a.position.y,air)
+    elif absf(hit.normal.y)>.93 and absf(hit.normal.y)<.9999:
+        # A horizontal ray may skim the top or underside before finding
+        # a vertical face. Trace back to the rim of that exact shape.
+        var rim:=open_rim(a,hip,front,span,a._jump_floor if air else a.position.y,air)
+        if rim.is_empty() or rim.rid!=hit.rid or rim.shape!=hit.shape:return {}
+        hit=rim
     else:
         hit=joined_face(a,hit)
     if hit.is_empty() or hit.normal.dot(front)>-.64 or absf(hit.normal.y)>.14:return {}
@@ -106,11 +119,18 @@ static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionar
 static func ground(a:CharacterBody3D,at:Vector3,above:float,below:float) -> Dictionary:
     return a.perception.ground(at,above,below)
 
-static func supported(a:CharacterBody3D,at:Vector3,forward:Vector3,clearance:=.03) -> bool:
+# A height difference across two palms may be the grade of the same
+# walkable face. Compare every support probe with that plane, not a level sill.
+static func on_plane(p:Vector3,at:Vector3,up:Vector3) -> Vector3:
+    if up==Vector3.UP:return p
+    p.y=at.y-(p-at).slide(Vector3.UP).dot(up)/up.y
+    return p
+
+static func supported(a:CharacterBody3D,at:Vector3,forward:Vector3,clearance:=.03,up:=Vector3.UP) -> bool:
     var side_dir:=forward.cross(Vector3.UP)
     var f:float=a.body_scale
     for offset in [Vector3.ZERO,side_dir*.19,-side_dir*.19,forward*.215,-forward*.215]:
-        var foot:Vector3=at+offset*f
+        var foot:=on_plane(at+offset*f,at,up)
         var h:=ground(a,foot,.098,.10)
         if h.is_empty() or absf(foot.y-h.position.y)>clearance:return false
     return a.perception.standing_room(at)
@@ -154,33 +174,35 @@ static func face_depth(a:CharacterBody3D,hit:Dictionary,dir:Vector3,top:float,li
         distance=minf(distance,(signf(d[axis])*extent[axis]-o[axis])/d[axis])
     return distance
 
-static func top_depth(a:CharacterBody3D,edge:Vector3,direction:Vector3,limit:float) -> float:
+static func top_depth(a:CharacterBody3D,edge:Vector3,direction:Vector3,limit:float,up:=Vector3.UP) -> float:
     # Follow the walkable top even when a single mesh holds multiple steps.
     # Search only as far as the longest relevant landing zone.
     var step:=.07
     var span:=step
     while span<limit:
-        if not flat_at(a,edge+direction*span):break
+        if not flat_at(a,on_plane(edge+direction*span,edge,up)):break
         span+=step
     var low:=span-step
     var high:=span
     for i in 5:
         var middle:=(low+high)*.5
-        if flat_at(a,edge+direction*middle):low=middle
+        if flat_at(a,on_plane(edge+direction*middle,edge,up)):low=middle
         else:high=middle
     return low
 
 static func jump_hint(a:CharacterBody3D,hit:Dictionary) -> String:
-    var peak:float=pow(4.1,2.)*a.body_scale/(2.*a.GRAVITY)+4.1*sqrt(a.body_scale)/120.
-    var ceiling:=air_reach(a)+peak
+    var court:bool=a.choices.chained and a.choices.selected.jump=="company"
+    var ceiling:float=air_reach(a)+a.jump_apex(a.JUMP,court)
     var p:Vector3=hit.position-hit.normal*.055
     p.y=a.position.y
-    var high:=ground(a,p,maxf(ceiling+.06,3.9),.01)
-    if high.is_empty():return ""
-    var rise_m:float=high.position.y-floor_level(a)
-    if rise_m<a.surfaces.get_value("ReachUp","max_wall"):return ""
+    var high:=ground(a,p,maxf(ceiling+.06,3.95),.01)
+    if high.is_empty() or high.rid!=hit.rid or high.shape!=hit.shape:return ""
+    var edge:Vector3=a.position-hit.normal*(a.position-hit.position).dot(hit.normal)
+    edge.y=high.position.y
+    var rise_m:float=on_plane(edge,high.position,high.normal).y-floor_level(a)
+    if rise_m<=a.surfaces.get_value("ReachUp","max_wall")+.00001:return ""
     if rise_m>ceiling+.001:return "台沿高 %.0f 厘米   当前体型跳抓约 %.0f 厘米" % [rise_m*100.,ceiling*100.]
-    return "空格跳跃    空中点 F 抓沿   %.0f 厘米" % (rise_m*100.)
+    return "台沿高 %.0f 厘米   先按空格跳起，再按 F 抓沿" % (rise_m*100.)
 
 static func above_hand(a:CharacterBody3D,hit:Dictionary) -> float:
     var p:Vector3=hit.position-hit.normal*.055
@@ -217,6 +239,9 @@ func _measure(a:CharacterBody3D,hit:Dictionary) -> bool:
         if head.rid!=hit.rid or head.shape!=hit.shape:return false
     top=edge
     top.y=head.position.y
+    if head.normal.y<.9999:
+        top_up=head.normal
+        top=on_plane(top,head.position,top_up)
     rise=top.y-base_y
     if rise<.06 or rise>max_y+.00001:return false
     var side_guard:=.265*scale
@@ -224,16 +249,19 @@ func _measure(a:CharacterBody3D,hit:Dictionary) -> bool:
     # this same edge until both hands and the landing fit on one tread.
     var fits:=false
     for offset in [0.,.12,-.12,.24,-.24,.36,-.36]:
-        var candidate:=top+side*float(offset)*scale
-        var anchor:=candidate-normal*.052
-        if not flat_at(a,anchor+side*side_guard) or not flat_at(a,anchor-side*side_guard):continue
+        var candidate:=on_plane(top+side*float(offset)*scale,top,top_up)
+        var anchor:=on_plane(candidate-normal*.052,top,top_up)
+        if not flat_at(a,on_plane(anchor+side*side_guard,top,top_up)):continue
+        if not flat_at(a,on_plane(anchor-side*side_guard,top,top_up)):continue
         if offset!=0. and not flat_at(a,anchor):continue
-        edge+=candidate-top
+        if candidate.y-base_y<.06 or candidate.y-base_y>max_y+.00001:continue
+        edge+=(candidate-top).slide(Vector3.UP)
         top=candidate
+        rise=top.y-base_y
         fits=true
         break
     if not fits:return false
-    depth=top_depth(a,top,-normal,2.22)
+    depth=top_depth(a,top,-normal,2.22,top_up)
     return depth>.07
 
 func inspect(a:CharacterBody3D,hit:Dictionary,air:=false) -> bool:
@@ -242,7 +270,8 @@ func inspect(a:CharacterBody3D,hit:Dictionary,air:=false) -> bool:
     entering_from_air=air
     base_y=a._jump_floor if air else floor_level(a)
     if not _measure(a,hit):
-        reason="前方没有可落脚的边沿"
+        if not air:reason=jump_hint(a,hit)
+        if reason=="":reason="前方没有可落脚的边沿"
         return false
     var progressed:float=(origin-top).dot(-normal) if air else 0.
     if air and (origin.y<base_y+.025 or progressed>depth+.08*scale):
@@ -277,8 +306,8 @@ func inspect(a:CharacterBody3D,hit:Dictionary,air:=false) -> bool:
         if mount!=&"":
             var aim:=minf(.78*scale,.5*depth)
             if air:aim=clampf(maxf(aim,progressed+.24*scale),.26*scale,depth-.28*scale)
-            var candidate:=top-normal*aim
-            if progressed<=aim+.045 and supported(a,candidate,-normal):
+            var candidate:=on_plane(top-normal*aim,top,top_up)
+            if progressed<=aim+.045 and supported(a,candidate,-normal,.03,top_up):
                 var title:String={&"StepUp":"迈上台阶",&"LedgeUp":"扶沿登台",&"ReachUp":"跃起攀上高台"}[mount]
                 if air:title={&"StepUp":"借势翻上台面",&"LedgeUp":"空中扶沿登台",&"ReachUp":"跳起抓沿登顶"}[mount]
                 mounting={"kind":mount,"end":candidate+Vector3.UP*.005,"across":false,"name":title,"where":"落在顶面"}
@@ -369,6 +398,6 @@ func has_headroom(a:CharacterBody3D,p:Vector3) -> bool:
     if base>=y:return true
     for sign_x in [-1.,0.,1.]:
         var probe:=p+side*float(sign_x)*.19*scale
-        probe.y=base
+        probe.y=base if top_up==Vector3.UP else maxf(p.y+.025,on_plane(probe,top,top_up).y+.02)
         if not a.perception.ray(probe,probe+Vector3.UP*(y-base)).is_empty():return false
     return true

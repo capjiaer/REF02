@@ -39,11 +39,14 @@ func reset(lane:=0) -> void:
     go(.10)
     check(actor.is_on_floor(),"重置后未着地")
 
+var launch_from:=Vector3.ZERO
+
 func jump(gear:int,key:int,delay:float,late:=false) -> PackedVector3Array:
     reset()
     var z:=-1 if gear>0 else 0
     var sprint:=gear==2
     go(.49,0,z,sprint)
+    launch_from=actor.global_position
     step(KEY_SPACE,0,z,sprint)
     var path:=PackedVector3Array()
     var sent:=false
@@ -91,7 +94,13 @@ func flights() -> void:
                 check(base.size()==path.size(),"改变了触地帧 %d / %d"%[base.size(),path.size()])
                 var worst:=0.
                 for i in mini(path.size(),base.size()):
-                    worst=maxf(worst,base[i].distance_to(path[i]))
+                    var change:=path[i]-base[i]
+                    # Only the accepted front turn gains horizontal reach.
+                    if key==KEY_Q and delay<.4:change.z=0.
+                    worst=maxf(worst,change.length())
+                if key==KEY_Q and delay<.4:
+                    var expected:float=(launch_from.z-base[-1].z)*.20 if gear>0 else .38*actor.body_scale
+                    check(absf(base[-1].z-path[-1].z-expected)<.004,"跳接没有正确增程 "+str([gear,delay,base[-1],path[-1],expected]))
                 check(worst<.003,"跳跃轨迹偏移 %.4f m，档位 %d，键 %d"%[worst,gear,key])
 
 func moves() -> void:
@@ -106,6 +115,12 @@ func moves() -> void:
         check(actor._action==pair[2],"未启动 "+pair[2]+" "+actor.hint)
         go(2.1)
         var target:Vector3=player.get_animation(pair[2]).get_meta("trajectory")[-1]
+        if pair[0]==KEY_X:
+            var p:PackedVector3Array=player.get_animation(pair[2]).get_meta("trajectory")
+            var side:Dictionary=actor.choices.cells.turn_span(pair[2])
+            var ref:PackedVector3Array=player.get_animation(&"ref_044").get_meta("trajectory")
+            var back:Dictionary=actor.choices.cells.turn_span(&"ref_044")
+            target.x+=signf(target.x)*(absf(ref[back.limit].z-ref[back.first].z)-absf(p[side.limit].x-p[side.first].x))
         var local:Vector3=Basis(Vector3.UP,PI)*(actor.position-origin)
         check(local.distance_to(target)<.012,"位移不正确 "+pair[2]+" "+str(local))
         check(actor._action==&"" and actor.is_on_floor(),"未正常回到地面 "+pair[2])

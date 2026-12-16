@@ -144,12 +144,12 @@ func replay() -> void:
     # Scale the body, but keep the fixed, metre-based flip trajectory
     # inside the frame. Use the same stable lens for the A/B versions.
     _headroom=0.
-    if family in ["front","back","links"]:
+    if family in ["front","back","side","links"]:
         var path:PackedVector3Array=runner._anim.get_animation(&"ref_044").get_meta("trajectory")
         var peak:=0.
         for p in path:peak=maxf(peak,p.y)
         _headroom=peak*maxf(0.,1.-runner.fit.ratio)
-        if family=="back":_headroom+=.12*runner.body_scale
+        if family in ["back","side"]:_headroom+=.12*runner.body_scale
     # Force a fresh contact before sending the first discrete action.
     _add(.08)
     match family:

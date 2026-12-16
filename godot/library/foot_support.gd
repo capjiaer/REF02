@@ -108,7 +108,10 @@ func lowest(full: bool, axis:=Vector3.UP,split:=false) -> float:
         result = minf(y,result)
     return result
 
-func clear_edge(normal:Vector3,edge:Vector3,pad:=.010) -> float:
+func clear_edge(normal:Vector3,edge:Vector3,pad:=.010,up:=Vector3.UP) -> float:
+    return _edge_offset(normal,edge,pad,up,false)
+
+func _edge_offset(normal:Vector3,edge:Vector3,pad:float,up:Vector3,lift:bool) -> float:
     # Check blended palms and fingertips below the lip. A hand already on
     # top of the wall must be allowed to cross the near face.
     var pose:=_sk.global_transform
@@ -120,18 +123,27 @@ func clear_edge(normal:Vector3,edge:Vector3,pad:=.010) -> float:
         var tr:=pose.basis*_sk.get_bone_global_pose(_joints[i]).basis
         var p:=pose.basis*_sk.get_bone_global_pose(_joints[i]).origin
         side[i]=Vector4(normal.dot(tr.x),normal.dot(tr.y),normal.dot(tr.z),normal.dot(p))
-        _rows[i]=Vector4(tr.x.y,tr.y.y,tr.z.y,p.y)
+        _rows[i]=Vector4(tr.x.dot(up),tr.y.dot(up),tr.z.dot(up),p.dot(up))
     var cursor:=0
     var result:=0.
     for end in _ends:
-        var y:=root.y
+        var y:=root.dot(up)
         var distance:=dn
         while cursor<end:
             var joint:=_indices[cursor]
             y+=_points[cursor].dot(_rows[joint])
             distance+=_points[cursor].dot(side[joint])
             cursor+=1
-        if y<pad+.002:result=maxf(result,pad-distance)
+        if lift:
+            if y<pad and distance<.075*ratio:
+                var coverage:=1.-smoothstep(.009*ratio,.075*ratio,distance)
+                var approach:=smoothstep(-.12*ratio,-.053*ratio,y)
+                # Prefer a small step away from the vertical face while
+                # there is almost no overlap. Once the hand passes the
+                # rim, carry its full weight on the sloping plane.
+                var near:=.018*ratio+maxf(0.,-distance)
+                result=maxf(result,coverage*minf(near,approach*(pad-y)/up.y))
+        elif y<pad+.002:result=maxf(result,pad-distance)
     return result
 
 func apply(model: Node3D, plane: float, dt: float, full: bool, transfer:=false) -> void:
@@ -146,7 +158,15 @@ func apply(model: Node3D, plane: float, dt: float, full: bool, transfer:=false) 
 # Resolve support against the actual grade normal. A fixed Y adjustment
 # cannot distinguish the uphill toe from the downhill heel.
 func fit_grade(a:CharacterBody3D,dt:float) -> void:
-    if a._pose!=a.HEIGHT or a.surfaces.active or a.practice.active:return
+    if a._pose!=a.HEIGHT or a.practice.active:return
+    if a.surfaces.active:
+        var terrain=a.surfaces.terrain
+        if terrain.graded_mount():
+            # Only lift points actually over the rim. The hanging foot is
+            # still allowed below the supporting hand until it crosses.
+            var extra:=_edge_offset(terrain.normal,terrain.top,.006,terrain.top_up,true)
+            a._model.position.y+=minf(extra,.18*ratio)
+        return
     if a._action!=&"" and (not a._flight or not a._flight.terrain.grade.active):return
     var hit:Dictionary=a.perception.ray(a.position+Vector3.UP*.08,a.position-Vector3.UP*.43*ratio)
     if hit.is_empty() or hit.normal.y>=.9999 or hit.normal.y<.91:return

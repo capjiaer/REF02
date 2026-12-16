@@ -1,10 +1,16 @@
 extends RefCounted
+const RigPose=preload("res://library/links/rig_pose.gd")
 ## An optional pose link inside the existing jump, following REF02 jump_flip.gd.
 ## All animation times are sampled on the 60 Hz donor. The controller alone
 ## integrates gravity. A refusal never queues a fresh grounded flip.
 const Ground = preload("res://library/ground_patch.gd")
 const MIN_AIR:=.39
 const MAX_RATE:=1.82
+const LEAP_GAIN:=.20
+const STANDING_REACH:=.38
+var _extra:=Vector3.ZERO
+var _window:=0.
+var gain:=0.
 var armed:=false
 var active:=false
 var pending:=0
@@ -23,10 +29,14 @@ var reason:=""
 var message_time:=0.
 var _arc:=PackedVector3Array()
 var _last_lift:=0.
+var _landing_blend:=0.
 var _support:Dictionary={}
 var _clearance:=preload("res://library/links/air_clearance.gd").new()
 
 func clear() -> void:
+    _extra=Vector3.ZERO
+    _window=0.
+    gain=0.
     armed=false
     active=false
     clip=&""
@@ -36,6 +46,7 @@ func clear() -> void:
     message_time=0.
     reason=""
     _last_lift=0.
+    _landing_blend=0.
     _support={}
     _arc.clear()
 
@@ -51,8 +62,22 @@ func _refuse(label:String) -> bool:
     message_time=.68
     return false
 
-func next_velocity(a:CharacterBody3D,at:Vector3,velocity:Vector3,dt:float) -> Vector3:
-    return a._route.air_velocity(at,velocity,_desired,_accel,dt,_reach)
+# A single horizontal pulse. Its velocity is zero at both ends. Sampling
+# over an integral number of physics ticks gives the same added distance
+# at every rate. The ordinary wall guard still owns the combined velocity.
+func _pulse(t:float) -> Vector3:
+    if t<=0. or t>=_window:return Vector3.ZERO
+    return _extra*((1.-cos(TAU*t/_window))/_window)
+
+func next_velocity(a:CharacterBody3D,at:Vector3,velocity:Vector3,dt:float,clock:float=-1.) -> Vector3:
+    if _window<=0.:return a._route.air_velocity(at,velocity,_desired,_accel,dt,_reach)
+    var t:=elapsed if clock<0. else clock
+    var prior:=_pulse(t)
+    # A wall may have clipped the pulse. Never subtract more forward
+    # speed than remains, or a stopped character would rebound.
+    var axis:=_extra.normalized()
+    velocity-=axis*clampf(velocity.dot(axis),0.,prior.length())
+    return a._route.air_velocity(at,velocity,_desired,_accel,dt,_reach,_pulse(t+dt))
 
 func _predict(a:CharacterBody3D,dt:float,gravity:float,scale:float) -> bool:
     var from:=a.global_transform
@@ -61,20 +86,26 @@ func _predict(a:CharacterBody3D,dt:float,gravity:float,scale:float) -> bool:
     _arc.clear()
     _arc.append(from.origin)
     for tick in range(1,ceili(1.35/dt)+1):
-        var horizontal:=next_velocity(a,from.origin,velocity,dt)
+        var horizontal:=next_velocity(a,from.origin,velocity,dt,(tick-1)*dt)
         velocity=horizontal+Vector3.UP*(velocity.y-gravity*dt)
         var delta:=velocity*dt
-        if a.perception.test(from,delta,contact):
-            if velocity.y>=0. or contact.get_normal().y<cos(a.floor_max_angle) or not Ground.safe_surface(contact.get_collider()):
-                return _refuse("翻转路径受阻，继续普通跳跃")
-            landing=from.origin+contact.get_travel()
-            # move_and_slide uses the rest of the landing tick on the
-            # contact plane. At a lip this can place the sole on top.
-            var rest:=contact.get_remainder().slide(contact.get_normal())
-            if not rest.is_zero_approx():
-                var seated:=from
-                seated.origin=landing
-                if not a.perception.test(seated,rest):landing+=rest
+        var level:float=a.perception.level_crossing(from.origin,delta)
+        if is_finite(level):delta.y=a.motor.approach(from.origin,level)
+        var hit:bool=a.perception.test(from,delta,contact)
+        if hit or is_finite(level):
+            if hit:
+                if velocity.y>=0. or contact.get_normal().y<cos(a.floor_max_angle) or not Ground.safe_surface(contact.get_collider()):
+                    return _refuse("翻转路径受阻，继续普通跳跃")
+                landing=from.origin+contact.get_travel()
+                # Use the remainder of the landing tick along the contact.
+                var rest:=contact.get_remainder().slide(contact.get_normal())
+                if not rest.is_zero_approx():
+                    var seated:=from
+                    seated.origin=landing
+                    if not a.perception.test(seated,rest):landing+=rest
+            else:
+                landing=from.origin+delta
+                landing.y=level
             _support=Ground.moving_landing(a,landing,heading,horizontal,scale)
             if _support.is_empty():
                 return _refuse("支撑面太窄，继续普通跳跃")
@@ -104,8 +135,44 @@ func try_link(a,dt:float) -> bool:
     if span.is_empty() or a.velocity.y<-.25:
         return _refuse("起跳后早点按，继续普通落地")
     heading=a._model.global_basis.z.slide(Vector3.UP).normalized()
-    if not _predict(a,dt,a.jump_gravity(),a.body_scale):
-        return false
+    var plain:=_predict(a,dt,a.jump_gravity(),a.body_scale)
+    if reverse:
+        return plain and _connect(a,name,span,true)
+
+    # Measure the same jump from Space, including the takeoff steps. If
+    # that path ends in a gap, try the longer arc against real supports too.
+    var start:Vector3=a._jump_origin
+    var target:=landing
+    var time:=length
+    if not plain:
+        # Same-height time of flight with the controller's semi-implicit
+        # gravity step. Include the height already gained before Q.
+        var gravity:float=a.jump_gravity()
+        var vy:float=a.velocity.y-.5*gravity*dt
+        var rise:float=a.global_position.y-start.y
+        time=ceilf((vy+sqrt(maxf(0.,vy*vy+2.*gravity*rise)))/(gravity*dt))*dt
+        target=a.global_position+a.velocity.slide(Vector3.UP)*time
+    var travel:Vector3=(target-start).slide(Vector3.UP)
+    if time>=.24:
+        _window=time
+        if travel.length()<.05:
+            _extra=heading*STANDING_REACH*a.body_scale
+        else:
+            _extra=travel*LEAP_GAIN
+        _extra=_extra.limit_length(minf(1.20*a.body_scale,4.5*time*time))
+        if _predict(a,dt,a.jump_gravity(),a.body_scale):
+            var ahead:float=(landing-target).slide(Vector3.UP).dot(_extra.normalized())
+            if (not plain or (ahead>.02 and landing.y>=target.y-.035)) and _connect(a,name,span,false):
+                gain=maxf(0.,ahead)
+                return true
+        # A short platform, ceiling or wall can leave room for a normal
+        # tuck even when the longer route has no valid landing.
+        _window=0.
+        _extra=Vector3.ZERO
+        plain=_predict(a,dt,a.jump_gravity(),a.body_scale)
+    return plain and _connect(a,name,span,false)
+
+func _connect(a,name:StringName,span:Dictionary,reverse:bool) -> bool:
     # The scissor reaches its foot support just after its nominal contact.
     first=float(span.first)/60.
     strike=(float(span.limit)+(3. if name.begins_with("ref_061") else 0.))/60.
@@ -175,7 +242,8 @@ func align_pose(a,dt:float) -> void:
     # Match the turning pelvis to the smaller arc of an ordinary jump.
     # Only correct the mesh. The body retains its unmodified momentum.
     transform.origin.y=maxf(transform.origin.y,(.74+.05*sin(PI*u))*a.body_scale/a.fit.ratio*smoothstep(0.,.19,u)*(1.-smoothstep(.70,1.,u)))
-    sk.set_bone_global_pose(hip,transform)
+    RigPose.rotate_joint(sk,hip,transform.basis)
+    RigPose.move_pelvis(sk,hip,transform.origin)
     var head:=sk.get_bone_global_pose(sk.find_bone(&"head")).origin
     var low:=minf(a._sole.lowest(true),head.y-.17*a.body_scale/a.fit.ratio)
     for horn in [&"horn_tip_l",&"horn_tip_r"]:
@@ -186,9 +254,18 @@ func align_pose(a,dt:float) -> void:
     _last_lift=maxf(needed,_last_lift-1.6*dt)
     if _last_lift>0.:
         transform.origin.y+=_last_lift
-        sk.set_bone_global_pose(hip,transform)
+        RigPose.move_pelvis(sk,hip,transform.origin)
+
+func wall_offset(a:CharacterBody3D,previous:Vector3,dt:float) -> Vector3:
+    if active:return _clearance.withdrawal(a,previous,(elapsed+.5*dt)/length)
+    if _landing_blend<=0.:return Vector3.ZERO
+    # A head or foot can still be against the wall while the outgoing
+    # turn is blended into the compression clip, after physics has landed.
+    _landing_blend=maxf(0.,_landing_blend-dt)
+    return _clearance.withdrawal(a,previous,1.1)
 
 func land(a) -> void:
-    if active:
-        a._bridge.capture(a._anim,.16,false)
+    var blend:=.16 if active else 0.
+    if active:a._bridge.capture(a._anim,blend,false)
     clear()
+    if not _clearance.wall.is_empty():_landing_blend=blend

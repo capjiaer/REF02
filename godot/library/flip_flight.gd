@@ -22,6 +22,30 @@ var _speed:=0.
 var _track:=PackedVector3Array()
 var _baked:=PackedVector3Array()
 var stride:RefCounted
+var _reference:=PackedVector3Array()
+var _turn_time:=0.
+
+# Borrow only the distance, rise and clock between two contact frames.
+# Aerial poses, both plants and the clearance envelopes belong to the
+# played clip. Never mutate a shared Animation or its recorded root.
+func match_turn(source:Animation,span:Dictionary) -> void:
+    if span.is_empty():return
+    var path:PackedVector3Array=source.get_meta("trajectory")
+    _reference=path.slice(span.first,span.limit+1)
+    _turn_time=(_reference.size()-1)/HZ/float(source.get_meta("play_rate",1.))
+
+func matched() -> bool:
+    return _turn_time>0.
+
+func _match_air() -> void:
+    _track=_baked.duplicate()
+    var offset:=_reference[0]
+    for i in range(_first+1,_last+1):
+        var phase:=(i-_first)/float(_last-_first)
+        var p:=MotionPath.sample(_reference,phase)-offset
+        _track[i]=_baked[_first]+_along*p.slide(Vector3.UP).length()+Vector3.UP*p.y
+    var shift:=_track[_last]-_baked[_last]
+    for i in range(_last+1,_track.size()):_track[i]=_baked[i]+shift
 
 # Preserve the reference root used by the skin envelopes. The alternate
 # path is only a change of displacement, never a change of bone poses.
@@ -92,6 +116,10 @@ func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float,cel
     touch=_last/HZ
     _along=(_track[_last]*Vector3(1,0,1)).normalized()
     _shape_run()
+    if matched():
+        _match_air()
+        # advance() is driven in source clip seconds, including play_rate.
+        _turn_time*=float(anim.get_meta("play_rate",1.))
     var measured:=terrain.plan(actor,self,anim,facing)
     if measured!=TerrainFlip.PASS:return measured==TerrainFlip.SOLVED
     var axis:=facing*_along
@@ -108,6 +136,11 @@ func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float,cel
     reach=maxf(reach,_track[-1].dot(_along)) if not stride else reach
     var lower:=_floor(actor,home+axis*reach)
     if lower<MIN_DROP:
+        if absf(_along.x)>.999:
+            var frame:int=actor.perception.crown_obstruction(facing,_track)
+            if frame>=0:
+                terrain.cause="预计头顶净空受阻 · 第 %d 帧"%frame
+                return false
         return true
     var free_exit:=anim.has_meta("obstacle_profile")
     open_end=lower>MAX_DROP
@@ -171,13 +204,14 @@ func exit_velocity() -> Vector3:
 
 func advance(at: float,dt: float) -> float:
     # Consume fractional ticks at both boundaries, including at 30 Hz.
-    if drop==0. and not open_end:return at+dt
+    var duration:=seconds if drop>0. or open_end else _turn_time
+    if duration<=0.:return at+dt
     if at<push:
         var step:=minf(push-at,dt)
         at+=step
         dt-=step
     if dt>0. and at<touch:
-        var rate:=(touch-push)/seconds
+        var rate:=(touch-push)/duration
         var step:=minf((touch-at)/rate,dt)
         at=minf(touch,at+step*rate)
         dt-=step

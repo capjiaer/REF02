@@ -1,4 +1,5 @@
 extends RefCounted
+const RigPose=preload("res://library/links/rig_pose.gd")
 ## Pose-only contact on a vertical face next to a flip. The motor owns root
 ## displacement. The donor animation and the foot solver own the ankles.
 const Terrain=preload("res://library/links/terrain.gd")
@@ -109,8 +110,8 @@ func _fold_leg(sk:Skeleton3D,i:int,joint:Vector3,face:Dictionary,dt:float) -> vo
     knee[i]=_release(knee[i],goal,dt)
     if not is_zero_approx(knee[i]) and not axis.is_zero_approx():
         hip.basis=hip.basis.rotated(axis,knee[i])
-        sk.set_bone_global_pose(thigh,hip)
-        sk.set_bone_global_pose(ankle,foot)
+        RigPose.rotate_joint(sk,thigh,hip.basis)
+        RigPose.rotate_joint(sk,ankle,foot.basis)
 
 # Sweep the arm over a low side ledge, or pull a hanging arm toward the body.
 func _fold_arm(sk:Skeleton3D,i:int,face:Dictionary,forward:bool,dt:float) -> void:
@@ -155,7 +156,7 @@ func _fold_arm(sk:Skeleton3D,i:int,face:Dictionary,forward:bool,dt:float) -> voi
     arm[i]=_release(arm[i],clampf(required,-1.35,1.80),dt)
     if not is_zero_approx(arm[i]):
         shoulder.basis=shoulder.basis.rotated(Vector3.UP.cross(normals[i]).normalized(),arm[i])
-        sk.set_bone_global_pose(upper,shoulder)
+        RigPose.rotate_joint(sk,upper,shoulder.basis)
 
 func _release(current:float,needed:float,dt:float) -> float:
     return needed if absf(needed)>=absf(current) else move_toward(current,needed,dt*9.0)

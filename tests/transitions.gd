@@ -186,6 +186,7 @@ func _face_steps() -> void:
             _go(.85,int(dir.z),false,int(dir.x))
             var travel: Vector3=actor.position-start
             var speed: float=player.get_animation(expected).get_meta("speed_mps")
+            if crouched:speed=.8*float(player.get_animation("walk").get_meta("speed_mps"))
             _check(player.current_animation==expected and actor._facing.z<-.99 and cos(scene.body.rotation.y)<-.98,"保持朝向选段或方向异常 "+expected)
             _check(travel.dot(dir)>.55*speed and absf(travel.cross(dir).y)<.01 and absf(actor.speed_mps-speed)<.015,"定向移动的速度或轨迹偏离 "+expected)
             _go(.4,0)
@@ -200,7 +201,8 @@ func _face_steps() -> void:
             var phase:=player.current_animation_position/player.current_animation_length
             _step(KEY_C,sx,sz)
             var after:=player.current_animation_position/player.current_animation_length
-            _check(absf(wrapf(phase-after,-.5,.5))<dt*2.0,"切换高度丢失支撑脚相位")
+            var tick:=dt*player.speed_scale/player.current_animation_length
+            _check(absf(wrapf(phase+tick-after,-.5,.5))<.002,"切换高度丢失支撑脚相位")
             _go(.45,sz,false,sx)
             _check(actor._pose==level and (actor.position-from).dot(direction)>.33 and actor._action==&"","切换高度时横移或倒走中断")
     _go(.64,0)

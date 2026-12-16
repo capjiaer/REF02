@@ -127,6 +127,11 @@ func take(a,move:StringName,running:bool) -> StringName:
 
 func plan(a,move:StringName,flight) -> void:
     stride.clear()
+    if move in [&"ref_058",&"ref_059"]:
+        var back:StringName=Choices.BACK[0]
+        if a._anim.has_animation(back):
+            flight.match_turn(a._anim.get_animation(back),a.choices.cells.turn_span(back))
+        return
     if not a.choices.chained or move not in Choices.FRONT+Choices.BACK:return
     var first:=int(opening.get("entry",1))
     var curve:=a._anim.get_animation(move) as Animation

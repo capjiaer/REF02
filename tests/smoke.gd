@@ -226,9 +226,11 @@ func _actions() -> void:
 	_spawn()
 	_transition(KEY_C,"crouch_enter")
 	_check(player.current_animation == "crouch_idle", "下蹲失败")
+	var target := float(player.get_animation("walk").get_meta("speed_mps"))*.80
 	for i in 45:
 		_step(0,Vector3.FORWARD)
-	_check(player.current_animation == "crouch_walk" and absf(runner.position.z-3.335)<0.035, "蹲行速度未匹配实录")
+	_check(player.current_animation == "crouch_walk" and absf(runner.speed_mps-target)<0.002 and
+		absf(4.-runner.position.z-target*DT*45.)<.04, "潜行未达到步行速度的 80%")
 
 
 func _crawl_pause() -> void:
@@ -243,15 +245,22 @@ func _crawl_pause() -> void:
 	var resting_head := rig.to_global(rig.get_bone_global_pose(head).origin)
 	_check(resting_head.y < 0.75, "原地趴下时混合动画提前暂停，角色仍然直立")
 	for cycle in 2:
+		# Include the last braking step before checking the frozen pose.
+		for i in 4:
+			_step()
+		_check(runner.speed_mps<.01, "匍匐松键后未及时停住")
 		var paused := player.current_animation_position
 		for i in 12:
 			_step()
 		_check(is_equal_approx(player.current_animation_position, paused), "静止时仍在播放匍匐")
+		var start:float=runner.position.z
 		for i in 24:
 			_step(0, Vector3.FORWARD)
 		var advanced := fposmod(player.current_animation_position-paused, player.current_animation_length)
-		_check(player.current_animation == "crawl" and advanced > 0.30 and advanced < 0.43,
-			"恢复移动后匍匐动画未继续播放")
+		var distance:float=start-runner.position.z
+		var clip_speed:=float(player.get_animation("crawl").get_meta("speed_mps"))
+		_check(player.current_animation == "crawl" and distance>.42 and absf(advanced*clip_speed-distance)<.002,
+			"恢复移动后匍匐动画与位移不符")
 	_transition(KEY_Z,"crawl_exit")
 	for i in 20:
 		_step()
@@ -283,10 +292,10 @@ func _obstacles() -> void:
 				_step(0, Vector3.FORWARD)
 			_check(runner.position.z > -1.8, "站立状态穿过了通道顶板")
 			_transition(KEY_Z,"crawl_enter")
-			var ticks := ceili(6.7 / (DT * float(player.get_animation("crawl").get_meta("speed_mps"))))
+			var ticks := ceili(6.7 / (DT * .70 * float(player.get_animation("walk").get_meta("speed_mps"))))
 			for i in ticks:
-				_step(KEY_Z if i == 200 else 0,Vector3.FORWARD)
-				if i == 200:
+				_step(KEY_Z if i == ticks/3 else 0,Vector3.FORWARD)
+				if i == ticks/3:
 					_check(runner._pose == runner.PRONE and player.current_animation == "crawl",
 						"顶板下应阻止直接站起")
 			_transition(KEY_Z,"crawl_exit")

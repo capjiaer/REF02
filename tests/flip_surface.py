@@ -80,15 +80,15 @@ def evaluate(model, name):
 
 def air_cases(cm):
     for route in ('bar', 'close', 'side'):
-        if route != 'side' or cm >= 135:
-            yield f'a{cm}_{route}_q50'
+        yield f'a{cm}_{route}_q50'
     for route in ('top', 'ramp', 'tread'):
         yield f'a{cm}_{route}_q150'
     yield f'a{cm}_close_e50'
+    yield f'a{cm}_side_e50'
 
 
 def evaluate_air(model, name):
-    """The fitted turn must stay clear on the unmodified jump arc."""
+    """Check the played pose along the actual jump, including extended tucks."""
     info, frames = model.capture('court_'+name)
     tag, route, key = name.split('_')
     label = (model.id, name)
@@ -148,32 +148,52 @@ def evaluate_edge(model, name):
     return dict(profile=model.id, station=name, frames=len(frames), minimum=worst, turn=change, wrist=wrist)
 
 
+def evaluate_side(model, cm, mode, clip):
+    name = f'side{cm}_{mode}_{clip}'
+    info, frames = model.capture('court_'+name)
+    assert info['hz'] == 120 and info['frames'] == len(frames) > 120, (model.id, name)
+    assert clip in info['clips'] and info['name'] == 'court_'+name, (name, info['events'])
+    assert not cm or abs(info['height']*100-cm) < .01, name
+    minimum, turn = visible_surface(model, info, frames, [], knees=True, primary=True)
+    return dict(profile=model.id, station=name, frames=len(frames), minimum=minimum, turn=turn)
+
+
 def main():
+    flights_only='flights' in sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else False
+    sides=[]
     rows=[]
     linked=[]
     edge_rows=[]
     for key in ('dragonkin','woman','man'):
         model=Imported(key)
         for cm in (0, *SIZES):
+            sides.extend(evaluate_side(model,cm,mode,clip)
+                         for mode in ('stand','run') for clip in ('ref_058','ref_059'))
+            if flights_only: continue
             group = [evaluate_edge(model, f'b{cm}_{route}') for route in EDGE_TYPES]
             edge_rows.extend(group)
             print('EDGE_SKIN',key,cm,'min mm',min(r['minimum'][0] for r in group),
                   'max deg',max(r['turn'][0] for r in group),flush=True)
         for cm in SIZES:
+            linked.extend(evaluate_air(model,name) for name in air_cases(cm))
+            if flights_only: continue
             group=[evaluate(model,name) for name in cases(cm)]
             rows.extend(group)
-            linked.extend(evaluate_air(model,name) for name in air_cases(cm))
             low=min(row['minimum'][0] for row in group)
             peak=max(row['turn'][0] for row in group)
             print('FLIP_SKIN',key,cm,len(group),'min mm',low,'max deg',peak,flush=True)
-    (DIRECTORY/'flip_skin.json').write_text(json.dumps(rows,indent=2)+'\n',encoding='utf8')
+    if not flights_only:
+        (DIRECTORY/'flip_skin.json').write_text(json.dumps(rows,indent=2)+'\n',encoding='utf8')
+        (DIRECTORY/'edge_skin.json').write_text(json.dumps(edge_rows,indent=2)+'\n',encoding='utf8')
     (DIRECTORY/'air_skin.json').write_text(json.dumps(linked,indent=2)+'\n',encoding='utf8')
-    (DIRECTORY/'edge_skin.json').write_text(json.dumps(edge_rows,indent=2)+'\n',encoding='utf8')
-    bad=[r for r in rows+linked+edge_rows if r['minimum'][0]<-3. or r['turn'][0]>50.]
+    (DIRECTORY/'side_skin.json').write_text(json.dumps(sides,indent=2)+'\n',encoding='utf8')
+    bad=[r for r in rows+linked+edge_rows+sides if r['minimum'][0]<-3. or r['turn'][0]>50.]
     if bad:
         raise AssertionError(f'Flip penetration or discontinuity, mm / deg per 120 Hz tick: {bad}')
-    print('EDGE_SKIN_OK',len(edge_rows),'routes',sum(r['frames'] for r in edge_rows),'frames',flush=True)
+    print('SIDE_SKIN_OK',len(sides),'routes',sum(r['frames'] for r in sides),'frames',flush=True)
     print('AIR_SKIN_OK',len(linked),'routes',sum(r['frames'] for r in linked),'frames',flush=True)
+    if flights_only:return
+    print('EDGE_SKIN_OK',len(edge_rows),'routes',sum(r['frames'] for r in edge_rows),'frames',flush=True)
     print('FLIP_SKIN_OK',len(rows),'routes',sum(r['frames'] for r in rows),'frames',flush=True)
 
 

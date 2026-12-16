@@ -55,6 +55,8 @@ func describe(scene) -> Dictionary:
     else:
         var flip:Dictionary=actor.recent.last_flip()
         if not flip.is_empty():record.last_flip=flip
+        var wall:Array=actor.recent.wall_sequence()
+        if not wall.is_empty():record.wall_sequence=wall
         if actor.office:record.station=actor.station
         record.merge({"movement":actor.recent.movement().duplicate(),
             "action":sample.get("action",actor.action_label),

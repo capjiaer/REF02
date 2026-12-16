@@ -135,14 +135,15 @@ func _controls() -> void:
         var y:=246. if runner.frozen else 193. if Engine.time_scale!=1. else 146.
         _movement(y)
     if show_help and runner.office:
-        _plate(w-468,26,440,215)
+        _plate(w-468,26,440,245)
         _text(w-449,60,"REF02   公司庭院",20,LIME,true)
         _text(w-198,59,"F5   本地训练场",16,DIM,true)
         _text(w-449,94,"1  中央    2  翻越    3  攀爬墙    4 / 5  低通道",16,Color.WHITE,true)
         _text(w-449,124,"6  坡道    7 / 8  踏墙跑    9  墙顶    0  重试",16,Color.WHITE,true)
         _text(w-449,157,"F6–F11  台阶    Shift+F10  绿顶    [  ]  通道",16,DIM)
-        _text(w-449,188,"Shift+F6  楼梯侧沿    Shift+F8  绿台角",16,DIM)
-        _text(w-449,218,"N  滑铲    Y  侧手翻    F3  公司动作    /  搜索",16,LIME,true)
+        _text(w-449,188,"Shift+F6 楼梯侧沿   Shift+F8 绿台角   Shift+[ ] 夹缝",16,DIM)
+        _text(w-449,218,"Shift+F7  面墙跳    Shift+F9  坡侧    Shift+F11  抓墙",16,DIM)
+        _text(w-449,248,"N  滑铲    Y  侧手翻    F3  公司动作    /  搜索",16,LIME,true)
         _help_keys(w,h)
     elif show_help:
         _plate(w-425, 26, 397, 62)

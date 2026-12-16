@@ -5,6 +5,16 @@ extends RefCounted
 const CLIPS := [&"strafe_left",&"strafe_right",&"walk_back",&"crouch_left",&"crouch_right",&"crouch_back"]
 const DIAGONALS := [&"ref_006",&"ref_007",&"ref_008",&"ref_009"]
 const CRAWLS := [&"ref_030",&"ref_031"]
+# Both speeds refer to the same forward walk, regardless of which take
+# the user picked for display. Keep recorded speeds as stride lengths.
+const SNEAK_RATIO := .80
+const CRAWL_RATIO := .70
+const LOW_STEPS := [&"crouch_walk",&"crouch_left",&"crouch_right",&"crouch_back"]
+const PRONE_STEPS := [&"crawl",&"crawl_back"]+CRAWLS
+const PRONE_LOOPS := PRONE_STEPS+[&"ref_027"]
+const SUPPORT_JOINTS := [&"upperarm_l",&"upperarm_r",&"lowerarm_l",&"lowerarm_r",&"hand_l",&"hand_r",
+    &"thigh_l",&"thigh_r",&"calf_l",&"calf_r"]
+const PHASES:=36
 const LEVEL_TIME := .32
 const SPINE := [&"spine_01",&"spine_02",&"spine_03",&"neck_01",&"head"]
 const WEIGHTS := [.17,.20,.23,.24,.16]
@@ -25,13 +35,45 @@ func reset() -> void:
     _level=&""
     _remaining=0.
 
-func change_level(player: AnimationPlayer,choices) -> bool:
+func target_speed(player: AnimationPlayer,clip: StringName) -> float:
+    if clip in LOW_STEPS or clip in PRONE_STEPS:
+        var walk:float=player.get_animation(&"walk").get_meta("speed_mps")
+        return walk*(SNEAK_RATIO if clip in LOW_STEPS else CRAWL_RATIO)
+    return player.get_animation(clip).get_meta("speed_mps")
+
+# Choose the nearest point in the incoming cycle without seeking the live
+# player. Contact order differs between signed crawl directions and banks.
+static func prone_phase(player:AnimationPlayer,clip:StringName) -> float:
+    var rig:=player.get_parent() as Skeleton3D
+    var motion:=player.get_animation(clip)
+    var tracks:=PackedInt32Array()
+    var pose:Array[Quaternion]=[]
+    for key in SUPPORT_JOINTS:
+        var bone:=rig.find_bone(key)
+        var track:=motion.find_track(NodePath(".:"+str(key)),Animation.TYPE_ROTATION_3D)
+        if bone>=0 and track>=0 and motion.track_get_key_count(track)>0:
+            tracks.append(track)
+            pose.append(rig.get_bone_pose_rotation(bone).normalized())
+    var phase:=0.
+    var best:=INF
+    for k in PHASES:
+        var u:=k/float(PHASES)
+        var dist:=0.
+        for j in tracks.size():
+            var sample:=motion.rotation_track_interpolate(tracks[j],u*motion.length)
+            dist+=1.-absf(sample.dot(pose[j]))
+        if dist<best:
+            best=dist
+            phase=u
+    return phase
+
+func change_level(player: AnimationPlayer,choices,speed:float) -> bool:
     # Both halves have the same ordering and start on the same foot.
     # Transfer the cycle phase while crossing to a new support height.
     var index:=CLIPS.find(stride)
     if index<0 or choices.original(player.current_animation)!=stride:
         return false
-    _incoming_speed=player.get_animation(stride).get_meta("speed_mps")
+    _incoming_speed=speed
     stride=CLIPS[(index+3)%CLIPS.size()]
     _level=stride
     _remaining=LEVEL_TIME

@@ -135,6 +135,10 @@ def evaluate(model, name, stride=1):
                                 knees=boxes is TREADS,sample=sample if support else None)
     print('OFFICE_SKIN',model.id,name,len(frames),worst,turns,flush=True)
     row = dict(profile=model.id,station=name,frames=len(frames),minimum=worst,turn=turns)
+    # A steady low passage has no acrobatics. Guard the opening and
+    # closing of the wings as well as the transition to standing.
+    if lane == 'crawl' and turns[0] > 25.:
+        raise AssertionError(('Low passage discontinuity, degrees per 120 Hz tick', row))
     if support:
         row['support'] = support_result((model.id, name), support[0], samples)
     return row

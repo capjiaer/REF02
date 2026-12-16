@@ -11,6 +11,7 @@ var _pelvis := -1
 var _time := 0.0
 var _pending:Dictionary={}
 var _exit:=""
+var _impact:Dictionary={}
 
 func reset(rig: Skeleton3D) -> void:
     _rig = rig
@@ -20,6 +21,7 @@ func reset(rig: Skeleton3D) -> void:
     _time = 0.
     _pending={}
     _exit=""
+    _impact={}
 
 # Attach facts to a physics frame, not a raw keyboard history. K can arrive
 # after a short obstruction message or while inspecting a previous attempt.
@@ -29,22 +31,53 @@ func flip_request(actor,clip:StringName,air:=false) -> void:
     _pending={"clip":String(clip),"air":air,"origin_m":[p.x,p.y,p.z],
         "facing_degrees":rad_to_deg(atan2(face.x,face.z)),"speed_mps":actor.speed_mps}
 
-func flip_exit(falling:bool) -> void:
+func flip_exit(actor,falling:bool,hit:KinematicCollision3D=null) -> void:
     _exit="转入自由下落" if falling else "碰撞后收势"
+    _impact={}
+    if not hit:return
+    var p:=hit.get_position()
+    var normal:=hit.get_normal()
+    var stage:="空中"
+    var flight=actor._flight
+    if flight and actor._elapsed<=flight.push:stage="蹬地"
+    elif flight and actor._elapsed>=flight.touch:stage="落地"
+    # Store only numbers from the actual sweep. A collider may no longer
+    # exist by the time K or the replay controls are used.
+    _impact={"phase":stage,"clip_seconds":actor._elapsed,
+        "position_m":[p.x,p.y,p.z],"normal":[normal.x,normal.y,normal.z],
+        "remaining_m":hit.get_remainder().length()}
 
 func last_flip() -> Dictionary:
     var index:=frames.size()-1-offset
     if index<0:return {}
     var outcome:=""
+    var contact:Dictionary={}
     for i in range(index,-1,-1):
         var f:Dictionary=frames[i]
-        if f.has("flip_exit"):outcome=f.flip_exit
+        if f.has("flip_exit"):
+            outcome=f.flip_exit
+            contact=f.get("impact",{})
         if not f.has("flip"):continue
         var note:Dictionary=f.flip.duplicate()
         note.seconds_ago=frames[index].stamp-f.stamp
         if not outcome.is_empty():note.exit=outcome
+        if not contact.is_empty():note.impact=contact
         return note
     return {}
+
+func wall_sequence() -> Array:
+    var result:=[]
+    var end:=frames.size()-1-offset
+    var prior:=""
+    for i in range(end+1):
+        var f:=frames[i]
+        var state:String=f.get("climb","")
+        if state==prior:continue
+        prior=state
+        if state!="":
+            result.append({"state":state,"clip":f.clip,"height_m":f.origin.y,
+                "seconds_ago":frames[end].stamp-f.stamp})
+    return result
 
 func _store_flip(actor) -> void:
     if not _pending.is_empty():
@@ -52,12 +85,18 @@ func _store_flip(actor) -> void:
         if actor.surfaces.grip.pending():result="起跳探沿"
         elif _pending.air and not actor.air_link.active:result=actor.air_link.reason
         elif actor._blocked>0.:result=_surface(actor)
+        if _pending.air and actor.air_link.active:
+            _pending.gain_m=actor.air_link.gain
+        elif not _pending.air and _pending.clip in ["ref_058","ref_059"] and actor._blocked<=0.:
+            _pending.matched_turn=actor._flight!=null and actor._flight.matched()
         _pending.result=result
         frames[-1].flip=_pending
         _pending={}
     if not _exit.is_empty():
         frames[-1].flip_exit=_exit
+        if not _impact.is_empty():frames[-1].impact=_impact
         _exit=""
+        _impact={}
 
 # Record the decision made during physics. Rewinding must not raycast
 # today's world or present the live actor's status as a historical frame.
@@ -72,7 +111,9 @@ func _surface(actor) -> String:
     var jump=actor.air_link
     if jump.active:
         var reverse:bool=jump.clip==&"backflip" or jump.clip.begins_with("ref_044")
-        return "%s  ·  预计 %.2f 秒落地"%["空中后翻" if reverse else "空中前翻",maxf(0.,jump.length-jump.elapsed)]
+        var title:="空中后翻" if reverse else "空中前翻"
+        if jump.gain>0.:title+="  +%.2f m"%jump.gain
+        return "%s  ·  预计 %.2f 秒落地"%[title,maxf(0.,jump.length-jump.elapsed)]
     if jump.armed and jump.message_time>0.:return jump.reason.get_slice("，",0)
     var f=actor._flight
     if f:
@@ -81,8 +122,12 @@ func _surface(actor) -> String:
         if f.terrain.grade.active:return "沿坡  %+.0f cm" % (100.*f.terrain.grade.rise)
         if f.terrain.hurdle.active:return "%s  %.0f cm" % [f.terrain.title,100.*f.terrain.hurdle.rise]
         if f.drop>0.:return "落差  %.0f cm" % (100.*f.drop)
+        if f.matched():return "侧翻 · 后翻腾空距离"
         return "翻转路径可用"
+    if actor._action in [&"ref_058",&"ref_059"]:return "侧翻 · 原短距离"
     if s.stairs.supported:return "前脚有支撑"
+    var climbing:String=actor.practice.climb_state(actor)
+    if climbing!="":return climbing
     if actor.practice.active:return "墙面动作"
     return "脚下有支撑" if actor.is_on_floor() else "离地"
 
@@ -118,6 +163,8 @@ func record(actor,dt: float) -> void:
         "model": actor._model.global_transform, "rotations": rotations, "face": actor.expression.values,
         "pelvis": _rig.get_bone_pose_position(_pelvis)
     })
+    var climbing:String=actor.practice.climb_state(actor)
+    if climbing!="":frames[-1].climb=climbing
     _store_flip(actor)
     while frames.size() > CAPACITY or _time - frames[0].stamp > SECONDS + .00001:
         frames.pop_front()

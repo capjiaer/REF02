@@ -1,8 +1,8 @@
-param([ValidateSet('play','studio','company','office','mix','cells','test-cells','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions','terrain','jumps','sweep')][string] $Mode='play',
+param([ValidateSet('play','studio','company','office','mix','cells','test-cells','test-contacts','test-flights','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions','terrain','jumps','gaits','sweep')][string] $Mode='play',
       [int]$Seed=42013, [ValidateRange(1,10000)][int]$Rounds=6,
       [ValidateSet(30,60,120)][int]$Rate=60, [ValidateSet('all','dragonkin','woman','man')][string]$Body='all',
       [ValidateSet(0,120,135,150,165,180)][int]$Cm=0,
-      [ValidateRange(0,20)][int]$Station=0,
+      [ValidateRange(0,25)][int]$Station=0,
       [ValidateSet('all','bar','bench','grade','shelf','roof','late','cliff','vanish','join')][string]$Case='all')
 $ErrorActionPreference='Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -32,10 +32,10 @@ if ($Mode -ne 'actions') {
     $godot = Find-MotionTool 'godot.exe' 'Godot Engine\godot.windows.opt.tools.64.exe' $env:GODOT_EXE
 }
 $verify = $Mode -in @('test','build','motions')
-if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','sweep','test-cells','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
+if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits','sweep','test-cells','test-contacts','test-flights','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
     New-Item -ItemType Directory -Path $logs -Force | Out-Null
 }
-if ($verify -or $Mode -in @('views','actions')) {
+if ($verify -or $Mode -in @('views','actions') -or ($Mode -in @('test-contacts','test-flights') -and $Rate -eq 120)) {
     $blender = Find-MotionTool 'blender.exe' 'Blender\blender.exe' $env:BLENDER_EXE
     $env:PYTHONUTF8 = '1'
     $env:OPENBLAS_NUM_THREADS = '1'
@@ -70,6 +70,30 @@ function Invoke-CellConnections([string]$hz) {
     Invoke-LabGodot "cells-$hz" @('--script','../tests/std_cells.gd','--quit-after','900','--',$hz,'--office') '(?s)CELL_ABUT .*errors=0.*OFFICE_OK'
     Invoke-LabGodot "cell-sources-$hz" @('--script','../tests/std_cell_sources.gd','--quit-after','900','--',$hz,'--office') '(?s)CELL_SOURCES .*errors=0.*OFFICE_OK'
 }
+function Invoke-FlightChecks([string]$hz) {
+    $options = @('--quit-after','900','--',$hz,'--office')
+    if ($hz -eq '120') { $options += 'skin' }
+    Invoke-LabGodot "air-flips-$hz" (@('--script','../tests/air_flips.gd') + $options) '(?s)AIR_PATH .*errors=0.*OFFICE_OK'
+    Invoke-LabGodot "flight-reach-$hz" (@('--script','../tests/flight_reach.gd') + $options) '(?s)FLIGHT_REACH .*errors=0.*OFFICE_OK'
+}
+if ($Mode -eq 'test-flights') {
+    Invoke-FlightChecks $Rate
+    if ($Rate -eq 120) { Invoke-LabBlender 'tests\flip_surface.py' @('flights') }
+    Write-Host 'FLIGHT_CHECKS_OK'
+    return
+}
+function Invoke-ContactChecks([string]$hz) {
+    Invoke-LabGodot "low-gaits-$hz" @('--script','../tests/low_gaits.gd','--quit-after','900','--',$hz,'--office') '(?s)LOW_GAITS .*errors=0.*OFFICE_OK'
+    $trials = @('--script','../tests/contact_transfers.gd','--quit-after','900','--',$hz,'--office')
+    if ($hz -eq '120') { $trials += 'skin' }
+    Invoke-LabGodot "contacts-$hz" $trials '(?s)CONTACT_TEST .*errors=0.*OFFICE_OK'
+}
+if ($Mode -eq 'test-contacts') {
+    Invoke-ContactChecks $Rate
+    if ($Rate -eq 120) { Invoke-LabBlender 'tests\contact_surface.py' }
+    Write-Host 'CONTACT_CHECKS_OK'
+    return
+}
 if ($Mode -eq 'test-cells') {
     Invoke-CellConfigurationChecks
     Invoke-CellConnections $Rate
@@ -99,9 +123,7 @@ if ($verify) {
         Invoke-LabGodot "entries-$hz" @('--script','../tests/flip_entries.gd','--quit-after','900','--',$hz,'--office') 'ENTRY_OK'
         Invoke-LabGodot "wall-jumps-$hz" @('--script','../tests/wall_jumps.gd','--quit-after','900','--',$hz,'--office') 'WALL_INPUT_OK'
         Invoke-LabGodot "air-transfers-$hz" @('--script','../tests/air_transfers.gd','--quit-after','900','--',$hz,'--office') 'AIR_TRANSFER_OK'
-        $airArgs = @('--script','../tests/air_flips.gd','--quit-after','900','--',$hz,'--office')
-        if ($hz -eq '120') { $airArgs += 'skin' }
-        Invoke-LabGodot "air-flips-$hz" $airArgs '(?s)AIR_PATH .*errors=0.*OFFICE_OK'
+        Invoke-FlightChecks $hz
         $courtArgs = @('--script','../tests/office.gd','--quit-after','900','--',$hz,'--office')
         if ($hz -eq '120') { $courtArgs += 'skin' }
         Invoke-LabGodot "office-$hz" $courtArgs 'OFFICE_OK'
@@ -116,6 +138,7 @@ if ($verify) {
         if ($hz -eq '120') { $edgeArgs += 'skin' }
         Invoke-LabGodot "edges-$hz" $edgeArgs '(?s)SIDE_EDGE .*errors=0.*OFFICE_OK'
         Invoke-LabGodot "framework-$hz" @('--script','../tests/movement_framework.gd','--quit-after','900','--',$hz,'--office') '(?s)MOVEMENT_CONTRACT .*errors=0.*OFFICE_OK'
+        Invoke-ContactChecks $hz
         Invoke-LabGodot "terrain-$hz" @('--script','../tests/terrain_sweep.gd','--quit-after','900','--',$hz,'--office','--rounds=6') '(?s)TERRAIN_RESULTS .*errors=0.*OFFICE_OK'
         $pairArgs = @('--script','../tests/sequences.gd','--quit-after','900','--',$hz,'--office')
         Invoke-LabGodot "combinations-$hz" $pairArgs 'SEQUENCES_OK'
@@ -130,6 +153,7 @@ if ($verify) {
     Invoke-LabBlender 'tests\office_surface.py' @('sizes')
     Invoke-LabBlender 'tests\office_surface.py' @('stairs')
     Invoke-LabBlender 'tests\flip_surface.py'
+    Invoke-LabBlender 'tests\contact_surface.py'
     Invoke-LabBlender 'tests\ref_surface.py'
     Invoke-LabBlender 'tests\check_surface.py'
     if ($Mode -eq 'test') { Invoke-LabBlender 'tools\height_report.py' }
@@ -145,8 +169,8 @@ if ($verify) {
 } elseif ($Mode -eq 'views') {
     & (Join-Path $PSScriptRoot 'views.ps1') -Godot $godot -Project $project
     Invoke-LabBlender 'tools\references.py'
-} elseif ($Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps')) {
-    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights') -Terrain:($Mode -eq 'terrain') -Jumps:($Mode -eq 'jumps')
+} elseif ($Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits')) {
+    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights') -Terrain:($Mode -eq 'terrain') -Jumps:($Mode -eq 'jumps') -Gaits:($Mode -eq 'gaits')
 } elseif ($Mode -eq 'editor') {
     Start-Process -FilePath $godot -WorkingDirectory $project -ArgumentList '--editor --path .' -WindowStyle Normal
 } elseif ($Mode -eq 'company') {

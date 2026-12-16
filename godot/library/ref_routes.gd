@@ -31,8 +31,15 @@ var _approach:=0.
 var _fall:=Vector3.ZERO
 var _tread:=PackedVector3Array()
 var _cool:=0.
+var _release:Dictionary={}
+var _kicked:=false
+var _recaught:=false
+var _catch_time:=0.
 
 func clear() -> void:
+    _release={}
+    _recaught=false
+    _kicked=false
     active=false
     recovering=false
     _retreat=Vector3.ZERO
@@ -73,10 +80,10 @@ func _measure(a,hit:Dictionary,group:StringName) -> bool:
     along=-n
     return n.z>.999 and a._facing.dot(along)>.88 and absf(a.global_position.x-box.get_center().x)<box.size.x*.5-.72
 
-func _space(a,p:Vector3) -> bool:
+func _space(a,p:Vector3,against:=contacts) -> bool:
     var height:float=a.fit.standing(a.HEIGHT)
     return a.perception.capsule_clear(p+Vector3.UP*(height*.5+.012),
-            (a.RADIUS-.008)*a.fit.ratio,height-.034,contacts)
+            (a.RADIUS-.008)*a.fit.ratio,height-.034,against)
 
 func _step_ready(a) -> bool:
     if absf(box.size.y-.50)>.002 or box.size.z<2.3:
@@ -162,26 +169,85 @@ func consider(a) -> bool:
     _switch(a,key)
     return true
 
-func air_grab(a,hit:Dictionary) -> bool:
-    if _cool>0. or hit.collider not in a._panels or hit.normal.z<.995:return false
+# Only a voluntary release leaves a second grab available, and only on
+# the same face. Never queue this F for the ground or for another ledge.
+func regrip_input(a) -> void:
+    if _release.is_empty() and not _kicked:return
+    var releasing:bool=active and a._action==LET_GO
+    if not releasing and (not recovering or a.is_on_floor()):
+        _release={}
+        _kicked=false
+        return
+    var requested:bool=a._key==KEY_F
+    if requested:
+        a._key=0
+        a._reach_buffer=0.
+        a._next_window=0.
+    if _kicked:
+        a.hint="已蹬离，落地后可再抓"
+        return
+    var target:=_release.body.get_ref() as StaticBody3D
+    if not is_instance_valid(target) or not target.is_inside_tree() or not target.is_in_group(&"ref_climb"):return
+    if a.position.y<=box.position.y+.05 or a._facing.dot(-normal)<.68:return
+    var reach:float=1.24*a.body_scale
+    var hit:=_ray(a,Vector3.UP*.92*a.body_scale,-normal*reach)
+    if hit.is_empty() or hit.collider!=target or hit.shape!=_release.shape or hit.normal.dot(normal)<.995:return
+    if not requested:
+        a.hint="F  重新抓墙"
+        return
+    if air_grab(a,hit,true):
+        _release={}
+        recovering=false
+        _cool=0.
+
+# Feedback reports state changes, including a catch short enough to be
+# missed by a later screenshot. It does not collect keyboard events.
+func climb_state(a) -> String:
+    if _kicked and recovering:return "蹬离"
+    if not _release.is_empty() and (active or recovering):return "松手下落"
+    if not active:return ""
+    if a._action==GRAB:return "重新抓墙" if _recaught else "抓墙"
+    if a._action==CLING:return "悬停"
+    if a._action in CLIMB:return "攀爬"
+    return ""
+
+func air_grab(a,hit:Dictionary,resume:=false) -> bool:
+    if (_cool>0. and not resume) or hit.collider not in a._panels or hit.normal.z<.995:return false
     var target:AABB=a._panels[hit.collider]
-    if absf(a.position.x-target.get_center().x)>target.size.x*.5-.72:return false
+    var edge:=.69 if resume else .72
+    if absf(a.position.x-target.get_center().x)>target.size.x*.5-edge+.00001:return false
     var stand:float=a.position.z-target.end.z
-    if stand<.24 or stand>1.24 or a.position.y>target.end.y-1.86*a.body_scale:return false
+    var overhead:float=(1.49 if resume and a.office else 1.86)*a.body_scale
+    var near:float=.24*a.body_scale if resume else .24
+    var far:float=1.24*a.body_scale if resume else 1.24
+    if stand<near or stand>far or a.position.y>target.end.y-overhead+.00001:return false
+    var goal:Vector3=a.position
+    goal.z=target.end.z+CLIMB_GAP*a.body_scale
+    var lead:=clampf(goal.distance_to(a.position)/3.9,.0,.22)
+    var support:={[hit.rid,hit.shape]:hit.collider}
+    if resume:
+        # Stop the release's fall over a short braking interval. Resuming
+        # must never yield the nine centimetres of a fresh upward grab.
+        var speed:float=maxf(0.,a._elapsed-.10)*a.GRAVITY if active else maxf(0.,-a.velocity.y)
+        lead=maxf(.115,lead)
+        goal.y=maxf(target.position.y+.046,goal.y-speed*lead*.5)
+        if absf(hit.position.z-target.end.z)>.01 or not a.perception.clear_transfer(goal,support):return false
+    # Do not mutate an in-progress release unless the entire catch fits.
+    if not _space(a,goal,support):return false
     normal=Vector3.BACK
     wall=hit.collider
-    contacts={[hit.rid,hit.shape]:wall}
+    contacts=support
     box=target
-    _base=a.position
-    _base.z=box.end.z+CLIMB_GAP*a.body_scale
-    if not _space(a,_base):return false
+    _base=goal
     _begin=a.position
     _airborne_grip=true
-    _lead=clampf(_base.distance_to(_begin)/3.9,.0,.22)
+    _lead=lead
+    _recaught=resume
+    _catch_time=0.
     _approach=0.
     a._links.cancel()
     a._route.clear()
-    var pair:Dictionary=a.ref_links.pair(a._anim,&"Grab")
+    var pair:Dictionary=a.ref_links.FLOW.REGRAB if resume else a.ref_links.pair(a._anim,&"Grab")
     if not pair.has("entry"):
         pair=a.ref_links.RULES.window(&"Jump" if a.velocity.y>0. else &"Fall",&"Grab",0.,21,false)
     a.air_link.clear()
@@ -193,7 +259,7 @@ func air_grab(a,hit:Dictionary) -> bool:
     a._facing=Vector3.FORWARD
     active=true
     _switch(a,GRAB)
-    if a.choices.chained:
+    if resume or a.choices.chained:
         var offset:float=(int(pair.entry)-1)/a.ref_links.RULES.fps
         a._elapsed=offset/a._action_rate
         a._anim.seek(offset,false)
@@ -217,6 +283,7 @@ func _switch(a,key:StringName,phase:=0.) -> void:
     if _approach>0.:
         return
     var ease:=.18 if key==GRAB else (.13 if key in CLIMB or key in RUN else .09)
+    if _recaught and key==GRAB:ease=a.ref_links.FLOW.REGRAB.blend
     a._bridge.capture(a._anim,ease,false)
     a._play(key,clip.get_meta("title"),0.,a._action_rate)
     if phase>0.:
@@ -252,9 +319,10 @@ func align_surface(a,dt:float) -> void:
     var crossing:bool=a.surfaces.grip.letting_go or (a.surfaces.active and a.surfaces._from_wall and a._bridge.busy())
     var taking_off:bool=a._flight!=null and a._flight.terrain.active and a._flight.phase(a._elapsed)<.36
     var approaching:bool=taking_off and (a._flight.terrain.hurdle.active or not a._flight.terrain.rear_hit.is_empty())
-    if not active and not crossing and not approaching and _retreat==Vector3.ZERO:
+    var grade:bool=a.surfaces.active and a.surfaces.terrain.graded_mount()
+    var delta:Vector3=a.air_link.wall_offset(a,_retreat,dt)
+    if not active and not crossing and not approaching and not grade and _retreat==Vector3.ZERO and delta==Vector3.ZERO:
         return
-    var delta:=Vector3.ZERO
     if approaching:
         var route=a._flight.terrain
         var obstacle=route.hurdle
@@ -263,6 +331,20 @@ func align_surface(a,dt:float) -> void:
         var edge:Vector3=hit.position
         edge.y=a._start.y+(obstacle.rise if obstacle.active else route._behind_top)
         delta=away*a._sole.clear_edge(away,edge+_retreat,.022)
+        if obstacle.active and not route.rear_hit.is_empty():
+            # The opposite wall may be nearer a swinging hand than either
+            # shoe. Test the blended pose even if the motor has ample room.
+            var rear:Vector3=route.rear_hit.normal
+            var lip:Vector3=route.rear_hit.position
+            lip.y=a._start.y+route._behind_top
+            var back:float=a._sole.clear_edge(rear,lip+_retreat,.012)
+            if back>0. and delta.is_zero_approx():delta=rear*back
+    elif grade:
+        # Let low hanging fingertips approach the vertical face before
+        # raising them onto the plane. Never lift a whole body for a toe.
+        var shelf=a.surfaces.terrain
+        var n:Vector3=shelf.normal
+        delta=n*a._sole.clear_edge(n,shelf.top+_retreat,.003,shelf.top_up)
     elif crossing:
         var n:Vector3=a.surfaces.terrain.normal
         delta=n*a._sole.clear_edge(n,a.surfaces.terrain.top+_retreat)
@@ -276,17 +358,20 @@ func align_surface(a,dt:float) -> void:
     if delta.length_squared()>_retreat.length_squared():
         _retreat=delta
     else:
-        _retreat=_retreat.move_toward(delta,dt*1.12)
+        var release_speed:=2.55 if a.air_link.active else 1.12
+        _retreat=_retreat.move_toward(delta,dt*release_speed)
     a._model.position.x=_retreat.x
     a._model.position.z=_retreat.z
 
 func _climb(a,dt:float,x:int,z:int) -> void:
     a.hint="W S  上下     A D  横移     空格  蹬离     F  松手"
     if a._key in [KEY_F,KEY_C]:
+        _release={"body":weakref(wall),"shape":contacts.keys()[0][1]}
         _switch(a,LET_GO)
         return
     if a._key==KEY_SPACE:
         _detach(a,normal*3.25+Vector3.UP*4.9)
+        _kicked=recovering
         return
     var old:Vector3=a.global_position
     var goal:=old
@@ -356,8 +441,17 @@ func tick(a,dt:float,x:int,z:int) -> void:
     var t:=clampf(a._elapsed/a._duration,0.,1.)
     var key:StringName=a._action
     if key==GRAB:
+        var steering:=_recaught and _catch_time>=_lead and (x!=0 or z!=0)
+        if steering or ((_recaught or t>=.30) and a._key in [KEY_F,KEY_C,KEY_SPACE]):
+            _climb(a,dt,x,z)
+            return
         var dest:=_base+Vector3.UP*.09*smoothstep(.24,.74,t)
-        if _airborne_grip and _lead>0.:dest=_begin.lerp(dest,smoothstep(0.,_lead,a._elapsed))
+        if _recaught:
+            _catch_time+=dt
+            var u:=minf(1.,_catch_time/_lead)
+            dest=_begin.lerp(_base,smoothstep(0.,1.,u))
+            dest.y=lerpf(_begin.y,_base.y,u*(2.-u))
+        elif _airborne_grip and _lead>0.:dest=_begin.lerp(dest,smoothstep(0.,_lead,a._elapsed))
         if a.motor.move(dest-a.global_position):
             _detach(a,Vector3.DOWN)
         elif t>=1.:
@@ -368,7 +462,9 @@ func tick(a,dt:float,x:int,z:int) -> void:
         destination.y=maxf(box.position.y+.003,a._start.y-.5*a.GRAVITY*drop*drop)
         a.motor.move(destination-a.global_position)
         if t>=1.:
+            var available:=_release
             _detach(a,normal*1.15+Vector3.DOWN*(drop*a.GRAVITY),destination.y<box.position.y+.018)
+            if recovering and not a.is_on_floor():_release=available
     elif key==STEP:
         var offset:=MotionPath.sample(_tread,t)
         var position:=_base+along*offset.z+Vector3.UP*offset.y

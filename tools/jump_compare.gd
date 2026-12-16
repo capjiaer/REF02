@@ -1,15 +1,20 @@
 extends "height_compare.gd"
-## Three independent courts. Only the timing of Q varies. Every recorded
-## physics tick must agree on controller position and the landing event.
+## Three independent courts. Compare an ordinary jump, an early flying
+## tuck and a late request, then show the common air arc of X and E.
 const LATE:=Color("ffbe86")
 const SKY:=Color("a3dbfc")
 const COLOURS:=[SKY,LIME,LATE]
 const RIM:=0
 const EDGE:=1
 const BAR:=2
-const BODIES_CM:=[165,120,180]
-const DELAYS:=[[0,9,25],[0,9,25],[0,3,30]]
-const LEADS:=[0,42,18]
+const DASH:=3
+const LATERAL:=4
+const BODIES_CM:=[165,120,180,0,0]
+const DELAYS:=[[0,9,25],[0,9,25],[0,3,30],[0,3,30]]
+const LEADS:=[0,42,18,40]
+var headers:Array[Label]=[]
+var sample_only:=false
+var distance:=[.0,.0,.0]
 const WIDTH:=596
 const TOP:=261
 const DEPTH:=589
@@ -36,7 +41,7 @@ func make():
         var x:=46+616*j
         bar(x,165,WIDTH,766,Color("20344b"))
         bar(x,165,WIDTH,4,COLOURS[j])
-        note(["普通跳","及时接翻","延后接翻"][j],x+25,184,248,61,33,TEXT,true)
+        headers.append(note("",x+25,184,248,61,33,TEXT,true))
         badges.append(note("",x+203,187,WIDTH-229,57,26,COLOURS[j],true,2))
         create_view(Rect2i(x,TOP,WIDTH,DEPTH))
         var trail:=Line2D.new()
@@ -60,7 +65,8 @@ func prepare(section:int) -> bool:
     for j in views.size():
         var game=views[j]
         var a=game.get_node("Runner")
-        if game.profile!=section and not game.choose(section):return false
+        var person:=section if section<=BAR else 0
+        if game.profile!=person and not game.choose(person):return false
         for m in game.body.find_children("*","MeshInstance3D",true,false):m.layers=1<<15
         a.choices.company()
         a.reset_player(1)
@@ -69,14 +75,23 @@ func prepare(section:int) -> bool:
         # A non-colliding screen hides neighbouring lanes. In side view the
         # taller rail behind this one would otherwise cover the plotted arc.
         var court=game.get_node("Arena/REF02")
-        if section==RIM:
+        if section==DASH:
+            court._box(Vector3(-2.5,1.8,1.8),Vector3(.02,7.,24.),Color("375768"))
+        elif section==LATERAL:
+            if j==1:court._box(Vector3(2.5,1.8,6.5),Vector3(.02,7.,12.),Color("375768"))
+            else:court._box(Vector3(.0,1.8,4.7),Vector3(12.,7.,.02),Color("375768"))
+        elif section==RIM:
             court._box(Vector3(-9.55,4.3,-12.10),Vector3(6.,6.,.02),Color("375768"))
         elif section==BAR:
             court._box(Vector3(-11.06,1.3,-1.),Vector3(.02,6.,24.),Color("375768"))
-        a.reset_player(2 if section==BAR else a.Office.SUMMIT)
+        a.reset_player(1 if section>=DASH else (2 if section==BAR else a.Office.SUMMIT))
         for n in 18:a._drive(RATE,0,0,false)
-        badges[j].text="只按空格" if j==0 else "空格后 %.2f 秒按 Q"%(DELAYS[section][j]*RATE)
+        headers[j].text=["普通跳","及时接翻","延后接翻"][j] if section!=LATERAL else ["向左侧翻","后空翻","向右侧翻"][j]
+        if section==LATERAL:badges[j].text=["A + X    /    R058","E    /    R044","X    /    R059"][j]
+        else:badges[j].text="只按空格" if j==0 else "空格后 %.2f 秒按 Q"%(DELAYS[section][j]*RATE)
         traces[j].clear()
+        trails[j].clear_points()
+        distance[j]=0.
     return true
 
 func draw_path(section:int,j:int,a):
@@ -86,7 +101,13 @@ func draw_path(section:int,j:int,a):
     if section==BAR:
         look=Vector3(a.position.x,1.30,a.position.z-.16)
         offset=Vector3(2.61,.025,.0)
-    cam.size=3.57 if section==RIM else (3.16 if section==EDGE else 3.84)
+    if section==DASH:
+        look=Vector3(0.,1.41,maxf(.81,a.position.z-2.35))
+        offset=Vector3(2.61,.08,0.)
+    if section==LATERAL:
+        look=Vector3((j-1)*1.04,1.34,6.5+(.64 if j==1 else .0))
+        if j==1:offset=Vector3(-2.15,.025,0.)
+    cam.size=[3.83,3.25,3.84,6.43,3.65][section]
     cam.position=look+offset
     cam.look_at(look)
     var path:=PackedVector2Array()
@@ -99,15 +120,25 @@ func main():
     make()
     await physics_frame
     await physics_frame
-    for section in 3:
-        top.text=["白阶跳上绿顶","贴边再起跳","冲刺越栏"][section]
-        number.text="跳跃对照     /     %02d"%(section+1)
-        sub.text=["白龙娘    ·    165 cm      /      台面高差 68 cm","女性    ·    120 cm      /      贴近台沿后起跳","男性    ·    180 cm      /      跨过 80 cm 矮栏"][section]
-        print("CHAPTER ",section+1," ",frame," ",top.text)
+    sample_only="--samples" in OS.get_cmdline_user_args()
+    var chapter:=0
+    for section in [DASH,RIM,EDGE,BAR,LATERAL]:
+        chapter+=1
+        top.text=["白阶跳上绿顶","贴边再起跳","冲刺越栏","平地飞跃","侧翻与后翻"][section]
+        number.text="跳跃对照     /     %02d"%chapter
+        sub.text=["白龙娘    ·    165 cm      /      台面高差 68 cm","女性    ·    120 cm      /      贴近台沿后起跳","男性    ·    180 cm      /      跨过 80 cm 矮栏","白龙娘    ·    原身高      /      比较同速起跳的水平距离","白龙娘    ·    原身高      /      腾空距离相同，侧翻另有垫步和收步"][section]
+        print("CHAPTER ",chapter," ",frame," ",top.text)
         if not prepare(section):
             push_error("Cannot prepare jump review")
             quit(1)
             return
+        if section==LATERAL:
+            if not await compare_sides():
+                push_error("Side flip and back flip did not agree")
+                quit(1)
+                return
+            continue
+        var starts:Array[Vector3]=[Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
         var touch:=[-1,-1,-1]
         var launched:=[false,false,false]
         var turns:=[false,false,false]
@@ -115,14 +146,17 @@ func main():
         var inverted:=false
         var error:=0.
         var lead:int=LEADS[section]
-        var end:=76 if section!=BAR else 91
+        var end:=91 if section>=BAR else 76
         await physics_frame
         for i in range(-lead-14,end):
             var forward:bool=i>=-lead and (touch[0]<0 or i<=touch[0]+3)
-            var run:bool=forward and section==BAR
+            var run:bool=forward and section>=BAR
             var base:Vector3
             for j in 3:
                 var a=views[j].get_node("Runner")
+                if i==0:
+                    starts[j]=a.position
+                    traces[j].append(a.position)
                 a._key=KEY_SPACE if i==0 else (KEY_Q if j and i==DELAYS[section][j] else 0)
                 a._drive(RATE,0,-1 if forward else 0,run)
                 if i>=0 and touch[j]<0:
@@ -130,7 +164,9 @@ func main():
                     if not a.is_on_floor():launched[j]=true
                     elif launched[j]:touch[j]=i
                     if j==0:base=a.position
-                    else:error=maxf(error,base.distance_to(a.position))
+                    elif j==2:error=maxf(error,base.distance_to(a.position))
+                    else:error=maxf(error,absf(base.y-a.position.y))
+                    distance[j]=(a.position-starts[j]).slide(Vector3.UP).length()
                 if a.air_link.active:
                     turns[j]=true
                     var sk:Skeleton3D=a._anim.get_parent()
@@ -143,22 +179,69 @@ func main():
                 if refused[j]:state="时间不足，继续跳"
                 if touch[j]>=0:state=["普通落地","前翻落地","保留普通跳"][j]
                 notes[j].text=state
-                labels[j].text="落地   %.2f s"%(touch[j]*RATE) if touch[j]>=0 else "高度   %.2f m"%maxf(0.,a.position.y)
-            var keys:="Shift + W" if section==BAR else "W"
+                labels[j].text="水平   %.2f m"%distance[j]
+            var keys:="Shift + W" if section>=BAR else "W"
             inputs.text=keys+"    +    空格起跳" if i>=0 else ("按住    "+keys if forward else "从同一位置出发")
             if touch[0]>=0 and not forward:inputs.text="松开方向，落地收步"
-            status.text="轨迹线记录碰撞体底部" if touch[0]<0 else "三组在同一帧着地    ·    最大位置差 %.2f mm"%(1000.*error)
+            status.text="从按空格到落地，记录碰撞体底部" if touch[0]<0 else "及时接翻多飞 %.2f 米    /    三组同帧着地"%(distance[1]-distance[0])
             clock_label.text="按空格后   %.2f s"%(maxi(0,i)*RATE) if i>=0 else "准备起跳"
             line.size.x=1828.*(i+lead+15)/(end+lead+14)
-            for repeat in (3 if i>=0 else 1):await movie_shot()
+            await output_frame(i)
         var result:bool=touch[0]>0 and touch[0]==touch[1] and touch[0]==touch[2] and error<.003
+        if distance[1]-distance[0]<.06:result=false
+        if section==DASH and absf(distance[1]-1.20*distance[0])>.003:result=false
         for game in views:
             var actor=game.get_node("Runner")
-            if not actor.is_on_floor() or absf(actor.position.y-(0. if section==BAR else 3.68))>.02:result=false
-        print("JUMP_REVIEW ",section," touch=",touch," turns=",turns," refused=",refused," drift=",error)
+            if not actor.is_on_floor() or absf(actor.position.y-(0. if section>=BAR else 3.68))>.02:result=false
+        print("JUMP_REVIEW ",section," touch=",touch," turns=",turns," refused=",refused," drift=",error," metres=",distance)
         if not result or not inverted or turns!=[false,true,false] or refused!=[false,false,true]:
             push_error("Unexpected trajectory or animation")
             quit(1)
             return
     print("FILM_OK frames=",frame)
     quit()
+
+func output_frame(i:int):
+    if sample_only:
+        if i in [0,16,26,39,59,72]:await movie_shot()
+        return
+    for repeat in (3 if i>=0 else 1):await movie_shot()
+
+func compare_sides() -> bool:
+    var start:Vector3=views[0].get_node("Runner").position
+    var peak:=[0.,0.,0.]
+    var span:=[0.,0.,0.]
+    var done:=[false,false,false]
+    await physics_frame
+    for i in range(-16,104):
+        for j in 3:
+            var a=views[j].get_node("Runner")
+            a._key=(KEY_E if j==1 else KEY_X) if i==0 else 0
+            a._drive(RATE,-1 if j==0 and i==0 else 0,0,false)
+            var pose:Vector3=a.position-start
+            var state:="站定"
+            if i>=0 and not done[j]:
+                traces[j].append(a.position)
+                distance[j]=pose.slide(Vector3.UP).length()
+                peak[j]=maxf(peak[j],pose.y)
+                var f=a._flight
+                if f:
+                    if j!=1 and not f.matched():return false
+                    span[j]=f.sample(f.push).distance_to(f.sample(f.touch))
+                    state="腾空" if a._elapsed>f.push else "蹬地"
+                    if a._elapsed>=f.touch:state="收步"
+                else:
+                    if span[j]==0. or not a.is_on_floor():return false
+                    done[j]=true
+            draw_path(LATERAL,j,a)
+            notes[j].text="最高   %.2f m"%peak[j] if done[j] else state
+            labels[j].text="水平   %.2f m"%distance[j]
+        inputs.text="同一帧按键，保留各自的脚步"
+        status.text="轨迹线记录碰撞体底部" if i<0 else "三组从离地到触地均移动 %.2f 米"%span[1]
+        clock_label.text="按键后   %.2f s"%(maxi(0,i)*RATE) if i>=0 else "准备起跳"
+        line.size.x=1828.*(i+17)/120.
+        await output_frame(i)
+    print("SIDE_REVIEW ",span," ",peak," ",distance)
+    for j in [0,2]:
+        if absf(span[j]-span[1])>.003 or absf(peak[j]-peak[1])>.003 or distance[j]<=span[j]:return false
+    return done.all(func(value):return value)

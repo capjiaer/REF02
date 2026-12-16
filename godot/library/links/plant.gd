@@ -1,4 +1,5 @@
 extends RefCounted
+const RigPose=preload("res://library/links/rig_pose.gd")
 ## REF02 library/fit/plant.gd adapted to the fitted clips. Use one copy of the
 ## active leg so the engine's IK and the sole sampler see the SAME physics key,
 ## even when several keys are evaluated in one frame (preview, tests, replay).
@@ -95,13 +96,17 @@ func protect(a,plane:float,dt:float,launching:=false) -> void:
             _rig.get_bone_global_pose(c[2]),Vector3.UP*minf(lift,.22 if launching else .18),1.,dt,launching)
 
 func clear_tread(a,lift:Vector2,dt:float) -> void:
-    if lift.x<.002 and lift.y<.002:return
+    offset_feet(a,lift,Vector3.UP,dt)
+
+func offset_feet(a,shift:Vector2,direction:Vector3,dt:float) -> void:
+    if shift.x<.002 and shift.y<.002:return
     _bind(a._anim.get_parent() as Skeleton3D)
+    var local:=_rig.global_basis.inverse()*direction
     for side in 2:
-        if lift[side]<.002:continue
+        if shift[side]<.002:continue
         var leg:Array=_legs[side]
         _solve(leg,_rig.get_bone_global_pose(leg[0]),_rig.get_bone_global_pose(leg[1]),
-            _rig.get_bone_global_pose(leg[2]),Vector3.UP*(lift[side]/a.fit.ratio),1.,dt,true)
+            _rig.get_bone_global_pose(leg[2]),local*shift[side],1.,dt,true)
 
 func apply(a,plane:float,dt:float) -> void:
     if _side<0:return
@@ -154,7 +159,7 @@ func _solve(c:Array,thigh:Transform3D,knee:Transform3D,foot:Transform3D,offset:V
     if adjust.length_squared()>.00000001:
         var hip:=_rig.get_bone_global_pose(_hip)
         hip.origin+=adjust
-        _rig.set_bone_global_pose(_hip,hip)
+        RigPose.move_pelvis(_rig,_hip,hip.origin)
         thigh.origin+=adjust
         knee.origin+=adjust
     var pole:=(knee.origin-thigh.origin).slide((target-thigh.origin).normalized())
@@ -167,8 +172,11 @@ func _solve(c:Array,thigh:Transform3D,knee:Transform3D,foot:Transform3D,offset:V
         var axis:=(foot.origin-thigh.origin).normalized()
         var aim:=(target-thigh.origin).normalized()
         var bend:=(knee.origin-thigh.origin).slide(axis)
-        var forward:=Vector3.BACK.slide(axis).normalized()
-        bend+=forward*maxf(.0,.025-bend.dot(forward))
+        # On the ground a straight leg can lose its pole. In mid-flip the
+        # knee must keep the bend plane of the rotating take instead.
+        if absf(offset.y)>.00001 or bend.length_squared()<.0000001:
+            var forward:=Vector3.BACK.slide(axis).normalized()
+            bend+=forward*maxf(.0,.025-bend.dot(forward))
         _pole.position=thigh.origin+Quaternion(axis,aim)*bend.normalized()*.42
     _solver.set_bone_pose(0,thigh)
     _solver.set_bone_pose(1,_rig.get_bone_pose(c[1]))
@@ -177,9 +185,7 @@ func _solve(c:Array,thigh:Transform3D,knee:Transform3D,foot:Transform3D,offset:V
     _solver.advance(dt)
     _solver.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
     if _result.is_empty():return
-    _rig.set_bone_global_pose(c[0],_result[0])
-    _rig.set_bone_global_pose(c[1],_result[1])
+    RigPose.rotate_joint(_rig,c[0],_result[0].basis)
+    RigPose.rotate_joint(_rig,c[1],_result[1].basis)
     # Keep the capture's heel roll and ankle orientation.
-    var ankle:=_rig.get_bone_global_pose(c[2])
-    ankle.basis=foot.basis
-    _rig.set_bone_global_pose(c[2],ankle)
+    RigPose.rotate_joint(_rig,c[2],foot.basis)
