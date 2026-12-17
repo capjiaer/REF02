@@ -102,17 +102,26 @@ class Surface:
             if name=='crawl_back':
                 limits['reverse']=max(limits.get('reverse',0.),round(float(-front.min())+.05,4))
 
-    def clearance(self, poses):
+    def clearance(self, poses, *, per_frame=False):
         """Cover all primary vertices, then keep the five tighter bounds.
         Each interval includes its endpoints AND the intervening 60 Hz
         poses. Round millimetres outwards so quantisation never opens a gap.
         """
-        ranges, detail = [], []
+        ranges, detail, frames = [], [], []
         for index, pose in enumerate(poses):
-            xyz = self.skin(pose) + np.array(pose.travel, dtype='f')
+            xyz = self.skin(pose)
             parts = [xyz[region] for region in self.regions]
             low = np.stack([p.min(0) for p in parts])
             high = np.stack([p.max(0) for p in parts])
+            if per_frame:
+                # Keep these in pose space. A retimed flight translates each
+                # sample by its own root before taking the swept union.
+                lo = np.floor(low*1000).astype(int) - 20
+                hi = np.ceil(high*1000).astype(int) + 20
+                frames.extend(np.concatenate([lo, hi], axis=1).tolist())
+            travel = np.array(pose.travel, dtype='f')
+            low += travel
+            high += travel
             if index:
                 lower = np.minimum(lower, low)
                 upper = np.maximum(upper, high)
@@ -125,7 +134,7 @@ class Surface:
                 ranges.append((np.concatenate([lo.min(0), hi.max(0)]) / 1000.).tolist())
                 detail.extend(np.concatenate([lo, hi], axis=1).tolist())
             lower, upper = low, high
-        return ranges, detail
+        return ranges, detail, frames
 
     def contact_profile(self):
         """Select extreme vertices on each side of the ankle and toe flexion.

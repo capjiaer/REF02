@@ -70,6 +70,22 @@ static func volumes(animation:Animation,ratio:float,flight) -> Array[AABB]:
         result.append(_map(boxes[i*stride],i,path,ratio,flight))
     return result
 
+# Translate each body part at the instant when it actually occupies
+# this volume. Keep the 20 mm padding and cover the whole in-between.
+static func timed_parts(interval:int,region:int,animation:Animation,ratio:float,flight) -> Array[AABB]:
+    var result:Array[AABB]=[]
+    var boxes:Array=animation.get_meta("clearance_frames")
+    var first:=interval*3
+    var last:=mini(first+3,int(animation.get_meta("frames"))-1)
+    if first<roundi(flight.entry*flight.HZ):return result
+    var previous:=AABB()
+    for frame in range(first,last+1):
+        var body:AABB=boxes[frame*REGIONS.size()+region]
+        var current:=AABB(flight.sample(frame/flight.HZ)+body.position*ratio,body.size*ratio)
+        if frame>first:result.append(flight.above_floor(previous.merge(current)))
+        previous=current
+    return result
+
 static func parts(interval:int,animation:Animation,ratio:float,flight) -> Array[AABB]:
     var result:Array[AABB]=[]
     if not animation.has_meta("clearance_detail"):return result

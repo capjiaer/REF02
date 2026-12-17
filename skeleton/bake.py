@@ -71,6 +71,7 @@ def bake(body,path,verify=False):
     paths={}
     clearance={}
     detail_mm={}
+    frame_mm={}
     import obstacle_profile
     transfers={}
     reach={}
@@ -111,7 +112,8 @@ def bake(body,path,verify=False):
         actions[name]['check_space']=('flip' in name or name.endswith('roll') or name in ('step_left','step_right')
                                      or group=='特技' or ref02.has_clearance(name))
         if actions[name]['check_space']:
-            clearance[name],detail_mm[name]=surface.clearance(poses)
+            clearance[name],detail_mm[name],local=surface.clearance(poses,per_frame=name in ('ref_058','ref_059'))
+            if local:frame_mm[name]=local
         if hasattr(poses[0],'travel'):
             paths[name] = [[round(v,6) for v in p.travel] for p in poses]
         channel('pelvis','translation',[list(rest['root'].inverted() @ p.hip) for p in poses])
@@ -142,6 +144,6 @@ def bake(body,path,verify=False):
     assert set(reach)=={'ground','leap','vertical','prone','reverse',*CYCLES}
     contact={'profile':body.key,'body_sha256':digest,
              'support':surface.contact_profile(),'clearance':clearance,'clearance_detail_mm':detail_mm,
-             'reach':reach,'transfers':transfers}
+             'reach':reach,'transfers':transfers,'clearance_frames_mm':frame_mm}
     (meta.parent/(body.key+'.support.json')).write_text(json.dumps(contact,separators=(',',':'))+'\n',encoding='utf-8')
     print('BAKED',body.key,len(actions),'takes',flush=True)

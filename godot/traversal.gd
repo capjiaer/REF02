@@ -288,7 +288,10 @@ func can_play(animation: Animation, direction: Vector3,flight: FlipFlight=null,r
         origin=start
     var volumes:=Envelope.volumes(animation,_actor.fit.ratio,flight)
     var parts:=Envelope.parts.bind(animation,_actor.fit.ratio,flight)
-    var ok:bool=_actor.perception.path_clear(Transform3D(facing,origin),volumes,contacts,parts)
+    var split:=Callable()
+    if flight and flight.side_drop() and animation.has_meta("clearance_frames"):
+        split=Envelope.timed_parts.bind(animation,_actor.fit.ratio,flight)
+    var ok:bool=_actor.perception.path_clear(Transform3D(facing,origin),volumes,contacts,parts,split)
     if not ok and flight:flight.terrain.cause=obstruction(animation)
     return ok
 

@@ -31,6 +31,11 @@ func flip_request(actor,clip:StringName,air:=false) -> void:
     _pending={"clip":String(clip),"air":air,"origin_m":[p.x,p.y,p.z],
         "facing_degrees":rad_to_deg(atan2(face.x,face.z)),"speed_mps":actor.speed_mps}
 
+# Keep the rejected long route even if the short take has its own blocker.
+func side_fallback(reason:String) -> void:
+    if not _pending.is_empty():
+        _pending.long_obstruction=reason if reason!="" else "落点过窄或落差过大"
+
 func flip_exit(actor,falling:bool,hit:KinematicCollision3D=null) -> void:
     _exit="转入自由下落" if falling else "碰撞后收势"
     _impact={}
@@ -89,6 +94,9 @@ func _store_flip(actor) -> void:
             _pending.gain_m=actor.air_link.gain
         elif not _pending.air and _pending.clip in ["ref_058","ref_059"] and actor._blocked<=0.:
             _pending.matched_turn=actor._flight!=null and actor._flight.matched()
+            if actor._flight and actor._flight.side_drop():
+                _pending.drop_m=actor._flight.drop
+                _pending.lip_extra_m=actor._flight.lip_extra
         _pending.result=result
         frames[-1].flip=_pending
         _pending={}

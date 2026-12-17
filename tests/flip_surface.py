@@ -154,7 +154,8 @@ def evaluate_side(model, cm, mode, clip):
     assert info['hz'] == 120 and info['frames'] == len(frames) > 120, (model.id, name)
     assert clip in info['clips'] and info['name'] == 'court_'+name, (name, info['events'])
     assert not cm or abs(info['height']*100-cm) < .01, name
-    minimum, turn = visible_surface(model, info, frames, [], knees=True, primary=True)
+    boxes = RAMP_STAIRS if mode == 'drop' else []
+    minimum, turn = visible_surface(model, info, frames, boxes, knees=True, primary=True)
     return dict(profile=model.id, station=name, frames=len(frames), minimum=minimum, turn=turn)
 
 
@@ -168,7 +169,7 @@ def main():
         model=Imported(key)
         for cm in (0, *SIZES):
             sides.extend(evaluate_side(model,cm,mode,clip)
-                         for mode in ('stand','run') for clip in ('ref_058','ref_059'))
+                         for mode in ('stand','run','drop') for clip in ('ref_058','ref_059'))
             if flights_only: continue
             group = [evaluate_edge(model, f'b{cm}_{route}') for route in EDGE_TYPES]
             edge_rows.extend(group)

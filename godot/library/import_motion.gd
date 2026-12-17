@@ -10,6 +10,14 @@ func _initialize() -> void:
             failed = true
     quit(1 if failed else 0)
 
+func _boxes(rows:Array) -> Array[AABB]:
+    var boxes:Array[AABB]=[]
+    for row in rows:
+        var lower:=Vector3(row[0],row[1],row[2])*.001
+        var upper:=Vector3(row[3],row[4],row[5])*.001
+        boxes.append(AABB(lower,upper-lower))
+    return boxes
+
 func extract(id: String, source: String, human: bool) -> bool:
     var doc := GLTFDocument.new()
     var state := GLTFState.new()
@@ -75,17 +83,19 @@ func extract(id: String, source: String, human: bool) -> bool:
                 anim.set_meta("clearance",volumes)
                 # The older packs only supplied whole-body intervals.
                 if contact.has("clearance_detail_mm"):
-                    var detail:Array[AABB]=[]
                     var rows:Array=contact.clearance_detail_mm.get(name,[])
                     if rows.is_empty() or rows.size()!=5*volumes.size():
                         push_error("身体分区数量与动作长度不符 "+id+" / "+name)
                         root3d.free()
                         return false
-                    for row in rows:
-                        var lower:=Vector3(row[0],row[1],row[2])*.001
-                        var upper:=Vector3(row[3],row[4],row[5])*.001
-                        detail.append(AABB(lower,upper-lower))
-                    anim.set_meta("clearance_detail",detail)
+                    anim.set_meta("clearance_detail",_boxes(rows))
+                var fine:Array=contact.get("clearance_frames_mm",{}).get(name,[])
+                if not fine.is_empty():
+                    if fine.size()!=5*int(actions[name].frames):
+                        push_error("逐帧身体分区数量错误 "+id+" / "+name)
+                        root3d.free()
+                        return false
+                    anim.set_meta("clearance_frames",_boxes(fine))
             if paths.has(name):
                 var motion := PackedVector3Array()
                 for row in paths[name]:

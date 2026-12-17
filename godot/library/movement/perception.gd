@@ -173,7 +173,17 @@ func clear_transfer(target:Vector3,contacts:Dictionary) -> bool:
     sweep_count+=1
     return _body.get_world_3d().direct_space_state.cast_motion(q)[0]>=.9999
 
-func path_clear(start:Transform3D,volumes:Array[AABB],contacts:Dictionary,refine:=Callable()) -> bool:
+func _slices_clear(start:Transform3D,slices:Array[AABB],contacts:Dictionary) -> bool:
+    # Only a complete set of time-local sweeps can disprove a broad hit.
+    var tested:=false
+    for box in slices:
+        if not box.has_volume():continue
+        tested=true
+        if not box_clear(start.translated_local(box.get_center()),box.size,contacts):return false
+    return tested
+
+func path_clear(start:Transform3D,volumes:Array[AABB],contacts:Dictionary,
+                refine:=Callable(),segments:=Callable()) -> bool:
     blocked_interval=-1
     blocked_part=-1
     # Empty space between a hand and a foot can enclose the corner of
@@ -197,6 +207,7 @@ func path_clear(start:Transform3D,volumes:Array[AABB],contacts:Dictionary,refine
             if not part.has_volume():continue
             tested=true
             if not box_clear(start.translated_local(part.get_center()),part.size,contacts):
+                if segments.is_valid() and _slices_clear(start,segments.call(i,j),contacts):continue
                 blocked_interval=i
                 blocked_part=j
                 return false

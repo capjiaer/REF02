@@ -207,13 +207,13 @@ def reach_summary(logs, report):
         require(Counter(k for k, _, _ in runs) == Counter(BODIES.keys()) and
                 [(int(s), int(p)) for _, s, p in runs] == [(48, 60), (96, 120), (144, 180)], runs)
         v = metrics(logs, 'flight-reach', hz, 'FLIGHT_REACH', 'OFFICE_OK')
-        require(tuple(int(v[k]) for k in ('sides','pairs','limits','retained')) == (144,180,108,54)
+        require(tuple(int(v[k]) for k in ('sides','pairs','limits','retained','drops','guards')) == (144,180,108,54,36,72)
                 and float(v['distance_mm']) < 3. and float(v['peak_mm']) < 8.
                 and float(v['time_ms']) < 1600./hz and float(v['gain_mm']) < 3., (hz,v))
         lines.append(f"| {hz} Hz | {v['sides']} | {v['distance_mm']} | {v['peak_mm']} | {v['time_ms']} | {v['pairs']} | {v['gain_mm']} | {v['limits']} |")
     records = json.loads((report / 'side_skin.json').read_bytes())
     expected = Counter((profile, f'side{cm}_{mode}_{clip}') for profile in BODIES for cm in (0,*SIZES)
-                       for mode in ('stand','run') for clip in ('ref_058','ref_059'))
+                       for mode in ('stand','run','drop') for clip in ('ref_058','ref_059'))
     require(Counter((r['profile'], r['station']) for r in records) == expected, 'side flip captures')
     for r in records:
         path = report / f"{r['profile']}.court_{r['station']}.json"
@@ -227,7 +227,9 @@ def reach_summary(logs, report):
         '',
         '受限场景包含侧墙、偏离起点的横梁、断边、过低的顶板，以及只在正常距离或飞跃距离有支撑的独立平台。前三种应完整做完短侧翻，顶板过低时应留在地面。两座平台分别验证保距前翻和增程前翻。',
         '',
-        f"120 Hz 检查 {len(records)} 段侧翻，共 {sum(r['frames'] for r in records):,} 帧。主身体蒙皮到地面最小间距 {min(r['minimum'][0] for r in records):.2f} 毫米，相邻帧最大转角 {max(r['turn'][0] for r in records):.2f}°。",
+        '每档频率另测 36 次白阶左右侧翻，要求越过相邻台角、保持侧向并在低 84 厘米的地面站稳。另有 72 次对照，分别测试横梁、窄落点、落点消失和途中出现的墙。',
+        '',
+        f"120 Hz 检查 {len(records)} 段侧翻，共 {sum(r['frames'] for r in records):,} 帧。主身体蒙皮到地面或台阶的最小间距 {min(r['minimum'][0] for r in records):.2f} 毫米，相邻帧最大转角 {max(r['turn'][0] for r in records):.2f}°。",
         '',
     ]
     return lines

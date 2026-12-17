@@ -2,6 +2,8 @@ extends "terrain_sweep.gd"
 ## Measure the live controller, not just the stored trajectory. Standing,
 ## walking and running all start at the same point in each comparison.
 var side_count:=0
+var drop_count:=0
+var drop_guards:=0
 var pairs:=0
 var retained:=0
 var limits:=0
@@ -68,6 +70,75 @@ func side(sign_x:int,run:bool):
     expect(absf(highest-rise)<.008 and duration<1.6*dt,"侧翻腾空高度或时长")
     expect(a._anim.get_animation(code).get_meta("trajectory")==original,"污染了源动作")
     side_count+=1
+
+# The neighbouring tread is higher. Its corner falls between the hand
+# at takeoff and the head on descent. Mirror both the corner and input.
+func side_drop(dir:int):
+    var code:=&"ref_058" if dir<0 else &"ref_059"
+    start(1,"side%d_drop_%s"%[size_cm,code],false)
+    a.position=Vector3(11.51,.841,-8.50-dir*.574)
+    var yaw:=deg_to_rad(-90.+14.5*dir)
+    var face:=Vector3.BACK.rotated(Vector3.UP,yaw)
+    var axis:Vector3=-dir*Vector3.UP.cross(face)
+    a._facing=face
+    a._yaw=yaw-PI
+    a._model.rotation.y=yaw
+    hold(.23)
+    expect(a.is_on_floor(),"白阶起点")
+    if save:capture(label)
+    var origin:Vector3=a.position
+    tick(KEY_X,0,false,-1 if dir<0 else 0)
+    a.recent.record(a,dt)
+    var decision:Dictionary=a.recent.last_flip()
+    var started:bool=a._action==code and decision.get("matched_turn",false)
+    var flipped:=false
+    var drift:=0.
+    var interrupted:=false
+    for t in range(1,2*hz):
+        tick()
+        flipped=flipped or inverted()
+        interrupted=interrupted or a._carry_fall
+        drift=maxf(drift,absf((a.position-origin).dot(face)))
+    stop()
+    expect(started and absf(decision.get("drop_m",0.)-.84)<.003,"侧翻误判台角")
+    expect(flipped and not interrupted and a._action==&"" and a.is_on_floor(),"未完整翻转落稳")
+    expect(drift<.003 and (a.position-origin).dot(axis)>2.3 and absf(a.position.y)<.003,"偏离侧翻方向或未到下层")
+    drop_count+=1
+
+func drop_guard(kind:String):
+    # A low landing beyond a 1.43 m takeoff platform. Change the world
+    # after the last plant to exercise physical contact during playback.
+    shape(Vector3(1.43-3.,BASE-.25,0.),Vector3(6.,.50,6.))
+    var end:=2.41 if kind=="narrow" else 6.
+    shape(Vector3(end-6.,BASE-.84-.25,0.),Vector3(12.,.50,6.))
+    if kind=="beam":
+        shape(Vector3(1.23,BASE+a._capsule.height+.70,0.),Vector3(.42,.06,6.))
+    obstacle_start("drop_"+kind)
+    tick(KEY_X)
+    a.recent.record(a,dt)
+    var decision:Dictionary=a.recent.last_flip()
+    if kind in ["narrow","beam"]:
+        expect(a._action==&"ref_059" and not decision.get("matched_turn",true) and decision.has("long_obstruction"),"落点过短或有梁时未退回短版")
+        hold(1.6)
+        expect(a._action==&"" and a.is_on_floor() and absf(a.position.y-BASE)<.003,"短版未在原平台落稳")
+    else:
+        expect(decision.get("matched_turn",false),"空旷下层未触发长侧翻")
+        var changed:=false
+        for t in 2*hz:
+            if a._action==&"":break
+            if not changed and a._flight and a._elapsed>a._flight.push+.1:
+                if kind=="vanish":solids.pop_back().free()
+                else:shape(Vector3(1.94,BASE+1.,0.),Vector3(.1,4.,7.))
+                changed=true
+            tick()
+            a.recent.record(a,dt)
+        var result:Dictionary=a.recent.last_flip()
+        if kind=="vanish":
+            expect(changed and a._carry_fall and a.velocity.x>0. and a.velocity.y<0.,"支撑消失未接下落")
+        else:
+            expect(changed and result.has("impact") and a.position.x<1.89,"未在新出现的墙前收势")
+    clear_shapes()
+    drop_guards+=1
 
 func leap(mode:int,turn:bool,release:bool,x:int) -> Dictionary:
     var tag:="leap_%s_%s_%s_%s_%d_%d"%[a.office,mode,release,turn,roundi(a.fit.height*100),x]
@@ -205,6 +276,8 @@ func real_course():
                 pair(1,false,1)
                 for lane in ["wall","beam","edge","low"]:restricted(lane)
                 for extended in [false,true]:platform(extended)
+                for dir in [-1,1]:side_drop(dir)
+                for kind in ["narrow","beam","vanish","late"]:drop_guard(kind)
     a.fit.apply(a,0.)
     if not a.office:scene.switch_course()
     a.footwork.enabled=true
@@ -212,4 +285,5 @@ func real_course():
     if id=="man":
         var sizes:=1 if "fast" in OS.get_cmdline_user_args() else 6
         expect(retained==9*sizes and limits==18*sizes,"未覆盖长短侧翻和孤台落地")
-        print("FLIGHT_REACH hz=%d sides=%d pairs=%d limits=%d retained=%d distance_mm=%.3f peak_mm=%.3f time_ms=%.3f gain_mm=%.3f errors=%d"%[hz,side_count,pairs,limits,retained,side_error*1000.,crest_error*1000.,peak_duration*1000.,gain_error*1000.,errors])
+        expect(drop_count==6*sizes and drop_guards==12*sizes,"未覆盖落差侧翻")
+        print("FLIGHT_REACH hz=%d drops=%d guards=%d sides=%d pairs=%d limits=%d retained=%d distance_mm=%.3f peak_mm=%.3f time_ms=%.3f gain_mm=%.3f errors=%d"%[hz,drop_count,drop_guards,side_count,pairs,limits,retained,side_error*1000.,crest_error*1000.,peak_duration*1000.,gain_error*1000.,errors])

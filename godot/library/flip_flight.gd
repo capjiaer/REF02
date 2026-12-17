@@ -24,6 +24,8 @@ var _baked:=PackedVector3Array()
 var stride:RefCounted
 var _reference:=PackedVector3Array()
 var _turn_time:=0.
+var _lip_allowance:=0.
+var lip_extra:=0.
 
 # Borrow only the distance, rise and clock between two contact frames.
 # Aerial poses, both plants and the clearance envelopes belong to the
@@ -136,12 +138,7 @@ func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float,cel
     reach=maxf(reach,_track[-1].dot(_along)) if not stride else reach
     var lower:=_floor(actor,home+axis*reach)
     if lower<MIN_DROP:
-        if absf(_along.x)>.999:
-            var frame:int=actor.perception.crown_obstruction(facing,_track)
-            if frame>=0:
-                terrain.cause="预计头顶净空受阻 · 第 %d 帧"%frame
-                return false
-        return true
+        return absf(_along.x)<=.999 or _crown_clear(actor,facing)
     var free_exit:=anim.has_meta("obstacle_profile")
     open_end=lower>MAX_DROP
     if open_end and not free_exit:return false
@@ -171,8 +168,10 @@ func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float,cel
     if free_exit:terrain.departure(actor)
     if not open_end and required<=MAX_EXTENSION:
         _land.y+=.001-drop
-        _land+=_along*clampf(maxf(extra,required),0.,MAX_EXTENSION)
-        if _supported(actor,home,axis):return true
+        var extension:=clampf(maxf(extra,required),0.,MAX_EXTENSION)
+        _land+=_along*extension
+        if matched():_lip_allowance=minf(FOOT_INSET*seconds/level_time,MAX_EXTENSION-extension)
+        if _supported(actor,home,axis):return not side_drop() or _crown_clear(actor,facing)
     if not free_exit:return false
     open_end=true
     drop=0.
@@ -182,6 +181,21 @@ func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float,cel
     # sideways or steer towards any destination beyond the ledge.
     _land+=_along*maxf(0.,lip+radius+.08-_land.dot(_along))
     return true
+
+# A neighbouring rim may extend past the measured launch edge. Give
+# the athlete up to one extra foot inset as they cross takeoff height.
+# Do not change heading, gravity, contact time or the chosen floor.
+func reserve_lip(actor:CharacterBody3D,facing:Basis,interval:int) -> bool:
+    if _lip_allowance<=0. or lip_extra>0.:return false
+    if interval*3<(_first+_last)*.5 or interval*3>=_last:return false
+    var original:=_land
+    _land+=_along*_lip_allowance
+    if _supported(actor,actor.global_position,facing*_along) and _crown_clear(actor,facing):
+        terrain.cause=""
+        lip_extra=_lip_allowance
+        return true
+    _land=original
+    return false
 
 func _supported(actor:CharacterBody3D,home:Vector3,axis:Vector3) -> bool:
     var side:=Vector3.UP.cross(axis)*.20
@@ -233,6 +247,19 @@ func sample(at: float) -> Vector3:
     point.y=_launch.y+_speed*t-.5*GRAVITY*t*t
     return point
 
+func side_drop() -> bool:
+    return matched() and drop>=MIN_DROP
+
+func _crown_clear(actor:CharacterBody3D,facing:Basis) -> bool:
+    var path:=_track
+    if side_drop():
+        path=PackedVector3Array()
+        for i in _track.size():path.append(sample(maxf(entry,i/HZ)))
+    var frame:int=actor.perception.crown_obstruction(facing,path)
+    if frame<0:return true
+    terrain.cause="预计头顶净空受阻 · 第 %d 帧"%frame
+    return false
+
 func sweep(box: AABB,interval: int) -> AABB:
     # surface.py exports an envelope per three donor samples, per body part.
     # Translate both ends and their midpoint. The lower floor is valid support.
@@ -245,7 +272,9 @@ func sweep(box: AABB,interval: int) -> AABB:
         var delta:=sample(i/HZ)-_baked[i]
         var moved:=AABB(box.position+delta,box.size)
         bounds=bounds.merge(moved) if bounds.has_volume() else moved
-    if terrain.active:return bounds
+    return bounds if terrain.active else above_floor(bounds)
+
+func above_floor(bounds:AABB) -> AABB:
     var floor_y:=-drop+.028
     if bounds.position.y<floor_y:
         bounds.size.y-=floor_y-bounds.position.y

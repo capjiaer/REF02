@@ -32,6 +32,9 @@ const Envelope=preload("res://library/movement/motion_envelope.gd")
 func _bounds(clip:Animation,id:String) -> void:
     var n:=ceili((int(clip.get_meta("frames"))-1)/3.)
     var details:Array=clip.get_meta("clearance_detail",[])
+    if id in ["ref_058","ref_059"]:
+        var local:Array=clip.get_meta("clearance_frames",[])
+        check(local.size()==int(clip.get_meta("frames"))*Envelope.REGIONS.size(),"逐帧身体分区不完整 "+id)
     if details.size()!=n*Envelope.REGIONS.size():
         check(false,"身体分区数量错误 "+id)
         return

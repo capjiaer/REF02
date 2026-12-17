@@ -1193,7 +1193,10 @@ func _begin(move: StringName) -> void:
             # Prefer the longer flight only where the whole body can fit.
             # Keep the original short side flip available in narrow spaces.
             checked=planned and _route.can_play(clip,_facing,flight)
+            if planned and not checked and flight.reserve_lip(self,facing,perception.blocked_interval):
+                checked=_route.can_play(clip,_facing,flight)
             if not checked:
+                recent.side_fallback(flight.terrain.cause)
                 flight=FlipFlight.new()
                 planned=flight.plan(self,clip,facing,RADIUS*fit.ratio,arc)
         if not planned:
@@ -1362,7 +1365,8 @@ func _advance_action(dt: float,grip := false) -> void:
         motor.slide()
     var motion := _trajectory(t) - _trajectory(prev)
     var horizontal := _axis * motion.z + Vector3.UP.cross(_axis) * motion.x
-    var interruptible:=active.has_meta("obstacle_profile") and (_action.contains("flip") or _action in RefMoves.FLIPS)
+    var interruptible:=(active.has_meta("obstacle_profile") and (_action.contains("flip") or _action in RefMoves.FLIPS)
+        or (_flight!=null and _flight.side_drop()))
     var delta:=horizontal+Vector3.UP*motion.y
     var hit:=motor.advance(delta)
     if interruptible and hit:
