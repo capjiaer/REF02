@@ -15,7 +15,7 @@ SUMMARY = ("result", "reason", "follow_up", "inverted", "settled", "horizontal_m
 MISSING = "<未记录>"
 
 
-def rows(path):
+def rows(path, wanted=None):
     found = {}
     version = None
     with path.open(encoding="utf8") as data:
@@ -25,18 +25,50 @@ def rows(path):
                 if k not in row:
                     raise ValueError(f"{path.name} 第 {line_no} 行缺少 {k}")
             key = tuple(row[k] for k in IDENTITY)
-            if key in found:
-                raise ValueError(f"{path.name} 不能配对重复的 {key}")
             stamp = row.get("suite_id", "legacy")
             if not isinstance(stamp, str) or not stamp:
                 raise ValueError(f"{path.name} 第 {line_no} 行的测试版本无效")
             if version is not None and stamp != version:
                 raise ValueError(f"{path.name} 混入不同测试版本")
             version = stamp
+            if wanted is not None and key not in wanted:
+                continue
+            if key in found:
+                raise ValueError(f"{path.name} 不能配对重复的 {key}")
             found[key] = row
-    if not found:
+    if not found and wanted is None:
         raise ValueError(f"{path.name} 缺少测试数据")
     return found, version
+
+
+def reference_rows(folder, trials):
+    """Find every requested key exactly once, even across separate matrix files."""
+    wanted = set(trials)
+    matched = {}
+    version = None
+    for hz in sorted({r["hz"] for r in trials.values()}):
+        if hz not in (30, 60, 120):
+            raise ValueError(f"未知物理频率 {hz}")
+        for group in ("all", "angles", "variants", "rim"):
+            path = folder / f"mountain-{group}-{hz}.jsonl"
+            if not path.is_file():
+                continue
+            selected, stamp = rows(path, wanted)
+            if not selected:
+                continue
+            if any(row["hz"] != hz for row in selected.values()):
+                raise ValueError(f"{path.name} 含其他频率的记录")
+            if version is not None and version != stamp:
+                raise ValueError("参照组包含多个测试版本")
+            repeated = matched.keys() & selected.keys()
+            if repeated:
+                raise ValueError(f"参照组出现重复样本 {min(repeated)}")
+            matched.update(selected)
+            version = stamp
+    missing = wanted - matched.keys()
+    if missing:
+        raise ValueError(f"参照组缺少 {len(missing)} 条，例如 {min(missing)}")
+    return matched, version
 
 
 def changes(before, after, include_new=True):
@@ -97,10 +129,13 @@ def pairs(before, after):
 def run(files, baseline=False, limit=6, output=None):
     fields, exits, stages = Counter(), Counter(), Counter()
     versions = [set(), set()]
-    tested = changed = 0
+    tested = changed = timing = landing = 0
     for old_file, new_file in files:
-        old, old_version = rows(old_file)
         new, new_version = rows(new_file)
+        if old_file.is_dir():
+            old, old_version = reference_rows(old_file, new)
+        else:
+            old, old_version = rows(old_file)
         for cohort, version in zip(versions, (old_version, new_version)):
             cohort.add(version)
             if len(cohort) > 1:
@@ -112,6 +147,9 @@ def run(files, baseline=False, limit=6, output=None):
                 continue
             changed += 1
             fields.update(diff.keys())
+            timing += int(any(k.startswith("events.") or k in ("clip", "sequence", "seen", "time",
+                              "command_ticks", "observed_ticks") for k in diff))
+            landing += int(any(k in diff for k in ("horizontal_m", "rise_m", "end_m")))
             stage, first, frame = first_difference(diff)
             stages[stage] += 1
             if a["result"] != b["result"]:
@@ -130,14 +168,15 @@ def run(files, baseline=False, limit=6, output=None):
     if baseline:
         print("按旧记录已有字段核对，新增字段不计入差异。")
     if changed:
+        print(f"片段或事件时序变化 {timing:,}   终点位移变化 {landing:,}")
         print("最早证据", dict(stages), "字段", dict(fields), "出口", dict(exits))
     return int(changed > 0)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="成对核对两份山地记录，或两个完整的 validation 目录。")
-    parser.add_argument("before", type=Path)
-    parser.add_argument("after", type=Path)
+    parser.add_argument("before", type=Path, help="旧记录或包含主表及台沿各组的参照目录")
+    parser.add_argument("after", type=Path, help="新记录或完整目录。用参照目录对照单个试点文件时，要求每个试点唯一匹配")
     parser.add_argument("--baseline", action="store_true", help="兼容旧记录，允许新记录增加字段")
     parser.add_argument("--limit", type=int, default=6, help="屏幕最多显示的差异条数")
     parser.add_argument("--out", type=Path, help="逐条写入新的 JSONL 文件")

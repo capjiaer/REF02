@@ -57,6 +57,26 @@ class Comparison(unittest.TestCase):
         with self.assertRaises(ValueError):
             run([(self.sample("a", ROW), self.sample("b", dict(ROW, cm=165)))])
 
+    def test_all_sample_keys_must_be_found_once_in_a_reference_directory(self):
+        left = self.sample("mountain-angles-60.jsonl", ROW, dict(ROW, station=22))
+        shelf = dict(ROW, station=32)
+        right = self.sample("sample", shelf, ROW)
+        with self.assertRaises(ValueError):
+            run([(self.folder, right)])
+        self.sample("mountain-rim-60.jsonl", shelf)
+        with redirect_stdout(StringIO()):
+            self.assertEqual(run([(self.folder, right)]), 0)
+        self.sample("mountain-all-60.jsonl", ROW)
+        with self.assertRaises(ValueError):
+            run([(left.parent, right)])
+
+    def test_single_run_cannot_mix_reference_versions(self):
+        self.sample("mountain-angles-60.jsonl", ROW)
+        self.sample("mountain-rim-60.jsonl", dict(ROW, station=32, suite_id="other"))
+        trial = self.sample("sample", ROW, dict(ROW, station=32))
+        with self.assertRaises(ValueError):
+            run([(self.folder, trial)])
+
     def test_no_partial_output_on_incomplete_input(self):
         left = self.sample("old", ROW, dict(ROW, station=22))
         right = self.sample("new", dict(ROW, result="blocked"))
