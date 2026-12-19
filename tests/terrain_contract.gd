@@ -26,6 +26,10 @@ func outcome(o:Observation,expected:String):
         "%s 期望 %s，实际 %s"%[o.cmd.move,expected,result])
 
 func _initialize():
+    var q:=Quaternion(Vector3.UP,deg_to_rad(.028))
+    check(absf(Observation.rotation_degrees(Quaternion.IDENTITY,q)-.028)<.00001,"静止时保留微小转角")
+    check(Observation.rotation_degrees(q,-q)<.00001,"同一姿态的相反四元数")
+    check(absf(Observation.rotation_degrees(Quaternion.IDENTITY,Quaternion(Vector3.UP,deg_to_rad(190.)))-170.)<.001,"最短转角")
     var o:=sample("jog")
     o.speed=0.
     o.dist=3.

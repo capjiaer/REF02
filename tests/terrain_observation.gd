@@ -93,6 +93,13 @@ func begin(driver):
 static func _rotation(sk:Skeleton3D,bone:int) -> Quaternion:
     return (sk.global_basis*sk.get_bone_global_pose(bone).basis).get_rotation_quaternion().normalized()
 
+# Near rest a float dot product rounds to one. Extract the small rotation
+# from the vector part instead. Changing the quaternion sign must not turn
+# a stationary frame into a 360 degree step.
+static func rotation_degrees(previous:Quaternion,current:Quaternion) -> float:
+    var q:=previous.inverse()*current
+    return 2.*rad_to_deg(atan2(Vector3(q.x,q.y,q.z).length(),absf(q.w)))
+
 static func active(a) -> bool:
     return a._action!=&"" or a._takeoff>0. or not a.is_on_floor() or a._carry_fall or a.air_link.active or a.surfaces.grip.pending()
 
@@ -120,7 +127,7 @@ func _skeleton(driver,i:int,measuring:bool):
     var hip:=sk.get_bone_global_pose(driver.pelvis)
     inverted=inverted or sk.get_bone_global_pose(driver.head).origin.y<hip.origin.y-.09*a.fit.ratio
     var now:Quaternion=(sk.global_basis*hip.basis).get_rotation_quaternion().normalized()
-    turn=maxf(turn,rad_to_deg(upright.angle_to(now)))
+    turn=maxf(turn,rotation_degrees(upright,now))
     upright=now
     var below:Vector2=a.footing.gap
     if is_finite(below.x):
