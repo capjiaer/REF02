@@ -96,13 +96,7 @@ func _predict(a:CharacterBody3D,dt:float,gravity:float,scale:float) -> bool:
             if hit:
                 if velocity.y>=0. or contact.get_normal().y<cos(a.floor_max_angle) or not Ground.safe_surface(contact.get_collider()):
                     return _refuse("翻转路径受阻，继续普通跳跃")
-                landing=from.origin+contact.get_travel()
-                # Use the remainder of the landing tick along the contact.
-                var rest:=contact.get_remainder().slide(contact.get_normal())
-                if not rest.is_zero_approx():
-                    var seated:=from
-                    seated.origin=landing
-                    if not a.perception.test(seated,rest):landing+=rest
+                landing=a.motor.landing_point(from,velocity,contact)
             else:
                 landing=from.origin+delta
                 landing.y=level
@@ -268,4 +262,4 @@ func land(a) -> void:
     var blend:=.16 if active else 0.
     if active:a._bridge.capture(a._anim,blend,false)
     clear()
-    if not _clearance.wall.is_empty():_landing_blend=blend
+    if not _clearance.walls.is_empty():_landing_blend=blend

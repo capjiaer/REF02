@@ -17,6 +17,10 @@ var _sample_first:=0
 var _clock:=0.
 var _cooldown:=0.
 var _pending:=0.
+var _fall_buffer:=0.
+var fall_normal:=Vector3.ZERO
+var fall_edge:=Vector3.ZERO
+var seeking_wall:=false
 var failed_at:=""
 var _origin:=Vector3.ZERO
 var _from_wall:=false
@@ -36,6 +40,9 @@ func reset(a):
     terrain.clear()
     stairs.reset(a)
     grip.reset()
+    _fall_buffer=0.
+    fall_normal=Vector3.ZERO
+    seeking_wall=false
     air_request=false
     active=false
     _pending=0.
@@ -47,11 +54,70 @@ func get_value(kind:StringName,key:String,fallback:=0.) -> float:
     var value:=float(_data.get(kind,{}).get(key,fallback))
     return value*size_factor if key=="max_wall" else value
 
-func step(a,dt:float):
+# F can be held through a fall or tapped shortly before contact. Consume
+# the request here so it cannot trigger a ground route after landing.
+func _fall_input(a,dt:float,held:bool) -> bool:
+    _fall_buffer=maxf(0.,_fall_buffer-dt)
+    if active or a._action!=&"" or a._takeoff>0. or a._pose!=a.HEIGHT \
+            or a.velocity.y>=0. or a.is_on_floor() or stairs.supported \
+            or a.air_link.active or grip.pending() or a.practice.recovering:
+        _fall_buffer=0.
+        return false
+    if a._key==KEY_F:_fall_buffer=a.ref_links.RULES.air_grab_buffer
+    # A normal jump still owns F on the way down. A jump off a platform
+    # becomes a fall once the feet go below the plane it launched from.
+    if a.air_link.armed and a.position.y>=a._jump_floor:return false
+    if a._key==KEY_F:
+        a._key=0
+        a._reach_buffer=0.
+        if a._next_key==KEY_F:a._next_window=0.
+    seeking_wall=held or _fall_buffer>0.
+    if seeking_wall:
+        _pending=0.
+        air_request=false
+    elif a.air_link.armed:return false
+    var scale:float=a.body_scale
+    var facing:Vector3=a._facing
+    var from:Vector3=a.position+Vector3.UP*.12*scale
+    var hit:Dictionary=a.perception.ray(from,from+facing*1.24*scale)
+    if hit.is_empty() and seeking_wall:
+        from.y+=.84*scale
+        hit=a.perception.ray(from,from+facing*1.24*scale)
+    if hit.is_empty() or hit.normal.dot(facing)>-.68 or absf(hit.normal.y)>.01:return seeking_wall
+    if not a.GroundPatch.safe_surface(hit.collider):return seeking_wall
+    var top:=Terrain.face_top(a,hit,a.position.y)
+    if is_finite(top):
+        fall_normal=hit.normal
+        fall_edge=hit.position
+        fall_edge.y=top
+    if not seeking_wall or _cooldown>0.:return seeking_wall
+    var caught:=false
+    if hit.collider.is_in_group(&"ref_climb") and hit.normal.z>.995:
+        # A low ray sees the feet first. Verify a reachable, unobstructed
+        # hand path to this same face before committing to the grab.
+        var chest:Vector3=a.position+Vector3.UP*.92*scale
+        var hand:Dictionary=a.perception.ray(chest,chest-hit.normal*1.24*scale)
+        if hand.get("rid")==hit.rid and hand.get("shape")==hit.shape:
+            caught=a.practice.air_grab(a,hand,a.practice.Catch.FALL)
+    elif a.office:
+        caught=grip.try_fall(a,self,hit)
+    if caught:
+        seeking_wall=false
+        _fall_buffer=0.
+        a._carry_fall=false
+        a._blocked=0.
+        a._next_window=0.
+        a._jump=a.JUMP
+    return true
+
+func step(a,dt:float,held:=false):
+    fall_normal=Vector3.ZERO
+    seeking_wall=false
     _cooldown=maxf(0.,_cooldown-dt)
     _pending=maxf(0.,_pending-dt)
     grip.seek(a,self)
-    if grip.frame>=0 or grip.letting_go or not a.office:return
+    if grip.frame>=0 or grip.letting_go:return
+    if _fall_input(a,dt,held) or not a.office:return
     if not a.air_link.armed:
         air_request=false
     if a._key==KEY_F and not a.air_link.active:
@@ -110,7 +176,14 @@ func consider(a,air:=false) -> bool:
     # contact. Other faces of the same solid can expose ordinary ledges.
     if air and body.is_in_group(&"ref_climb") and a.practice.air_grab(a,hit):return true
     if not air:
-        if a.hint=="":a.hint="F  攀上台面或翻越     空格后按 F  空中接入"
+        if a.hint=="":
+            a.hint="F  攀上台面或翻越     空格后按 F  空中接入"
+            if a.mountain:
+                var top_y:float=Terrain.face_top(a,hit,a.position.y)
+                var court:bool=a.choices.chained and a.choices.selected.jump=="company"
+                var ceiling:float=Terrain.air_reach(a)+a.jump_apex(a.JUMP,court)
+                if is_finite(top_y) and top_y-a.position.y>ceiling+.01:
+                    a.hint="前方墙沿超出跳抓高度     A / D + X  试侧翻"
         if _pending<=0. and a._key!=KEY_F and a._reach_buffer<=0.:return false
     _from_wall=false
     if not terrain.inspect(a,hit,air):
@@ -289,6 +362,9 @@ func _prepare(a) -> bool:
         var held:=grip.frame-_sample_first
         if held<=0 or held>=count-1:return false
         _arc[held]=grip.point(grip.frame,_arc[held])
+        if grip.from_fall:
+            grip.brake(a,self)
+            count=_arc.size()
     if _arc[0].distance_to(terrain.origin)>.18 or _arc[-1].distance_to(terrain.finish)>.065:
         failed_at="落脚高差 %s / %s"%[_arc[0]-terrain.origin,_arc[-1]-terrain.finish]
         return false
@@ -337,6 +413,7 @@ func _begin(a,pair:Dictionary) -> void:
     a.ref_links.opening=pair
     a.ref_links.begin(a,key)
     var blend:=float(pair.get("blend",.105)) if a.choices.chained else .105
+    if grip.from_fall:blend=minf(.185,(grip.frame-_sample_first)/(60.*a._action_rate))
     a._bridge.capture(a._anim,blend,false)
     a._play(key,take.get_meta("title").trim_suffix(" · 公司版"),0.,a._action_rate)
     a._anim.seek(a._elapsed,false)

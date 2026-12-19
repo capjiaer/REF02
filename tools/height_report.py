@@ -34,6 +34,48 @@ def metrics(folder, stem, rate, tag, success):
     return items
 
 
+def balance_summary(logs, report):
+    lines = [
+        '## 站在台沿', '',
+        '在山地训练场按 Shift + ]，观察台内的脚和原本伸出台外的脚。站稳后向内走、沿边走、走下台面，再分别试原地跳、半蹲和三个方向的空翻。按 0 复位。',
+        '',
+        '三套灰模各用原身高和五档测试身高。每种组合在长边试八个方向，在外角另试四个方向。站稳半秒后，双脚分别检查脚跟和前掌。另测旋转台面、连续拼缝和只能放下一只脚的窄台。',
+        '',
+        '| 物理频率 | 站姿 | 其他台面 | 离台与动作 | 双脚最大间隙 mm | 沿边支撑脚 mm | 站立水平漂移 mm |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ]
+    profiles = len(BODIES) * (len(SIZES) + 1)
+    for hz in RATES:
+        row = metrics(logs, 'balance', hz, 'RIM_BALANCE', 'OFFICE_OK')
+        require(tuple(int(row[k]) for k in ('stands', 'controls', 'departures')) ==
+                (profiles * 12, profiles * 3, profiles * 8), row)
+        require(int(row['samples']) >= profiles * .60 * hz, row)
+        require(float(row['max_mm']) <= 12 and float(row['walk_mm']) <= 24 and float(row['drift_mm']) < 4, row)
+        lines.append(f"| {hz} Hz | {row['stands']} | {row['controls']} | {row['departures']} | "
+                     f"{row['max_mm']} | {row['walk_mm']} | {row['drift_mm']} |")
+    skin = json.loads((report / 'ledge_skin.json').read_bytes())
+    counts = Counter((r['actor'], r['cm']) for r in skin)
+    require(counts == Counter({(model, h): 20 for model in BODIES for h in (0, *SIZES)}), counts)
+    require(len(set((r['actor'], r['cm'], r['case']) for r in skin)) == len(skin), 'duplicate deck record')
+    both = [r for r in skin if 'edge_mm' in r]
+    walking = [r['walk_mm'] for r in skin if 'walk_mm' in r]
+    require(len(both) == profiles * 12 and len(walking) == profiles, 'incomplete deck readings')
+    worst = max(max(r['left_mm'], r['right_mm']) for r in both)
+    margin = min(r['edge_mm'] for r in both)
+    minimum = min(r['minimum_mm'] for r in skin)
+    require(worst <= 12 and margin >= 0 and minimum >= -3 and max(walking) <= 24, 'deck contact')
+    return lines + [
+        '',
+        f"120 Hz 下独立检查 {len(skin)} 段，共 {sum(r['frames'] for r in skin):,} 帧。按实际足部网格复算，"
+        f"站稳双脚最大间隙 {worst:.2f} 毫米，沿台边走时支撑脚最大间隙 {max(walking):.2f} 毫米。"
+        f"站稳后，鞋底接近地面的顶点距台边至少 {margin:.2f} 毫米。",
+        '',
+        f"全部受检帧中，脚部到台体的最小有符号距离为 {minimum:.2f} 毫米。负值表示局部穿入，"
+        '验收下限为 −3 毫米。收脚、摆腿、腾空与离台后下落不要求两脚贴地。详见 '
+        '[足部复核](../tests/ledge_surface.py) 和 [动作验证](动作与验证.md)。', '',
+    ]
+
+
 def entry_summary(logs, expected):
     lines = [
         '## 冲刺接本地前后翻', '',
@@ -194,7 +236,7 @@ def contact_summary(logs, report, expected):
 def reach_summary(logs, report):
     lines = [
         '## 侧翻和飞跃距离', '',
-        '公司庭院和本地场分别跑三套灰模的原身高及五档身高。按站立和冲刺两种入口向左、向右侧翻，对照同一角色 R044 的离地至触地位移、最高点和滞空时间。侧翻的垫步和收步沿用 R058 或 R059。统计高度和位移使用碰撞体底部。',
+        '公司庭院和本地场分别跑三套灰模的原身高及五档身高。按站立和冲刺两种入口向左、向右侧翻，对照同一角色 R044 的离地至触地位移、最高点和滞空时间。快速响应保留 R058 / R059 蹬地前最后 11 帧，移动时保留 9 帧，按原片 60 Hz 计。检查 100 毫秒内侧移超过 9 厘米、离地时机和完整收步。统计高度和位移使用碰撞体底部。',
         '',
         '平地跳跃逐对比较原地、步行、冲刺和冲刺起跳后松方向。按空格约 0.14 秒后接 Q，另在庭院横跳和斜跳时约 0.28 秒接入。移动时以普通跳的 1.20 倍为目标，静止时向前约 0.38 米，随身高缩放。检查第一次离地到落地的竖向轨迹、转向漂移、触地帧和落地瞬时速度。',
         '',
@@ -206,11 +248,19 @@ def reach_summary(logs, report):
         runs = re.findall(r'^REACH_PROFILE (\w+) (\d+) (\d+) errors=0$', raw, re.M)
         require(Counter(k for k, _, _ in runs) == Counter(BODIES.keys()) and
                 [(int(s), int(p)) for _, s, p in runs] == [(48, 60), (96, 120), (144, 180)], runs)
+        wall = metrics(logs, 'flight-reach', hz, 'WALL_TURN', 'OFFICE_OK')
+        require(int(wall['cases']) == 72 and int(wall['errors']) == 0, wall)
         v = metrics(logs, 'flight-reach', hz, 'FLIGHT_REACH', 'OFFICE_OK')
         require(tuple(int(v[k]) for k in ('sides','pairs','limits','retained','drops','guards')) == (144,180,108,54,36,72)
                 and float(v['distance_mm']) < 3. and float(v['peak_mm']) < 8.
                 and float(v['time_ms']) < 1600./hz and float(v['gain_mm']) < 3., (hz,v))
         lines.append(f"| {hz} Hz | {v['sides']} | {v['distance_mm']} | {v['peak_mm']} | {v['time_ms']} | {v['pairs']} | {v['gain_mm']} | {v['limits']} |")
+    walls = json.loads((report / 'wall_turn_skin.json').read_bytes())
+    expected = Counter((key, f'along{cm}_{i}') for key in BODIES for cm in (0,*SIZES) for i in range(4))
+    require(Counter((r['profile'], r['station']) for r in walls) == expected, 'wall turn captures')
+    for r in walls:
+        require(r['frames'] == 240 and r['minimum'][0]>=-3. and r['turn'][0]<=50., r)
+        require(r['wall_mm'] > 0. and min(r['wall_mm'],r['floor_mm']) == r['minimum'][0], r)
     records = json.loads((report / 'side_skin.json').read_bytes())
     expected = Counter((profile, f'side{cm}_{mode}_{clip}') for profile in BODIES for cm in (0,*SIZES)
                        for mode in ('stand','run','drop') for clip in ('ref_058','ref_059'))
@@ -223,11 +273,18 @@ def reach_summary(logs, report):
                 and data['frames'] == r['frames'] > 120 and r['station'][-7:] in data['clips']
                 and (not cm or abs(data['height']*100-cm) < .01), path)
         require(r['minimum'][0]>=-3. and r['turn'][0]<=50., r)
+        require(r['contact_pairs']>=3 and r['push_slide_mm']<(250 if '_run_' in r['station'] else 90), r)
+    stand_slip = max(r['push_slide_mm'] for r in records if '_run_' not in r['station'])
+    run_slip = max(r['push_slide_mm'] for r in records if '_run_' in r['station'])
     lines += [
+        '',
+        f"在按键后前 0.2 秒内，跟踪连续两帧都离地不足 14 毫米的蹬地脚顶点。逐帧取水平位移分量的中位数，再累加长度。原地和白阶侧翻最大 {stand_slip:.2f} 毫米，冲刺接侧翻最大 {run_slip:.2f} 毫米。这个值包含脚底滚动和脚步调整。",
         '',
         '受限场景包含侧墙、偏离起点的横梁、断边、过低的顶板，以及只在正常距离或飞跃距离有支撑的独立平台。前三种应完整做完短侧翻，顶板过低时应留在地面。两座平台分别验证保距前翻和增程前翻。',
         '',
         '每档频率另测 36 次白阶左右侧翻，要求越过相邻台角、保持侧向并在低 84 厘米的地面站稳。另有 72 次对照，分别测试横梁、窄落点、落点消失和途中出现的墙。',
+        '',
+        f"每档频率检查 {len(walls)} 次沿墙翻。从两个方向斜向前翻，另测后翻落地展臂和摆臂前的微小侧移。核对沿墙位移、向外让位量、倒置和落稳。另测第一帧手臂受阻及同一碰撞体的转角。120 Hz 共检查 {sum(r['frames'] for r in walls):,} 帧，主灰模离墙最近 {min(r['wall_mm'] for r in walls):.2f} 毫米，离地最近 {min(r['floor_mm'] for r in walls):.2f} 毫米，相邻帧最大转角 {max(r['turn'][0] for r in walls):.2f}°。",
         '',
         f"120 Hz 检查 {len(records)} 段侧翻，共 {sum(r['frames'] for r in records):,} 帧。主身体蒙皮到地面或台阶的最小间距 {min(r['minimum'][0] for r in records):.2f} 毫米，相邻帧最大转角 {max(r['turn'][0] for r in records):.2f}°。",
         '',
@@ -362,14 +419,14 @@ def cell_summary(logs, expected):
 
 def edge_summary(logs, report, expected):
     heights = set(expected) | {(name, 0) for name in BODIES}
-    routes = ('lower', 'arm', 'left', 'corner', 'off', 'gap', 'rise')
+    routes = ('lower', 'arm', 'left', 'corner', 'off', 'gap', 'rise38', 'rise42', 'rise50', 'rise54', 'rise')
     lines = [
         '## 贴边起翻',
         '',
-        '三套灰模各测原始身高和五档缩放。七个位置包括贴右侧楼梯、离开侧壁 26 厘米、镜像贴左侧、绿台棱角、落脚中心越出台面、双台之间的狭缝，以及白阶顶靠墙处。检查确实翻转、沿起始方向前进、没有异常位移并重新着地。侧偏统计截止到转入自由下落前，碰撞后的滑移单独交给物理处理。',
+        '三套灰模各测原始身高和五档缩放。起点包括贴右侧楼梯、离开侧壁 26 厘米、镜像贴左侧、绿台棱角、落脚中心越出台面和双台之间的狭缝。白阶顶另从距相邻台面侧壁 38、42、50、54 和 57 厘米处向后翻，逐帧检查双腕转角。检查确实翻转、沿起始方向前进、没有异常位移并重新着地。侧偏统计截止到转入自由下落前，碰撞后的滑移单独交给物理处理。',
         '',
-        '| 物理频率 | 起翻次数 | 台面外转下落 | 最大侧偏 mm |',
-        '| --- | ---: | ---: | ---: |',
+        '| 物理频率 | 起翻次数 | 台面外转下落 | 最大侧偏 mm | 双腕最大单帧转角 |',
+        '| --- | ---: | ---: | ---: | ---: |',
     ]
     for hz in RATES:
         raw = read_log(logs, 'edges', hz, 'OFFICE_OK')
@@ -377,8 +434,8 @@ def edge_summary(logs, report, expected):
         require(Counter((name, int(size)) for name, size in runs) == Counter(heights), (hz, 'edges'))
         v = metrics(logs, 'edges', hz, 'SIDE_EDGE', 'OFFICE_OK')
         require(int(v['attempts']) == len(routes)*len(heights) and int(v['exits']) == len(heights)
-                and float(v['drift_mm']) < 3., (hz, v))
-        lines.append(f"| {hz} Hz | {v['attempts']} | {v['exits']} | {v['drift_mm']} |")
+                and float(v['drift_mm']) < 3. and 0 < float(v['wrist_deg']) <= max(50., 3000. / hz), (hz, v))
+        lines.append(f"| {hz} Hz | {v['attempts']} | {v['exits']} | {v['drift_mm']} | {v['wrist_deg']}° |")
     shots = Counter()
     rows = json.loads((report / 'edge_skin.json').read_bytes())
     for row in rows:
@@ -387,7 +444,7 @@ def edge_summary(logs, report, expected):
         size = int(tag[1:])
         path = report / f"{name}.court_{row['station']}.json"
         take = json.loads(path.read_bytes())
-        prefix = 'ref_044' if route in ('lower', 'arm', 'left', 'rise') else 'ref_043'
+        prefix = 'ref_044' if route.startswith('rise') or route in ('lower', 'arm', 'left') else 'ref_043'
         require(take['name'] == 'court_'+row['station'] and take['hz'] == 120 and
                 take['frames'] == row['frames'] == 270 and
                 (abs(take['height']*100-size) < .01 if size else abs(take['ratio']-1.) < .001) and
@@ -413,7 +470,7 @@ def edge_summary(logs, report, expected):
 def terrain_summary(logs, report, expected):
     lines = [
         '## 空翻、抓沿和地形变化', '',
-        '每档身高都覆盖公司庭院与本地场的前、后翻。庭院抓沿登顶与松手另外计数。每个频率另有 15 次从 F7 转镜头、按 S 倒步、松开后按 E 抓沿和 C 松手的检查。最大轨迹偏差取庭院空翻期间实际位置与计划位置的距离。框架检查包含等尺寸盒子、凸包和三角网格的动作与落脚位置一致性、前方立柱对手腕轨迹的影响、同一物体多块碰撞形状、台沿落脚误差，以及支撑移走和删除。',
+        '每档身高都覆盖公司庭院与本地场的前、后翻。庭院抓沿登顶与松手另外计数。每个频率另有 15 次从 F7 转镜头、按 S 倒步、松开后按 E 抓沿和 C 松手的检查。最大轨迹偏差取庭院空翻期间实际位置与计划位置的距离。框架检查包含等尺寸盒子、凸包和三角网格的动作与落脚位置一致性、前方立柱对手腕轨迹的影响、同一物体多块碰撞形状、台沿落脚误差、外角斜撞时的沿墙分量，以及支撑移走和删除。',
         '',
         '| 物理频率 | 庭院空翻 | 本地场路线 | 庭院抓沿登顶 | 庭院抓沿松手 | 最大轨迹偏差 mm | 框架检查 | 生成地形 |',
         '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -428,7 +485,9 @@ def terrain_summary(logs, report, expected):
         require(tuple(int(v[k]) for k in ('attempts','correct','local','grabs','releases')) ==
                 (531,531,60,30,30) and int(v['turned']) == len(expected), (hz, v))
         require(int(q['seed']) == 42013 and int(q['count']) == 6*9*2*len(expected), (hz, q))
-        require(int(c['checks']) == 471, (hz, c))
+        # round_corner checks prediction and sliding at five angles and five tangent speeds per rig.
+        corner_checks = 2 * 5 * 5 * len(BODIES)
+        require(int(c['checks']) == 471 + corner_checks, (hz, c))
         drift = float(v['drift'])*1000.
         lines.append(f"| {hz} Hz | {v['correct']} | {v['local']} | {v['grabs']} | {v['releases']} | "
                      f"{drift:.1f} | {c['checks']} | {q['count']} |")
@@ -600,6 +659,7 @@ def summarize(build):
     lines += air_summary(logs, report, expected)
     lines += contact_summary(logs, report, expected)
     lines += edge_summary(logs, report, expected)
+    lines += balance_summary(logs, report)
     lines += cell_summary(logs, expected)
     lines += terrain_summary(logs, report, expected)
     return '\n'.join(lines)

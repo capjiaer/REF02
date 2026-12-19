@@ -2,6 +2,7 @@ extends "terrain_sweep.gd"
 ## Measure the live controller, not just the stored trajectory. Standing,
 ## walking and running all start at the same point in each comparison.
 var side_count:=0
+var wall_count:=0
 var drop_count:=0
 var drop_guards:=0
 var pairs:=0
@@ -24,6 +25,152 @@ func prepare(tag:String,mode:int):
 func inverted() -> bool:
     return sk.get_bone_global_pose(head_index).origin.y<sk.get_bone_global_pose(hip_index).origin.y-.12
 
+# Resolve X where it was pressed. Future movement may select the NEXT
+# side, but must not reverse a request already waiting for touchdown.
+func side_input():
+    prepare("cold_side",0)
+    if id=="dragonkin" and a.office:
+        tick(KEY_X)
+        expect(a._action==&"ref_059","首次未选边")
+    for wait in [0.,.07,1.55]:
+        prepare("side_memory_%s"%wait,0)
+        for n in roundi(.21*hz):tick(0,0,false,-1)
+        hold(wait)
+        tick(KEY_X)
+        expect(a._action==&"ref_058","松开 A 后翻错边")
+    for z in [-1,1]:
+        prepare("side_straight",0)
+        hold(.62,z,z<0)
+        tick(KEY_X,z,z<0)
+        expect(a._action==&"ref_058","纵向输入或复位改写了左右选择")
+    prepare("side_swap",0)
+    tick(KEY_X,-1,true,1)
+    expect(a._action==&"ref_059","当前斜向输入应立即覆盖上一侧")
+    prepare("side_tap",0)
+    key(KEY_A)
+    tick(KEY_X)
+    expect(a._action==&"ref_058","物理帧之间轻点 A 未生效")
+    for cmd in [KEY_E,KEY_Q]:
+        prepare("side_neutral_%s"%cmd,0)
+        tick(cmd)
+        expect(a._action in (a.Choices.FRONT if cmd==KEY_Q else a.Choices.BACK),"侧翻记忆改变了 Q/E")
+    prepare("side_buffered",0)
+    tick(KEY_SPACE)
+    var sent:=false
+    for n in roundi(1.6*hz):
+        if not sent and not a.is_on_floor() and a.velocity.y<-.2 and a.position.y<.23:
+            tick(KEY_X)
+            sent=true
+        else:tick(0,0,false,int(sent))
+        if sent and a._action!=&"":break
+    expect(sent and a._action==&"ref_058","落地预输入被后来的 D 改写")
+    prepare("side_next",0)
+    tick(KEY_X)
+    expect(a._action==&"ref_059","新输入未切回右侧")
+    prepare("side_chain",0)
+    tick(KEY_V)
+    sent=false
+    for n in 2*hz:
+        if not sent and a._action==&"ref_045" and (a._duration-a._elapsed)/a._action_rate<=.10:
+            tick(KEY_X)
+            sent=true
+        else:tick(0,0,false,-int(sent))
+        if sent and a._action==&"ref_059":break
+    expect(sent and a._action==&"ref_059","动作衔接时 X 被后来的 A 改写")
+    prepare("side_classic",0)
+    a.choices.set_one("response","classic")
+    tick(KEY_X)
+    expect(a._flight and a._flight.entry==0.,"保留惯性未使用完整录制起步")
+    a.choices.company()
+
+# Approach the same vertical face from opposite ends. The third case
+# has room for the capsule, but not the spread hand during recovery.
+# The last pair starts 13 mm inside the baked padding. One arm spreads
+# later and leaves time for a lean. The other needs that space at entry.
+func along_wall(side_id:int):
+    var tag:="along%d_%d"%[size_cm,side_id]
+    start(1,tag,false)
+    var back:=side_id==2
+    var lane:=side_id%3
+    if back:
+        var rear_gap:float=1.35*sin(deg_to_rad(22.))+.58*a.fit.ratio
+        a.position=Vector3(-5.3,.001,-8.30+rear_gap)
+        a._yaw=deg_to_rad(68.)-PI
+        a._facing=Vector3.FORWARD.rotated(Vector3.UP,a._yaw)
+        a._model.rotation.y=a._yaw+PI
+    else:
+        key(KEY_MINUS if lane==0 else KEY_EQUAL)
+        var station:int=a.Office.WALL_WEST if lane==0 else a.Office.WALL_EAST
+        expect(a.station==station,"未定位到沿墙翻起点")
+    var face:Vector3=a._facing
+    if side_id>=3:
+        var take:Animation=a._anim.get_animation(&"ref_043")
+        var span:=preload("res://library/movement/motion_envelope.gd").lateral_extents(take)
+        a.position.z=-8.30+(span[lane]-.013)*a.fit.ratio
+    hold(.23)
+    var origin:Vector3=a.position
+    if save and side_id!=4:capture(tag)
+    tick(KEY_E if back else KEY_Q)
+    if side_id==4:
+        expect(not a._flight and a._blocked>0. and a._obstruction.contains("左臂"),"起手已受阻仍启动沿墙翻")
+        expect(a.position.distance_to(origin)<.002,"起手受阻时角色瞬移")
+        return
+    a.recent.record(a,dt)
+    var record:Dictionary=a.recent.last_flip()
+    var travel:=face*(-1. if back else 1.)
+    var ok:bool=a._flight!=null and record.has("wall_heading_degrees")
+    var expected:=0.
+    if ok:
+        var raw:PackedVector3Array=a._anim.get_animation(a._action).get_meta("trajectory")
+        expected=absf((raw[-1]-raw[roundi(a._flight.entry*60.)]).z*travel.x)
+    var inverted_once:=false
+    var deviation:=0.
+    var bumped:=false
+    for i in range(1,2*hz):
+        tick()
+        inverted_once=inverted_once or inverted()
+        bumped=bumped or a._carry_fall or a.surfaces.grip.pending()
+        deviation=maxf(deviation,absf(a.position.z-origin.z))
+    stop()
+    var along:float=(a.position.x-origin.x)*signf(travel.x)
+    expect(ok and inverted_once and not bumped,"斜向高墙未沿墙翻完")
+    expect(expected>1. and absf(along-expected)<.005,"沿墙分量丢失")
+    if side_id==3:
+        var outward:float=a.position.z-origin.z
+        expect(outward>.01*a.fit.ratio and deviation<=.020*a.fit.ratio,"摆臂前的侧移量不合理")
+        expect(absf(record.get("wall_offset_m",-1.)-outward)<.001,"沿墙侧移与记录不符")
+    else:expect(deviation<.003,"沿墙净空足够时发生侧移")
+    expect(a._action==&"" and a.is_on_floor() and absf(a.position.y-origin.y)<.004,"沿墙翻未落稳")
+    wall_count+=1
+
+# The side wall and the obstruction are two shapes on the same body.
+func wall_guard():
+    shape(Vector3(0.,BASE-.25,0.),Vector3(12.,.5,12.))
+    var wall:=shape(Vector3(1.21,BASE+2.,0.),Vector3(1.,4.,12.))
+    add_box(wall,Vector3(-1.21,0.,-1.8),Vector3(1.9,4.,.12))
+    obstacle_start("wall_corner")
+    a._yaw=deg_to_rad(-22.)
+    a._facing=Vector3.FORWARD.rotated(Vector3.UP,a._yaw)
+    a._model.rotation.y=a._yaw+PI
+    tick(KEY_Q)
+    expect(a._action==&"" and a._blocked>0. and a._obstruction.contains("受阻"),"沿墙忽略了同一物体上的转角")
+    clear_shapes()
+
+# At the same angle of incidence a rotated wall must make the same choice.
+func wall_angle():
+    var angle:=PI/4.
+    shape(Vector3(0.,BASE-.25,0.),Vector3(12.,.5,12.))
+    shape(Vector3(1.19,BASE+2.,0.).rotated(Vector3.UP,angle),Vector3(1.,4.,12.),angle)
+    for tilt in [30.,30.1]:
+        obstacle_start("wall_angle_%s"%tilt)
+        a._facing=Vector3.FORWARD.rotated(Vector3.UP,angle).rotated(Vector3.UP,-deg_to_rad(tilt))
+        a._yaw=atan2(a._facing.x,a._facing.z)-PI
+        a._model.rotation.y=a._yaw+PI
+        tick(KEY_Q)
+        var turned:bool=a._flight!=null and not a._flight.terrain.glance_heading.is_zero_approx()
+        expect(turned==(tilt<=30.),"旋转墙面后沿墙判定角改变")
+    clear_shapes()
+
 func side(sign_x:int,run:bool):
     var code:=&"ref_058" if sign_x<0 else &"ref_059"
     prepare("side_%s_%s_%s_%d"%[a.office,run,code,roundi(a.fit.height*100)],2 if run else 0)
@@ -42,6 +189,8 @@ func side(sign_x:int,run:bool):
     var started:=false
     var highest:=0.
     var air:=0.
+    var launch:=0.
+    var early:=0.
     var done:=false
     for t in roundi(2.25*hz):
         tick(KEY_X if t==0 else 0,0,false,sign_x if not t else 0)
@@ -52,7 +201,10 @@ func side(sign_x:int,run:bool):
         flipped=flipped or inverted()
         var h:float=a.position.y-start_pos.y
         highest=maxf(highest,h)
-        if h>.005:air+=dt
+        if t+1==roundi(.1*hz):early=sign_x*(a.position.x-start_pos.x)
+        if h>.005:
+            if not air:launch=(t+1)*dt
+            air+=dt
         if started and a._action==&"":
             done=true
             break
@@ -66,6 +218,9 @@ func side(sign_x:int,run:bool):
     if error>.003 or absf(highest-rise)>.008 or duration>1.6*dt or not flipped:
         print("SIDE_DIFF ",label," ",shift," vs ",total_move," peak=",highest," vs ",rise," air=",air," inverted=",flipped)
     expect(started and done and flipped and a.is_on_floor(),"侧翻未完整倒置、落稳")
+    var lead:=9. if run else 11.
+    var release:float=lead/(60.*float(a._anim.get_animation(code).get_meta("play_rate",1.)))
+    expect(early>.09 and absf(launch-release)<1.6*dt,"侧翻起步迟滞或截掉蹬地")
     expect(error<.003 and absf(shift.z)<.003 and absf(shift.y)<.004,"侧翻位移或方向")
     expect(absf(highest-rise)<.008 and duration<1.6*dt,"侧翻腾空高度或时长")
     expect(a._anim.get_animation(code).get_meta("trajectory")==original,"污染了源动作")
@@ -87,7 +242,7 @@ func side_drop(dir:int):
     expect(a.is_on_floor(),"白阶起点")
     if save:capture(label)
     var origin:Vector3=a.position
-    tick(KEY_X,0,false,-1 if dir<0 else 0)
+    tick(KEY_X,0,false,dir)
     a.recent.record(a,dt)
     var decision:Dictionary=a.recent.last_flip()
     var started:bool=a._action==code and decision.get("matched_turn",false)
@@ -266,6 +421,7 @@ func real_course():
             start(1,"setup",false)
             if courtyard:expect(a.fit.set_at_rest(a,h),"切换身高")
             else:a.fit.apply(a,h)
+            if not h:side_input()
             for run in [false,true]:
                 for dir in [-1,1]:side(dir,run)
             for mode in 3:pair(mode)
@@ -277,6 +433,9 @@ func real_course():
                 for lane in ["wall","beam","edge","low"]:restricted(lane)
                 for extended in [false,true]:platform(extended)
                 for dir in [-1,1]:side_drop(dir)
+                for i in 5:along_wall(i)
+                wall_guard()
+                wall_angle()
                 for kind in ["narrow","beam","vanish","late"]:drop_guard(kind)
     a.fit.apply(a,0.)
     if not a.office:scene.switch_course()
@@ -286,4 +445,6 @@ func real_course():
         var sizes:=1 if "fast" in OS.get_cmdline_user_args() else 6
         expect(retained==9*sizes and limits==18*sizes,"未覆盖长短侧翻和孤台落地")
         expect(drop_count==6*sizes and drop_guards==12*sizes,"未覆盖落差侧翻")
+        expect(wall_count==12*sizes,"未覆盖沿墙翻")
+        print("WALL_TURN hz=%d cases=%d errors=%d"%[hz,wall_count,errors])
         print("FLIGHT_REACH hz=%d drops=%d guards=%d sides=%d pairs=%d limits=%d retained=%d distance_mm=%.3f peak_mm=%.3f time_ms=%.3f gain_mm=%.3f errors=%d"%[hz,drop_count,drop_guards,side_count,pairs,limits,retained,side_error*1000.,crest_error*1000.,peak_duration*1000.,gain_error*1000.,errors])

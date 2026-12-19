@@ -1,9 +1,12 @@
-param([ValidateSet('play','studio','company','office','mix','cells','test-cells','test-contacts','test-flights','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions','terrain','jumps','gaits','sweep')][string] $Mode='play',
+param([ValidateSet('play','studio','company','office','mountain','test-mountain','mix','cells','test-cells','test-contacts','test-flights','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions','terrain','jumps','gaits','mountain-film','sweep')][string] $Mode='play',
       [int]$Seed=42013, [ValidateRange(1,10000)][int]$Rounds=6,
       [ValidateSet(30,60,120)][int]$Rate=60, [ValidateSet('all','dragonkin','woman','man')][string]$Body='all',
       [ValidateSet(0,120,135,150,165,180)][int]$Cm=0,
-      [ValidateRange(0,25)][int]$Station=0,
-      [ValidateSet('all','bar','bench','grade','shelf','roof','late','cliff','vanish','join')][string]$Case='all')
+      [ValidateRange(0,34)][int]$Station=0,
+      [ValidateSet('all','core','smoke','daily','variants','ledges','skin','angles')][string]$TerrainSet='all',
+      [ValidatePattern('^[a-zA-Z0-9_]+$')][string]$Action,
+      [ValidateSet('all','bar','bench','grade','shelf','roof','late','cliff','vanish','join')][string]$Case='all',
+      [ValidateScript({ $_ -ge 0 })][int]$RunUpMs=500)
 $ErrorActionPreference='Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'godot'
@@ -12,9 +15,17 @@ $logs = Join-Path $root 'build\logs'
 function Invoke-LabGodot([string]$label, [string[]]$parameters, [string]$success='') {
     $file = Join-Path $logs "$label.log"
     Write-Host "Godot / $label"
-    & $godot --headless --path $project --log-file $file @parameters | Out-Host
+    # Piped Godot output can use the Windows console code page. For a
+    # selected move, read the Chinese station summaries from the UTF-8 log.
+    $localized = $label -like 'mountain-replay*' -and $Action
+    if ($localized) {
+        & $godot --headless --path $project --log-file $file @parameters | Out-Null
+    } else {
+        & $godot --headless --path $project --log-file $file @parameters | Out-Host
+    }
     $status = $LASTEXITCODE
     $result = Get-Content -LiteralPath $file -Encoding UTF8 -Raw
+    if ($localized -and $result) { Write-Host $result.TrimEnd() }
     # Godot can return zero on a script error or --quit-after timeout.
     if ($status -ne 0 -or $result -match '(?m)^(SCRIPT ERROR|ERROR):' -or ($success -and $result -notmatch $success)) {
         throw "Godot failed ($label). See $file"
@@ -32,10 +43,13 @@ if ($Mode -ne 'actions') {
     $godot = Find-MotionTool 'godot.exe' 'Godot Engine\godot.windows.opt.tools.64.exe' $env:GODOT_EXE
 }
 $verify = $Mode -in @('test','build','motions')
-if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits','sweep','test-cells','test-contacts','test-flights','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
+if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits','mountain-film','sweep','test-cells','test-contacts','test-flights','test-mountain','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
     New-Item -ItemType Directory -Path $logs -Force | Out-Null
 }
-if ($verify -or $Mode -in @('views','actions') -or ($Mode -in @('test-contacts','test-flights') -and $Rate -eq 120)) {
+$nearby = $Mode -eq 'test-mountain' -and $PSBoundParameters.ContainsKey('Seed')
+$mountainMesh = !$nearby -and $Mode -eq 'test-mountain' -and $Rate -eq 120 -and $TerrainSet -in @('all','skin') -and
+    $Body -eq 'all' -and !$Station -and !$Action -and !$PSBoundParameters.ContainsKey('Cm')
+if ($verify -or $Mode -in @('views','actions') -or $mountainMesh -or ($Mode -in @('test-contacts','test-flights') -and $Rate -eq 120)) {
     $blender = Find-MotionTool 'blender.exe' 'Blender\blender.exe' $env:BLENDER_EXE
     $env:PYTHONUTF8 = '1'
     $env:OPENBLAS_NUM_THREADS = '1'
@@ -75,22 +89,38 @@ function Invoke-FlightChecks([string]$hz) {
     if ($hz -eq '120') { $options += 'skin' }
     Invoke-LabGodot "air-flips-$hz" (@('--script','../tests/air_flips.gd') + $options) '(?s)AIR_PATH .*errors=0.*OFFICE_OK'
     Invoke-LabGodot "flight-reach-$hz" (@('--script','../tests/flight_reach.gd') + $options) '(?s)FLIGHT_REACH .*errors=0.*OFFICE_OK'
+    Invoke-LabGodot "side-steps-$hz" (@('--script','../tests/side_steps.gd') + $options) '(?s)SIDE_STEPS .*errors=0.*OFFICE_OK'
 }
 if ($Mode -eq 'test-flights') {
     Invoke-FlightChecks $Rate
-    if ($Rate -eq 120) { Invoke-LabBlender 'tests\flip_surface.py' @('flights') }
+    if ($Rate -eq 120) {
+        Invoke-LabBlender 'tests\flip_surface.py' @('flights')
+        Invoke-LabBlender 'tests\terrain_contacts.py' @('sides')
+    }
     Write-Host 'FLIGHT_CHECKS_OK'
     return
+}
+function Invoke-BalanceChecks([string]$hz) {
+    $argsBalance = @('--script','../tests/ledge_balance.gd','--quit-after','900','--',$hz,'--office','--mountain')
+    if ($hz -eq '120') { $argsBalance += 'skin' }
+    Invoke-LabGodot "balance-$hz" $argsBalance '(?s)RIM_BALANCE .*errors=0.*OFFICE_OK'
 }
 function Invoke-ContactChecks([string]$hz) {
     Invoke-LabGodot "low-gaits-$hz" @('--script','../tests/low_gaits.gd','--quit-after','900','--',$hz,'--office') '(?s)LOW_GAITS .*errors=0.*OFFICE_OK'
     $trials = @('--script','../tests/contact_transfers.gd','--quit-after','900','--',$hz,'--office')
     if ($hz -eq '120') { $trials += 'skin' }
     Invoke-LabGodot "contacts-$hz" $trials '(?s)CONTACT_TEST .*errors=0.*OFFICE_OK'
+    $trials[1] = '../tests/fall_grabs.gd'
+    Invoke-LabGodot "fall-grabs-$hz" $trials '(?s)FALL_GRABS .*errors=0.*OFFICE_OK'
+    Invoke-BalanceChecks $hz
 }
 if ($Mode -eq 'test-contacts') {
     Invoke-ContactChecks $Rate
-    if ($Rate -eq 120) { Invoke-LabBlender 'tests\contact_surface.py' }
+    if ($Rate -eq 120) {
+        Invoke-LabBlender 'tests\contact_surface.py'
+        Invoke-LabBlender 'tests\terrain_contacts.py' @('grabs')
+        Invoke-LabBlender 'tests\ledge_surface.py'
+    }
     Write-Host 'CONTACT_CHECKS_OK'
     return
 }
@@ -98,6 +128,63 @@ if ($Mode -eq 'test-cells') {
     Invoke-CellConfigurationChecks
     Invoke-CellConnections $Rate
     Write-Host 'CELL_CHECKS_OK'
+    return
+}
+function Invoke-MountainChecks([string]$hz, [string]$group, [string[]]$filters=@(), [string]$tag='') {
+    if (!$tag) { $tag = $group }
+    $options = @('--script','../tests/mountain.gd','--quit-after','1800','--',$hz,'--office','--mountain',"--group=$group","--tag=$tag") + $filters
+    if ($group -eq 'skin') { $options += 'skin' }
+    Invoke-LabGodot "mountain-$tag-$hz" $options '(?s)MOUNTAIN_MATRIX .*errors=0.*OFFICE_OK'
+}
+# A full sweep can span millions of manual physics steps. Give each
+# body its own Godot process and IK state. Publish the combined JSONL
+# only once all three report clean exits, in the normal actor order.
+function Invoke-MountainMatrix([int]$hz, [string]$group, [string[]]$filters, [string]$tag) {
+    $data = Join-Path $root 'build\validation'
+    $parts = @()
+    foreach ($actorId in @('dragonkin','woman','man')) {
+        $part = "r_${tag}_$actorId"
+        if ($tag -like 'replay*') { $part = "${tag}_$actorId" }
+        Invoke-MountainChecks $hz $group ($filters + @("--body=$actorId")) $part
+        $parts += Join-Path $data "mountain-$part-$hz.jsonl"
+    }
+    $target = Join-Path $data "mountain-$tag-$hz.jsonl"
+    $temp = "$target.partial"
+    $output = [System.IO.File]::Create($temp)
+    try {
+        foreach ($part in $parts) {
+            $inputFile = [System.IO.File]::OpenRead($part)
+            try {
+                if (!$inputFile.Length) { throw "Empty mountain run $part" }
+                $inputFile.CopyTo($output)
+            } finally { $inputFile.Dispose() }
+        }
+    } finally { $output.Dispose() }
+    Move-Item -LiteralPath $temp -Destination $target -Force
+}
+if ($Mode -eq 'test-mountain') {
+    $filters = @()
+    if ($Body -ne 'all') { $filters += "--body=$($Body.ToLowerInvariant())" }
+    if ($PSBoundParameters.ContainsKey('Cm')) { $filters += "--cm=$Cm" }
+    if ($Station) { $filters += "--lane=$Station" }
+    if ($Action) { $filters += "--move=$Action" }
+    if ($nearby) { $filters += "--seed=$Seed" }
+    if ($PSBoundParameters.ContainsKey('RunUpMs')) { $filters += "--runup=$RunUpMs" }
+    $group = $TerrainSet.ToLowerInvariant()
+    if ($group -eq 'skin' -and ($Rate -ne 120 -or $filters.Count)) { throw 'Use -TerrainSet skin -Rate 120 without filters.' }
+    $tag = if ($nearby) { 'replay_nearby' } elseif ($filters.Count) { 'replay' } else { $group }
+    if ($Body -eq 'all' -and $group -in @('all','angles','variants')) {
+        Invoke-MountainMatrix $Rate $group $filters $tag
+    } else {
+        Invoke-MountainChecks $Rate $group $filters $tag
+    }
+    if ($mountainMesh) {
+        if ($group -ne 'skin') { Invoke-MountainChecks $Rate 'skin' }
+        Invoke-LabBlender 'tests\terrain_contacts.py' @('hills')
+        Invoke-BalanceChecks $Rate
+        Invoke-LabBlender 'tests\ledge_surface.py'
+    }
+    Write-Host 'MOUNTAIN_CHECKS_OK'
     return
 }
 if ($Mode -eq 'sweep') {
@@ -139,6 +226,8 @@ if ($verify) {
         Invoke-LabGodot "edges-$hz" $edgeArgs '(?s)SIDE_EDGE .*errors=0.*OFFICE_OK'
         Invoke-LabGodot "framework-$hz" @('--script','../tests/movement_framework.gd','--quit-after','900','--',$hz,'--office') '(?s)MOVEMENT_CONTRACT .*errors=0.*OFFICE_OK'
         Invoke-ContactChecks $hz
+        Invoke-MountainChecks $hz 'daily'
+        if ($hz -eq '120') { Invoke-MountainChecks $hz 'skin' }
         Invoke-LabGodot "terrain-$hz" @('--script','../tests/terrain_sweep.gd','--quit-after','900','--',$hz,'--office','--rounds=6') '(?s)TERRAIN_RESULTS .*errors=0.*OFFICE_OK'
         $pairArgs = @('--script','../tests/sequences.gd','--quit-after','900','--',$hz,'--office')
         Invoke-LabGodot "combinations-$hz" $pairArgs 'SEQUENCES_OK'
@@ -154,6 +243,8 @@ if ($verify) {
     Invoke-LabBlender 'tests\office_surface.py' @('stairs')
     Invoke-LabBlender 'tests\flip_surface.py'
     Invoke-LabBlender 'tests\contact_surface.py'
+    Invoke-LabBlender 'tests\terrain_contacts.py'
+    Invoke-LabBlender 'tests\ledge_surface.py'
     Invoke-LabBlender 'tests\ref_surface.py'
     Invoke-LabBlender 'tests\check_surface.py'
     if ($Mode -eq 'test') { Invoke-LabBlender 'tools\height_report.py' }
@@ -169,8 +260,8 @@ if ($verify) {
 } elseif ($Mode -eq 'views') {
     & (Join-Path $PSScriptRoot 'views.ps1') -Godot $godot -Project $project
     Invoke-LabBlender 'tools\references.py'
-} elseif ($Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits')) {
-    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights') -Terrain:($Mode -eq 'terrain') -Jumps:($Mode -eq 'jumps') -Gaits:($Mode -eq 'gaits')
+} elseif ($Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits','mountain-film')) {
+    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights') -Terrain:($Mode -eq 'terrain') -Jumps:($Mode -eq 'jumps') -Gaits:($Mode -eq 'gaits') -Mountain:($Mode -eq 'mountain-film')
 } elseif ($Mode -eq 'editor') {
     Start-Process -FilePath $godot -WorkingDirectory $project -ArgumentList '--editor --path .' -WindowStyle Normal
 } elseif ($Mode -eq 'company') {
@@ -180,8 +271,9 @@ if ($verify) {
 } else {
     $playArgs = '--path .'
     if ($env:REF02_COMPATIBILITY -eq '1') { $playArgs += ' --rendering-method gl_compatibility' }
-    if ($Mode -eq 'office') {
-        $playArgs += ' -- --office'
+    if ($Mode -in @('office','mountain')) {
+        if ($Mode -eq 'mountain' -and $Station -gt 32) { throw 'Mountain stations run from 1 through 32.' }
+        $playArgs += " -- --$Mode"
         if ($Station -gt 0) { $playArgs += " --station=$Station" }
     }
     if ($Mode -eq 'mix') { $playArgs += ' -- --moves' }

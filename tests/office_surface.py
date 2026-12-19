@@ -80,6 +80,14 @@ def support_result(label, limb, samples):
                 span_mm=round(float(span),3))
 
 
+def box_gap(xyz, low, high):
+    """Signed separation from a solid box on its most separated axis."""
+    gap=np.maximum(low[0]-xyz[:,:,0],xyz[:,:,0]-high[0])
+    for d in (1,2):
+        gap=np.maximum(gap,np.maximum(low[d]-xyz[:,:,d],xyz[:,:,d]-high[d]))
+    return gap
+
+
 def visible_surface(model, info, frames, boxes, stride=1, *, knees=False, sample=None, surface=None, primary=False):
     """Skin the visible vertices once, for clearance and any load/contact tests."""
     use=(model.parts=='Mannequin' if primary else
@@ -103,10 +111,7 @@ def visible_surface(model, info, frames, boxes, stride=1, *, knees=False, sample
                 sample(i+j*stride, pose)
         closest=xyz[:,:,1].copy()
         for low,high in boxes:
-            gap=np.maximum(low[0]-xyz[:,:,0],xyz[:,:,0]-high[0])
-            for d in (1,2):
-                gap=np.maximum(gap,np.maximum(low[d]-xyz[:,:,d],xyz[:,:,d]-high[d]))
-            np.minimum(closest,gap,out=closest)
+            np.minimum(closest,box_gap(xyz,low,high),out=closest)
         if surface:
             np.minimum(closest,surface(xyz),out=closest)
         minimum=float(closest.min())

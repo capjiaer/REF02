@@ -45,7 +45,8 @@ func flip_exit(actor,falling:bool,hit:KinematicCollision3D=null) -> void:
     var stage:="空中"
     var flight=actor._flight
     if flight and actor._elapsed<=flight.push:stage="蹬地"
-    elif flight and actor._elapsed>=flight.touch:stage="落地"
+    elif flight and (flight.braked or actor._elapsed>=flight.touch):stage="落地"
+    if flight and flight.braked:_exit="落地收步"
     # Store only numbers from the actual sweep. A collider may no longer
     # exist by the time K or the replay controls are used.
     _impact={"phase":stage,"clip_seconds":actor._elapsed,
@@ -59,7 +60,7 @@ func last_flip() -> Dictionary:
     var contact:Dictionary={}
     for i in range(index,-1,-1):
         var f:Dictionary=frames[i]
-        if f.has("flip_exit"):
+        if f.has("flip_exit") and outcome.is_empty():
             outcome=f.flip_exit
             contact=f.get("impact",{})
         if not f.has("flip"):continue
@@ -92,11 +93,25 @@ func _store_flip(actor) -> void:
         elif actor._blocked>0.:result=_surface(actor)
         if _pending.air and actor.air_link.active:
             _pending.gain_m=actor.air_link.gain
-        elif not _pending.air and _pending.clip in ["ref_058","ref_059"] and actor._blocked<=0.:
+        elif not _pending.air and actor._blocked<=0. and actor._flight and actor._flight.stationary:
+            _pending.in_place=true
+            _pending.retreat_m=actor._flight.terrain.retreat
+            if _pending.clip in ["ref_058","ref_059"]:_pending.matched_turn=actor._flight.matched()
+        elif not _pending.air and actor._blocked<=0. and _pending.clip in ["ref_058","ref_059"]:
             _pending.matched_turn=actor._flight!=null and actor._flight.matched()
+            if actor._flight and actor._flight.terrain.grade.active:
+                _pending.grade_m=actor._flight.terrain.grade.rise
+            if actor._flight and actor._flight.side_rise():
+                _pending.rise_m=actor._flight.terrain.rise
             if actor._flight and actor._flight.side_drop():
                 _pending.drop_m=actor._flight.drop
                 _pending.lip_extra_m=actor._flight.lip_extra
+        if not _pending.air and actor._flight and actor._flight.brake_trim>0.:
+            _pending.brake_trim_m=actor._flight.brake_trim
+        if not _pending.air and actor._flight and not actor._flight.terrain.glance_heading.is_zero_approx():
+            var heading:Vector3=actor._flight.terrain.glance_heading
+            _pending.wall_heading_degrees=rad_to_deg(atan2(heading.x,heading.z))
+            _pending.wall_offset_m=actor._flight.terrain.wall_offset
         _pending.result=result
         frames[-1].flip=_pending
         _pending={}
@@ -114,6 +129,8 @@ func _surface(actor) -> String:
     var s=actor.surfaces
     if s.grip.holding:return "双手已抓沿"
     if s.grip.pending():return "起跳探沿"
+    if s.grip.from_fall:return "下落抓沿"
+    if s.seeking_wall:return "等待抓取"
     if s.active:return "台沿  %.0f cm" % (100.*s.terrain.rise)
     if actor._carry_fall:return "自由下落"
     var jump=actor.air_link
@@ -127,12 +144,17 @@ func _surface(actor) -> String:
     if f:
         if f.open_end:return "未探到落点"
         if f.terrain.uncertain_landing:return "台沿落脚待确认"
-        if f.terrain.grade.active:return "沿坡  %+.0f cm" % (100.*f.terrain.grade.rise)
+        if not f.terrain.glance_heading.is_zero_approx():return "沿墙翻转"
+        if f.stationary:return "原地侧翻"
+        if f.brake_trim>0.:return "缩短刹步  %.0f cm" % (100.*f.brake_trim)
+        if f.side_rise():return "侧翻上台  +%.0f cm" % (100.*f.terrain.rise)
+        if f.terrain.grade.active and f.drop==0.:return "沿坡  %+.0f cm" % (100.*f.terrain.grade.rise)
         if f.terrain.hurdle.active:return "%s  %.0f cm" % [f.terrain.title,100.*f.terrain.hurdle.rise]
         if f.drop>0.:return "落差  %.0f cm" % (100.*f.drop)
         if f.matched():return "侧翻 · 后翻腾空距离"
         return "翻转路径可用"
     if actor._action in [&"ref_058",&"ref_059"]:return "侧翻 · 原短距离"
+    if actor.footing.rim.active:return actor.footing.rim.mode
     if s.stairs.supported:return "前脚有支撑"
     var climbing:String=actor.practice.climb_state(actor)
     if climbing!="":return climbing
@@ -171,7 +193,26 @@ func record(actor,dt: float) -> void:
         "model": actor._model.global_transform, "rotations": rotations, "face": actor.expression.values,
         "pelvis": _rig.get_bone_pose_position(_pelvis)
     })
+    if is_finite(actor.footing.gap.x) or actor.footing.rim.active:
+        # Save contact locations with the measured gaps. Replaying a
+        # frame must not resample the live pose or the current floor.
+        var points:=[]
+        var gaps:=[]
+        for i in 2:
+            var p:Vector3=actor.footing.supports[i]
+            var gap:float=actor.footing.gap[i]
+            # Over open air there is no contact point to draw or finite
+            # distance to record. Keep the other foot's actual measurement.
+            points.append([p.x,p.y,p.z] if is_finite(gap) else null)
+            gaps.append(snappedf(gap*1000.,.1) if is_finite(gap) else null)
+        frames[-1].motion.foot_ground_m=points
+        frames[-1].motion.slope_deg=snappedf(actor.footing.slope_deg,.1)
+        frames[-1].motion.feet_mm=gaps
+        if actor.footing.rim.active:
+            frames[-1].motion.ledge_stance=actor.footing.rim.report()
+        frames[-1].motion.plant_weights=[snappedf(actor.footing.contact.x,.01),snappedf(actor.footing.contact.y,.01)]
     var climbing:String=actor.practice.climb_state(actor)
+    if actor.surfaces.grip.from_fall:climbing="双手已抓沿" if actor.surfaces.grip.holding else "下落抓沿"
     if climbing!="":frames[-1].climb=climbing
     _store_flip(actor)
     while frames.size() > CAPACITY or _time - frames[0].stamp > SECONDS + .00001:

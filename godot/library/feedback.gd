@@ -31,7 +31,7 @@ func describe(scene) -> Dictionary:
         "schema":1, "view":state, "tail_visible":scene.Avatar.with_tail and profile=="dragonkin" and not (studio.active and studio.measuring and studio._hide_parts), "profile":profile, "skeleton_visible":scene.view!=0,
         "motion_choices":actor.choices.selected.duplicate(),
         "height_m":actor.fit.height, "source_height_m":actor.fit.native, "collision_height_m":sample.get("collision_height",actor._capsule.height),
-        "course":"REF02" if actor.office else "lab",
+        "course":"mountain" if actor.mountain else "REF02" if actor.office else "lab",
         "entry":sample.get("entry",actor.ref_links.last_entry).duplicate(),
         "exit":sample.get("exit",actor.ref_links.last_exit).duplicate(),
         "body_sha256":anim.get_animation_library(&"").get_meta("body_sha256"),
@@ -58,6 +58,7 @@ func describe(scene) -> Dictionary:
         var wall:Array=actor.recent.wall_sequence()
         if not wall.is_empty():record.wall_sequence=wall
         if actor.office:record.station=actor.station
+        if actor.mountain:record.terrain=actor.mountain.names[actor.station-1]
         record.merge({"movement":actor.recent.movement().duplicate(),
             "action":sample.get("action",actor.action_label),
             "speed_mps":sample.get("speed",actor.speed_mps),"seconds_before_pause":actor.recent.age(),

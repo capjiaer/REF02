@@ -332,7 +332,7 @@ func _free() -> void:
             if sprint:
                 for i in 63:
                     _step(-1,0,true)
-            _step(-1 if sprint else 0,absi(key),sprint,true,-1 if key<0 else 0)
+            _step(-1 if sprint else 0,absi(key),sprint,true,1 if key==KEY_X else -int(key<0))
             _check(actor._action!=&"" or actor._takeoff>0.,"空地未起动 "+str(key))
             for j in 595:
                 _step()
@@ -407,7 +407,7 @@ func _practice() -> void:
                 _step()
                 if actor._air_time>=.13:
                     break
-        _step(0,absi(key),key==KEY_G,true,-1 if key<0 else 0)
+        _step(0,absi(key),key==KEY_G,true,1 if key==KEY_X else -int(key<0))
         for i in 480:
             _step()
             if actor._action==&"" and actor._takeoff<=0. and actor.is_on_floor() and actor._landing<=0.:

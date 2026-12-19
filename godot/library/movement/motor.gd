@@ -34,6 +34,19 @@ func _touch_floor() -> void:
     _body.floor_snap_length=snap
     _foot.disabled=true
 
+# Match CharacterBody3D::_move_and_slide_grounded after a verified floor
+# hit. An almost vertical descent stops on the slope. Projecting its unused
+# gravity step down the hill would invent lateral motion in the jump plan.
+func landing_point(at:Transform3D,velocity:Vector3,hit:KinematicCollision3D) -> Vector3:
+    var travel:=hit.get_travel()
+    if _body.floor_stop_on_slope and _body.motion_mode==CharacterBody3D.MOTION_MODE_GROUNDED:
+        if (velocity.normalized()+_body.up_direction).length()<.01:
+            return at.origin if travel.length()<=_body.safe_margin+.00001 else at.origin+travel
+    at.origin+=travel
+    var rest:=hit.get_remainder().slide(hit.get_normal())
+    if not rest.is_zero_approx() and not _body.perception.test(at,rest):at.origin+=rest
+    return at.origin
+
 # Use the same last step for the live body and for midair predictions.
 func approach(at:Vector3,level:float) -> float:
     return minf(0.,level+TOUCH_GAP-at.y)

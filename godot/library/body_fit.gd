@@ -46,6 +46,7 @@ func set_at_rest(a,meters:float) -> bool:
     if is_equal_approx(old,meters):return true
     apply(a,meters)
     a.recent.reset(a._anim.get_parent() as Skeleton3D)
+    a.footing.reset(a._model)
     a._sole.reset_pose(a._model)
     return true
 

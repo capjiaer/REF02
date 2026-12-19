@@ -177,11 +177,16 @@ func _test_combos(id: String) -> void:
 
 
 func _test_buffer() -> void:
-    _reset()
     var frames:=roundi(player.get_animation("backflip").length/DT)
-    for i in frames+4:
-        _frame(KEY_E if i==0 else (KEY_X if i==frames-6 else 0))
-    _check(player.current_animation=="sideflip","落地前的按键没有接上")
+    for side in [-1,1]:
+        _reset()
+        for i in frames+4:
+            var key:=KEY_E if i==0 else (KEY_X if i==frames-6 else 0)
+            # Release before buffering X, then reverse before touchdown.
+            var x:=int(side) if i==frames-9 else (-int(side) if i==frames-4 else 0)
+            _frame(key,x)
+        var target:="sideflip_left" if side<0 else "sideflip"
+        _check(player.current_animation==target,"落地前的按键没有接上 "+target)
     _reset()
     for j in frames+4:
         _frame(KEY_E if j==0 else (KEY_Q if j==12 else 0))

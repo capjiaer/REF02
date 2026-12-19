@@ -141,6 +141,9 @@ func replay() -> void:
     runner.footwork.enabled=(family=="strafe" or (family=="side" and mode==3)
         or (family=="turn" and mode==1) or (family=="sneak" and mode!=0))
     runner.reset_player()
+    # Each demo is an isolated input tape. Do not inherit the previous
+    # preview's strafe, including after switching from left to running.
+    runner._side_preference=1
     # Scale the body, but keep the fixed, metre-based flip trajectory
     # inside the frame. Use the same stable lens for the A/B versions.
     _headroom=0.

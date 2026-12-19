@@ -5,6 +5,7 @@ extends RefCounted
 const Terrain=preload("res://library/links/terrain.gd")
 var direction:=Vector3.ZERO
 var holding:=false
+var from_fall:=false
 var letting_go:=false
 var frame:=-1
 var _face:=RID()
@@ -14,6 +15,7 @@ var _anchor:=Vector3.ZERO
 func reset() -> void:
     direction=Vector3.ZERO
     letting_go=false
+    from_fall=false
     _face=RID()
     _shape=-1
     frame=-1
@@ -55,16 +57,31 @@ func seek(a:CharacterBody3D,s) -> void:
     if model_axis.dot(direction)<.96:return
     var hit:=Terrain.forward_hit(a,direction,true)
     if hit.is_empty() or hit.rid!=_face or hit.shape!=_shape:return
+    _catch(a,s,hit,false)
+
+func try_fall(a:CharacterBody3D,s,hit:Dictionary) -> bool:
+    if not a._anim.has_animation(&"ref_064"):return false
+    return _catch(a,s,hit,true)
+
+func _catch(a:CharacterBody3D,s,hit:Dictionary,descending:bool) -> bool:
     var t=s.terrain
     t.clear()
     t.origin=a.position
     t.base_y=a._jump_floor
+    if descending:
+        # The previous jump floor can be above this ledge, or belong to
+        # another jump entirely. Measure the ground under the hang instead.
+        var floor_hit:=Terrain.ground(a,a.position,.04,2.*a.body_scale)
+        t.base_y=floor_hit.position.y if not floor_hit.is_empty() else a.position.y-2.*a.body_scale
     t.entering_from_air=true
-    if not t._measure(a,hit):return
-    if t.top.y-a.position.y>Terrain.air_reach(a) or t.depth<.46*a.fit.ratio:return
-    if (a.position-t.top).dot(t.normal)>1.56*a.body_scale+.14:return
+    if not t._measure(a,hit):return false
+    if t.top.y-a.position.y>Terrain.air_reach(a) or t.depth<.46*a.fit.ratio:return false
+    if (a.position-t.top).dot(t.normal)>1.56*a.body_scale+.14:return false
+    if descending:
+        var check:=Terrain.ground(a,t.top-t.normal*.05*a.fit.ratio,.04,.055)
+        if check.is_empty() or check.rid!=hit.rid or check.shape!=hit.shape or t.top_up.y<.999:return false
     var end:Vector3=t.top-t.normal*minf(.72*t.scale,t.depth*.5)
-    if not Terrain.supported(a,end,-t.normal):return
+    if not Terrain.supported(a,end,-t.normal):return false
     t.choose({"kind":&"ReachUp","across":false,"end":end+Vector3.UP*.005})
     s._from_wall=false
     var bank:Dictionary=a._anim.get_animation(&"ref_064").get_meta("obstacle_profile",{})
@@ -72,12 +89,36 @@ func seek(a:CharacterBody3D,s) -> void:
     for hand in bank.get("grip_mm",[]):
         _anchor=t.top+t.normal*(hand[1]*mm)+Vector3.UP*(.004-hand[2]*mm)
         if _anchor.y+hand[3]*mm<t.base_y+.008:continue
+        if descending:
+            var drop:=a.position.y-_anchor.y
+            if drop<0. or drop>minf(.63*a.body_scale,-a.velocity.y*.074+.06):continue
+            if not a.perception.clear_transfer(_anchor,t.contacts):continue
         frame=int(hand[0])
+        from_fall=descending
         if s._prepare(a):
             direction=Vector3.ZERO
+            _face=hit.rid
+            _shape=hit.shape
             s._begin(a,{})
-            return
+            return true
         frame=-1
+        from_fall=false
+    return false
+
+# Reuse the verified two-palm key and the whole pull-up. Only the short
+# approach to that key changes. Arrive without bouncing up from a fall.
+func brake(a:CharacterBody3D,s) -> void:
+    var start:Vector3=a.position
+    var lead:=clampi(ceili((start-_anchor).slide(Vector3.UP).length()*16.),12,16)
+    var skip:=maxi(0,frame-lead-s._sample_first)
+    s._sample_first+=skip
+    s._arc=s._arc.slice(skip)
+    lead=frame-s._sample_first
+    for i in lead:
+        var u:=i/float(lead)
+        var p:=start.lerp(_anchor,smoothstep(0.,1.,u))
+        p.y=lerpf(start.y,_anchor.y,u*(2.-u))
+        s._arc[i]=p
 
 func point(frame_index:int,point_world:Vector3) -> Vector3:
     if frame<0:return point_world

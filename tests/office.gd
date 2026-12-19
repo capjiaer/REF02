@@ -39,9 +39,9 @@ func key(code:int,shift:=false):
         event.pressed=press
         root.push_input(event,true)
 
-func tick(k:=0,z:=0,s:=false,x:=0):
+func tick(k:=0,z:=0,s:=false,x:=0,grab:=false,jog:=false):
     a._key=k
-    a._drive(dt,x,z,s)
+    a._drive(dt,x,z,s,grab,jog)
     var name:String=a._anim.current_animation
     seen[name]=true
     if not out:return
@@ -79,6 +79,18 @@ func start(lane:int,episode:String,record:=true):
     seen.clear()
     if not save or not record:return
     capture(episode)
+
+func bind_capture():
+    bind.clear()
+    var labels:=[]
+    for bone in sk.get_bone_count():
+        bind.append(sk.get_bone_global_rest(bone).affine_inverse())
+        if save:labels.append(sk.get_bone_name(bone))
+    if save:
+        # Standalone motion checks must carry their own bone order.
+        var names:=FileAccess.open(folder+"/"+id+".json",FileAccess.WRITE)
+        names.store_string(JSON.stringify(labels))
+        names.close()
 
 func capture(episode:String):
     info={"name":"court_"+episode,"hz":hz,"frames":0,"ratio":a.fit.ratio,"height":a.fit.height,"clips":{},"events":[],"pressure":[]}
@@ -318,8 +330,7 @@ func run():
         if i:scene.choose(i)
         id=scene.body.get_meta("profile")
         sk=scene.skeleton
-        bind.clear()
-        for b in sk.get_bone_count():bind.append(sk.get_bone_global_rest(b).affine_inverse())
+        bind_capture()
         if "sizes" in OS.get_cmdline_user_args():sizes()
         else:real_course()
     for j in 2:

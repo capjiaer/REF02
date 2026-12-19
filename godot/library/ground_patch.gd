@@ -3,7 +3,12 @@ extends RefCounted
 ## All distances are expressed in world metres. The five contact points
 ## match the REF02 terrain test and scale with the current body.
 const MIN_UP:=.93
+const Grade=preload("res://library/links/grade.gd")
+const Field=preload("res://library/movement/height_field.gd")
 const TOLERANCE:=.088
+
+static func continuous_grid(hit:Dictionary) -> bool:
+    return not hit.is_empty() and hit.collider is Field and hit.collider.is_ground_shape(hit.shape) and safe_surface(hit.collider)
 
 static func safe_surface(collider: Object) -> bool:
     if not collider is StaticBody3D or collider is AnimatableBody3D:
@@ -35,19 +40,20 @@ static func moving_landing(actor:CharacterBody3D,at:Vector3,facing:Vector3,trave
     # A sweep already found a walkable contact. Check under the sole,
     # including heel and toe, without changing the position of the body.
     var tip:=travel.normalized()*.075*scale
+    var slope_limit:=maxf(Grade.MIN_UP,cos(actor.floor_max_angle))
     for offset:Vector3 in [Vector3.ZERO,tip,-tip]:
-        var mid:Dictionary=actor.perception.ground(at+offset,.06,.075,MIN_UP)
+        var mid:Dictionary=actor.perception.ground(at+offset,.065,.085,slope_limit)
         if mid.is_empty() or not safe_surface(mid.collider):continue
-        if stance(actor,mid,facing,scale):return mid
+        if stance(actor,mid,facing,scale,slope_limit):return mid
     return {}
 
-static func stance(actor:CharacterBody3D,mid:Dictionary,facing:Vector3,scale:float) -> bool:
+static func stance(actor:CharacterBody3D,mid:Dictionary,facing:Vector3,scale:float,min_up:=MIN_UP) -> bool:
     var side:=Vector3.UP.cross(facing)*.19*scale
     var ahead:=facing*.215*scale
     var support:=0
     for offset:Vector3 in [side,-side,ahead,-ahead]:
         var pos:Vector3=mid.position+offset
-        var hit:Dictionary=actor.perception.ground(pos,.16,.16,MIN_UP)
+        var hit:Dictionary=actor.perception.ground(pos,.16,.16,min_up)
         if hit.is_empty() or not safe_surface(hit.collider):continue
         var slope:=maxf(absf(offset.dot(mid.normal))/mid.normal.y,absf(offset.dot(hit.normal))/hit.normal.y)
         if absf(hit.position.y-pos.y)<=slope+.026:support+=1

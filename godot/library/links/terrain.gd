@@ -98,9 +98,12 @@ static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionar
         hip-=front*crossed
         span+=crossed
     var hit:Dictionary=a.perception.ray(hip,hip+front*span)
-    if hit.is_empty():
+    if hit.is_empty() or hit.normal.y>=cos(a.floor_max_angle):
+        # A low horizontal probe may meet uphill ground before the wall.
+        # Keep that support if the higher probe finds no genuine face.
         hip.y=(a._jump_floor if air else a.position.y)+.57*f
-        hit=a.perception.ray(hip,hip+front*span)
+        var above:Dictionary=a.perception.ray(hip,hip+front*span)
+        if hit.is_empty() or (not above.is_empty() and absf(above.normal.y)<.14):hit=above
     if hit.is_empty():
         hit=open_rim(a,hip,front,span,a._jump_floor if air else a.position.y,air)
     elif absf(hit.normal.y)>.93 and absf(hit.normal.y)<.9999:
@@ -115,6 +118,43 @@ static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionar
     var other:=hit.collider as StaticBody3D
     if not other or other.is_in_group("no_traversal"):return {}
     return hit
+
+# Only vertical faces with a measured rim. Solve one axis, or two
+# perpendicular axes in an inside corner. Gates and other faces stay
+# in the collision world and are checked on the complete adjusted path.
+static func near_faces(a:CharacterBody3D,axis:Vector3,air:=false) -> Array[Dictionary]:
+    var faces:Array[Dictionary]=[]
+    var cross:=axis.cross(Vector3.UP)
+    var y:float=a._jump_floor if air else a.position.y
+    for dir:Vector3 in [axis,cross,-cross,-axis]:
+        var hit:=forward_hit(a,dir,air)
+        if hit.is_empty() or absf(hit.normal.y)>.025:continue
+        var n:Vector3=hit.normal.slide(Vector3.UP).normalized()
+        if not faces.is_empty() and absf(n.dot(faces[0].normal))>.001:continue
+        # Do not treat a suspended obstacle as a floor-to-ceiling wall.
+        # A chest-height probe may find a beam above a clear lower ray.
+        # A snap-on wall cap inherits the bottom of the box whose seam
+        # and normal were verified by joined_face.
+        var box:=box_shape(hit.get("support",hit))
+        if box:
+            var bottom:float=box.global_position.y-.5*box.shape.size.y*absf(box.global_basis.y.y)
+            if bottom>y+.07*a.body_scale:
+                var foot:Vector3=hit.position+n*.02
+                foot.y=bottom
+                var support:=ground(a,foot,.05,.07)
+                # A verified overhead lip in front of a jump permits a
+                # tuck away from it. Never borrow this allowance sideways
+                # from a beam that has no continuous face to the ground.
+                var lip:bool=air and hit.get("open_rim",false) and absf(n.dot(axis))>.90
+                if not lip and (support.is_empty() or not a.GroundPatch.safe_surface(support.collider)):continue
+        var rim:Vector3=hit.position
+        rim.y=face_top(a,hit,y)
+        if not is_finite(rim.y):continue
+        hit.normal=n
+        hit.rim=rim
+        faces.append(hit)
+        if faces.size()==2:break
+    return faces
 
 static func ground(a:CharacterBody3D,at:Vector3,above:float,below:float) -> Dictionary:
     return a.perception.ground(at,above,below)

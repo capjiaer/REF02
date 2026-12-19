@@ -9,9 +9,20 @@ const RAMP_SIDE:=22
 const CLIMB_START:=23
 const GAP_FLUSH:=24
 const GAP_MIDDLE:=25
+const WALL_WEST:=26
+const WALL_EAST:=27
+const SIDE_DECK:=28
+const SIDE_NEAR:=29
+const FALL_WALL:=30
+const FALL_LEDGE:=31
+const SIDE_INCLINE:=32
+const SIDE_UPHILL:=33
+const SIDE_WALL:=34
 const SHIFT_KEYS:={KEY_F6:STAIR_SIDE,KEY_F7:WALL_FACE,KEY_F8:GREEN_CORNER,
     KEY_F9:RAMP_SIDE,KEY_F10:SUMMIT,KEY_F11:CLIMB_START,
-    KEY_BRACKETLEFT:GAP_FLUSH,KEY_BRACKETRIGHT:GAP_MIDDLE}
+    KEY_BRACKETLEFT:GAP_FLUSH,KEY_BRACKETRIGHT:GAP_MIDDLE,
+    KEY_4:SIDE_DECK,KEY_5:SIDE_NEAR,KEY_6:FALL_WALL,KEY_7:FALL_LEDGE,
+    KEY_8:SIDE_INCLINE,KEY_9:SIDE_UPHILL,KEY_0:SIDE_WALL}
 const ORIGINS:=[
     Vector3(0,.015,6.5),Vector3(-9.2,.015,1.7),Vector3(-6,.015,-5.55),
     Vector3(5,.015,8),Vector3(9.5,.015,8),Vector3(7,.015,.7),
@@ -21,9 +32,14 @@ const ORIGINS:=[
     Vector3(2.52,.015,4.5),Vector3(11.98,.015,4.5),
     Vector3(-10.38,3.015,-10.),Vector3(15.2913,.015,-7.6153),Vector3(7.88088,.015,2.6936),
     Vector3(-2.08466,.015,-9.23465),Vector3(4.6875,.015,-4.64),Vector3(-6.,.015,-7.52),
-    Vector3(7.500049,.015,4.428676),Vector3(7.266400,.015,4.858994)
+    Vector3(7.500049,.015,4.428676),Vector3(7.266400,.015,4.858994),
+    Vector3(-6.622,.015,-7.694),Vector3(-7.680,.015,-7.517),
+    Vector3(10.088,.015,6.762),Vector3(10.234,.015,6.306),
+    Vector3(-6.,3.689,-8.91),Vector3(7.,1.615,-9.89),
+    Vector3(4.6875,.015,-3.81),Vector3(7.,.435,-2.7),Vector3(-6.,.015,-7.74)
 ]
-const KEYS:={KEY_F6:10,KEY_F7:11,KEY_F8:12,KEY_F9:13,KEY_F10:14,KEY_F11:15,KEY_BRACKETLEFT:16,KEY_BRACKETRIGHT:17}
+const KEYS:={KEY_F6:10,KEY_F7:11,KEY_F8:12,KEY_F9:13,KEY_F10:14,KEY_F11:15,KEY_BRACKETLEFT:16,KEY_BRACKETRIGHT:17,
+    KEY_MINUS:WALL_WEST,KEY_EQUAL:WALL_EAST}
 
 static func angle(lane:int) -> float:
     match lane:
@@ -33,8 +49,12 @@ static func angle(lane:int) -> float:
         RAMP_SIDE:return deg_to_rad(-83.47)
         GAP_FLUSH:return deg_to_rad(101.069758)
         GAP_MIDDLE:return deg_to_rad(87.456276)
-        9,11:return PI
-        10,17:return PI*.5
+        WALL_WEST:return deg_to_rad(72.74)
+        WALL_EAST:return deg_to_rad(-65.45)
+        SIDE_DECK:return deg_to_rad(98.182)
+        SIDE_NEAR:return deg_to_rad(80.443)
+        9,11,FALL_LEDGE:return PI
+        10,17,SIDE_UPHILL,SIDE_WALL:return PI*.5
         13,14,16,SUMMIT:return -PI*.5
     return 0.
 

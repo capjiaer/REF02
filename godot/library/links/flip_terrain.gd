@@ -1,6 +1,7 @@
 extends RefCounted
 ## Retarget an existing take to the measured surface, independent of arena tags.
 ## The normal flat and high-to-low trajectories stay in FlipFlight.
+const SideTerrain=preload("res://library/links/side_terrain.gd")
 const Grade=preload("res://library/links/grade.gd")
 const Clearance=preload("res://library/links/flip_clearance.gd")
 const Terrain=preload("res://library/links/terrain.gd")
@@ -15,7 +16,11 @@ var contacts:Dictionary={}
 var cause:=""
 var title:=""
 var landing_speed:=0.
+var glance_heading:=Vector3.ZERO
+var wall_offset:=0.
 var rise:=0.
+var retreat:=0.
+var step_up:=false
 var active:=false
 var uncertain_landing:=false
 var _axis:=Vector3.ZERO
@@ -124,14 +129,21 @@ func _fit_arc(f,travel:float,original:PackedVector3Array) -> void:
         f._track[i]+=_along*(delta[i]*mix)
     landing_speed=hurdle.last_slope*HZ/(_touch-_push)
 
-func _slope(f,raw:PackedVector3Array) -> void:
+func follow_grade(f,raw:PackedVector3Array,first:int) -> void:
     contacts.merge(grade.contacts,true)
     rise=grade.rise
-    for i in range(_entry,raw.size()):
-        var u:=clampf((i-_push)/float(_touch-_push),0.,1.)
-        var plane_y:=grade.sample(raw[i].dot(_along))
-        _plane[i]=plane_y
-        f._track[i].y+=plane_y if i<=_push or i>=_touch else lerpf(grade.takeoff,rise,u)
+    _plane.resize(raw.size())
+    f._track=raw.duplicate()
+    # Lateral recovery travels past the first footfall. Use its own
+    # ground height at each end of the flight, then follow the ground.
+    var at_touch:=grade.sample(raw[f._last].dot(f._along))
+    for i in range(first,raw.size()):
+        var ground_y:=grade.sample(raw[i].dot(f._along))
+        _plane[i]=ground_y
+        if not f.grounded and i>f._first and i<f._last:
+            var u:float=(i-f._first)/float(f._last-f._first)
+            ground_y=lerpf(grade.takeoff,at_touch,u)
+        f._track[i].y+=ground_y
     title="沿坡"
 
 func _clear_rear(f) -> void:
@@ -172,8 +184,52 @@ func clear_trailing_foot(a:CharacterBody3D,dt:float) -> void:
 func departure(a:CharacterBody3D) -> void:
     _joins(a,a.global_position)
 
+# At a grazing angle a high face limits motion into it. Retain all travel
+# along the wall and leave the recorded vertical clock alone.
+func _glance(a:CharacterBody3D,f,width:float,span:Vector2) -> bool:
+    if absf(_along.z)<.999:return false
+    if hurdle.attempted or hurdle.active:return false
+    var path:PackedVector3Array=f._track
+    var extent:=maxf(path[_touch].dot(_along),path[-1].dot(_along))
+    var wall:=hurdle.side_wall(a,_axis,extent,width)
+    if wall.is_empty() or not a.GroundPatch.safe_surface(wall.collider) or absf(wall.normal.y)>.025:return false
+    var normal:Vector3=wall.normal.slide(Vector3.UP).normalized()
+    var into:float=-normal.dot(_axis)
+    # At most 30 degrees into the wall. Direct approaches retain the grab.
+    # Rotated collision normals can round the exact 30° dot product up.
+    if into<=.0001 or (into>.50 and not is_equal_approx(into,.50)):return false
+    var gap:float=(a.global_position-wall.position).dot(normal)
+    if gap<a._capsule.radius-.003:return false
+    var tangent:=_axis.slide(normal)
+    var retained:=tangent.length()
+    var forward:=tangent.normalized()
+    # The arms need different room. Shift away only within the original
+    # 20 mm skin padding, without enlarging the clearance we accept.
+    var lateral:=Vector3.UP.cross(forward*_sign)
+    var away:=signf(lateral.dot(normal))
+    var side:=span.x if away>0. else span.y
+    if gap-extent*into>maxf(side,a._capsule.radius):return false
+    var offset:=clampf(side+a.safe_margin-gap,0.,.020*_scale)
+    var adjusted:=path.duplicate()
+    for i in range(_entry,path.size()):
+        adjusted[i].z*=retained
+        adjusted[i].x+=away*offset*smoothstep(_entry,_entry+6,i)
+    for i in [_push,_touch,path.size()-1]:
+        var at:=a.global_position+forward*(_sign*adjusted[i].z)+lateral*adjusted[i].x
+        if not a.GroundPatch.supported(a,at,forward,_scale,true):return false
+    f._track=adjusted
+    wall_offset=offset
+    if f.stride:landing_speed=f.stride.air_speed*retained
+    _axis=forward
+    glance_heading=forward*_sign
+    title="沿墙"
+    active=true
+    return true
+
 func plan(a:CharacterBody3D,f,take:Animation,basis:Basis) -> int:
-    if not take.has_meta("obstacle_profile"):return PASS
+    var bank:Dictionary=take.get_meta("ref_settings",{})
+    var limit:=minf(bank.get("max_wall",1.16),a.fit.height*float(bank.get("body_ratio",.78)))
+    if not take.has_meta("obstacle_profile"):return SideTerrain.plan(a,f,take,basis,limit)
     _along=f._along
     _sign=signf(_along.z)
     _axis=basis*_along
@@ -185,15 +241,24 @@ func plan(a:CharacterBody3D,f,take:Animation,basis:Basis) -> int:
     _plane.resize(raw.size())
     var reach:=raw[_touch].dot(_along)
     pose=Envelope.new(take.get_meta("obstacle_profile"),_scale,_sign)
-    if a.perception.open_lane(_axis,reach):return PASS
+    var span:=Envelope.lateral_extents(take)*_scale
+    var width:=maxf(a._capsule.radius,maxf(span.x,span.y))
+    if a.perception.open_lane(_axis,reach,width):return PASS
     var pre:=maxf(0.,raw[_push].dot(_along))
-    var bank:Dictionary=take.get_meta("ref_settings",{})
-    var limit:=minf(bank.get("max_wall",1.16),a.fit.height*float(bank.get("body_ratio",.78)))
     var peak:=0.
     for i in range(_push,_touch+1):peak=maxf(peak,raw[i].y)
     hurdle.peak=peak
-    var graded:=grade.measure(a,_axis,reach,pre)
+    # A running recovery may continue well past the first footfall.
+    # Measure the remaining stride too, otherwise on a descent the
+    # second foot is scheduled on a fictitious horizontal shelf.
+    var extent:=reach
+    for i in range(_touch+1,raw.size()):extent=maxf(extent,raw[i].dot(_along))
+    var push:=raw[_push].dot(_along)
+    var brake:float=f.brake_span(raw)
+    var graded:=grade.measure(a,_axis,extent,push,brake)
+    if not graded and extent>reach+.001:graded=grade.measure(a,_axis,reach,push,brake)
     if not graded:hurdle.inspect(a,_axis,_sign<0.,limit,reach,pre,f.stride!=null)
+    if not graded and _glance(a,f,width,span):return SOLVED
     _behind(a)
     if not graded:
         if hurdle.active:
@@ -208,9 +273,9 @@ func plan(a:CharacterBody3D,f,take:Animation,basis:Basis) -> int:
         if not hurdle.active and not is_finite(_back):return PASS
         if not hurdle.active and f._floor(a,a.position+_axis*reach)>=f.MIN_DROP:return PASS
     if f.stride:landing_speed=f.stride.air_speed
-    f._track=raw.duplicate()
+    if not graded:f._track=raw.duplicate()
     if graded:
-        _slope(f,raw)
+        follow_grade(f,raw,_entry)
         _joins(a,a.position)
         _joins(a,grade.ground.position)
     elif hurdle.active:

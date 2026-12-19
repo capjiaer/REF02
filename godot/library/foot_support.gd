@@ -9,6 +9,8 @@ var _points := PackedVector4Array()
 var _ends := PackedInt32Array()
 var _feet := 0
 var _side:=PackedByteArray()
+var regions:=PackedByteArray()
+enum Zone { OTHER, HIP, ARM, HEAD }
 var per_foot:=Vector2(INF,INF)
 var _leg_bones := 0
 var _foot_pose:Array[Projection]=[]
@@ -25,10 +27,17 @@ func bind_to(player: AnimationPlayer) -> void:
     _points.clear()
     _ends.clear()
     _side.clear()
+    regions.clear()
     var inverse := {}
     for entry in points:
         var bind := Vector3(entry[0],entry[1],entry[2])
         _side.append(int(bind.x<0.))
+        var key:String=entry[3][0][0].get_slice("_",0)
+        var zone:=Zone.OTHER
+        if key in ["pelvis","spine","thigh"]:zone=Zone.HIP
+        elif key=="head":zone=Zone.HEAD
+        elif key in ["hand","upperarm","lowerarm","index","pinky","middle","ring","thumb"]:zone=Zone.ARM
+        regions.append(zone)
         for pair in entry[3]:
             var joint := _sk.find_bone(pair[0])
             if not inverse.has(joint):
@@ -108,10 +117,13 @@ func lowest(full: bool, axis:=Vector3.UP,split:=false) -> float:
         result = minf(y,result)
     return result
 
-func clear_edge(normal:Vector3,edge:Vector3,pad:=.010,up:=Vector3.UP) -> float:
-    return _edge_offset(normal,edge,pad,up,false)
+func clear_edge(normal:Vector3,edge:Vector3,pad:=.010,up:=Vector3.UP,lead:=0.) -> float:
+    return _edge_offset(normal,edge,pad,up,false,lead)
 
-func _edge_offset(normal:Vector3,edge:Vector3,pad:float,up:Vector3,lift:bool) -> float:
+func clear_panel(n:Vector3,top:Vector3,span:float,depth:float) -> float:
+    return _edge_offset(n,top,.016*ratio,Vector3.UP,false,0.,span,depth)
+
+func _edge_offset(normal:Vector3,edge:Vector3,pad:float,up:Vector3,lift:bool,lead:=0.,span:=INF,depth:=INF) -> float:
     # Check blended palms and fingertips below the lip. A hand already on
     # top of the wall must be allowed to cross the near face.
     var pose:=_sk.global_transform
@@ -119,21 +131,32 @@ func _edge_offset(normal:Vector3,edge:Vector3,pad:float,up:Vector3,lift:bool) ->
     var dn:=root.dot(normal)
     var side:=PackedVector4Array()
     side.resize(_joints.size())
+    var finite:=is_finite(span)
+    var cross:=normal.cross(up)
+    var rows:=PackedVector4Array()
+    if finite:rows.resize(_joints.size())
     for i in _joints.size():
         var tr:=pose.basis*_sk.get_bone_global_pose(_joints[i]).basis
         var p:=pose.basis*_sk.get_bone_global_pose(_joints[i]).origin
         side[i]=Vector4(normal.dot(tr.x),normal.dot(tr.y),normal.dot(tr.z),normal.dot(p))
+        if finite:rows[i]=Vector4(cross.dot(tr.x),cross.dot(tr.y),cross.dot(tr.z),cross.dot(p))
         _rows[i]=Vector4(tr.x.dot(up),tr.y.dot(up),tr.z.dot(up),p.dot(up))
     var cursor:=0
     var result:=0.
     for end in _ends:
         var y:=root.dot(up)
         var distance:=dn
+        var first:=cursor
         while cursor<end:
             var joint:=_indices[cursor]
             y+=_points[cursor].dot(_rows[joint])
             distance+=_points[cursor].dot(side[joint])
             cursor+=1
+        if finite:
+            if y>pad or y < -depth-pad or distance>=pad:continue
+            var lateral:=cross.dot(root)
+            for k in range(first,end):lateral+=_points[k].dot(rows[_indices[k]])
+            if absf(lateral)>span+pad:continue
         if lift:
             if y<pad and distance<.075*ratio:
                 var coverage:=1.-smoothstep(.009*ratio,.075*ratio,distance)
@@ -144,6 +167,10 @@ func _edge_offset(normal:Vector3,edge:Vector3,pad:float,up:Vector3,lift:bool) ->
                 var near:=.018*ratio+maxf(0.,-distance)
                 result=maxf(result,coverage*minf(near,approach*(pad-y)/up.y))
         elif y<pad+.002:result=maxf(result,pad-distance)
+        elif lead>0. and distance<pad:
+            # During descent ease away before the first face sample
+            # crosses the lip. Do not anticipate a planted hand.
+            result=maxf(result,(pad-distance)*(1.-smoothstep(pad,pad+lead,y)))
     return result
 
 func apply(model: Node3D, plane: float, dt: float, full: bool, transfer:=false) -> void:

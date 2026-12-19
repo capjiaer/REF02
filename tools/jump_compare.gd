@@ -1,6 +1,6 @@
 extends "height_compare.gd"
 ## Three independent courts. Compare an ordinary jump, an early flying
-## tuck and a late request, then show the common air arc of X and E.
+## tuck and a late request, followed by side flips and wall glances.
 const LATE:=Color("ffbe86")
 const SKY:=Color("a3dbfc")
 const COLOURS:=[SKY,LIME,LATE]
@@ -9,7 +9,8 @@ const EDGE:=1
 const BAR:=2
 const DASH:=3
 const LATERAL:=4
-const BODIES_CM:=[165,120,180,0,0]
+const ALONG:=5
+const BODIES_CM:=[165,120,180,0,0,0]
 const DELAYS:=[[0,9,25],[0,9,25],[0,3,30],[0,3,30]]
 const LEADS:=[0,42,18,40]
 var headers:Array[Label]=[]
@@ -85,10 +86,22 @@ func prepare(section:int) -> bool:
         elif section==BAR:
             court._box(Vector3(-11.06,1.3,-1.),Vector3(.02,6.,24.),Color("375768"))
         a.reset_player(1 if section>=DASH else (2 if section==BAR else a.Office.SUMMIT))
+        if section==ALONG:
+            # Leave the same high face visible throughout each turn.
+            var yaw:=deg_to_rad([-108.,114.,68.][j])
+            a.position=[Vector3(-4.65,.001,-7.65),Vector3(-7.34,.001,-7.52),Vector3(-5.38,.001,-7.18)][j]
+            a._yaw=yaw-PI
+            a._facing=Vector3.BACK.rotated(Vector3.UP,yaw)
+            a._model.rotation.y=yaw
+            headers[j].text=["向左前翻","向右前翻","后空翻"][j]
+            badges[j].text=["Q   /   与墙夹角 18°","Q   /   与墙夹角 24°","E   /   与墙夹角 22°"][j]
+        elif section==LATERAL:
+            headers[j].text=["向左侧翻","后空翻","向右侧翻"][j]
+            badges[j].text=["A + X    /    R058","E    /    R044","D + X    /    R059"][j]
+        else:
+            headers[j].text=["普通跳","及时接翻","延后接翻"][j]
+            badges[j].text="只按空格" if j==0 else "空格后 %.2f 秒按 Q"%(DELAYS[section][j]*RATE)
         for n in 18:a._drive(RATE,0,0,false)
-        headers[j].text=["普通跳","及时接翻","延后接翻"][j] if section!=LATERAL else ["向左侧翻","后空翻","向右侧翻"][j]
-        if section==LATERAL:badges[j].text=["A + X    /    R058","E    /    R044","X    /    R059"][j]
-        else:badges[j].text="只按空格" if j==0 else "空格后 %.2f 秒按 Q"%(DELAYS[section][j]*RATE)
         traces[j].clear()
         trails[j].clear_points()
         distance[j]=0.
@@ -107,7 +120,10 @@ func draw_path(section:int,j:int,a):
     if section==LATERAL:
         look=Vector3((j-1)*1.04,1.34,6.5+(.64 if j==1 else .0))
         if j==1:offset=Vector3(-2.15,.025,0.)
-    cam.size=[3.83,3.25,3.84,6.43,3.65][section]
+    if section==ALONG:
+        look=Vector3(-6.,1.40,-7.55)
+        offset=Vector3(0.,1.30,3.3)
+    cam.size=[3.83,3.25,3.84,6.43,3.65,4.15][section]
     cam.position=look+offset
     cam.look_at(look)
     var path:=PackedVector2Array()
@@ -122,16 +138,22 @@ func main():
     await physics_frame
     sample_only="--samples" in OS.get_cmdline_user_args()
     var chapter:=0
-    for section in [DASH,RIM,EDGE,BAR,LATERAL]:
+    for section in [DASH,RIM,EDGE,BAR,LATERAL,ALONG]:
         chapter+=1
-        top.text=["白阶跳上绿顶","贴边再起跳","冲刺越栏","平地飞跃","侧翻与后翻"][section]
+        top.text=["白阶跳上绿顶","贴边再起跳","冲刺越栏","平地飞跃","侧翻与后翻","沿墙翻转"][section]
         number.text="跳跃对照     /     %02d"%chapter
-        sub.text=["白龙娘    ·    165 cm      /      台面高差 68 cm","女性    ·    120 cm      /      贴近台沿后起跳","男性    ·    180 cm      /      跨过 80 cm 矮栏","白龙娘    ·    原身高      /      比较同速起跳的水平距离","白龙娘    ·    原身高      /      腾空距离相同，侧翻另有垫步和收步"][section]
+        sub.text=["白龙娘    ·    165 cm      /      台面高差 68 cm","女性    ·    120 cm      /      贴近台沿后起跳","男性    ·    180 cm      /      跨过 80 cm 矮栏","白龙娘    ·    原身高      /      比较同速起跳的水平距离","白龙娘    ·    原身高      /      腾空距离相同，侧翻另有垫步和收步","白龙娘    ·    原身高      /      沿墙移动，保留起跳和落地节奏"][section]
         print("CHAPTER ",chapter," ",frame," ",top.text)
         if not prepare(section):
             push_error("Cannot prepare jump review")
             quit(1)
             return
+        if section==ALONG:
+            if not await compare_wall():
+                push_error("Wall turn drifted, stopped or left the ground unsupported")
+                quit(1)
+                return
+            continue
         if section==LATERAL:
             if not await compare_sides():
                 push_error("Side flip and back flip did not agree")
@@ -211,19 +233,21 @@ func compare_sides() -> bool:
     var start:Vector3=views[0].get_node("Runner").position
     var peak:=[0.,0.,0.]
     var span:=[0.,0.,0.]
+    var lift:=[0,0,0]
     var done:=[false,false,false]
     await physics_frame
     for i in range(-16,104):
         for j in 3:
             var a=views[j].get_node("Runner")
             a._key=(KEY_E if j==1 else KEY_X) if i==0 else 0
-            a._drive(RATE,-1 if j==0 and i==0 else 0,0,false)
+            a._drive(RATE,j-1 if i==0 else 0,0,false)
             var pose:Vector3=a.position-start
             var state:="站定"
             if i>=0 and not done[j]:
                 traces[j].append(a.position)
                 distance[j]=pose.slide(Vector3.UP).length()
                 peak[j]=maxf(peak[j],pose.y)
+                if pose.y>.002 and not lift[j]:lift[j]=roundi((i+1)*RATE*1000.)
                 var f=a._flight
                 if f:
                     if j!=1 and not f.matched():return false
@@ -236,12 +260,42 @@ func compare_sides() -> bool:
             draw_path(LATERAL,j,a)
             notes[j].text="最高   %.2f m"%peak[j] if done[j] else state
             labels[j].text="水平   %.2f m"%distance[j]
-        inputs.text="同一帧按键，保留各自的脚步"
+        inputs.text="同一帧按键，比较离地时间"
+        if lift.min()>0:inputs.text="侧翻 %d 毫秒离地    ·    后翻 %d 毫秒离地"%[lift[0],lift[1]]
         status.text="轨迹线记录碰撞体底部" if i<0 else "三组从离地到触地均移动 %.2f 米"%span[1]
-        clock_label.text="按键后   %.2f s"%(maxi(0,i)*RATE) if i>=0 else "准备起跳"
+        clock_label.text="按键后   %.2f s"%((i+1)*RATE) if i>=0 else "准备起跳"
         line.size.x=1828.*(i+17)/120.
         await output_frame(i)
-    print("SIDE_REVIEW ",span," ",peak," ",distance)
+    print("SIDE_REVIEW ",span," ",peak," ",distance," lift_ms=",lift)
     for j in [0,2]:
         if absf(span[j]-span[1])>.003 or absf(peak[j]-peak[1])>.003 or distance[j]<=span[j]:return false
     return done.all(func(value):return value)
+
+func compare_wall() -> bool:
+    var starts:Array[Vector3]=[]
+    for game in views:starts.append(game.get_node("Runner").position)
+    var drift:=0.
+    await physics_frame
+    for i in range(-16,104):
+        for j in 3:
+            var a=views[j].get_node("Runner")
+            a._key=(KEY_E if j==2 else KEY_Q) if i==0 else 0
+            a._drive(RATE,0,0,false)
+            if i==0 and (not a._flight or a._flight.terrain.glance_heading.is_zero_approx()):return false
+            if i>=0:
+                traces[j].append(a.position)
+                var delta:Vector3=a.position-starts[j]
+                drift=maxf(drift,absf(delta.z))
+                distance[j]=absf(delta.x)
+            if a._carry_fall:return false
+            if i==103 and (not a.is_on_floor() or a._action!=&"" or distance[j]<(1.1 if j==2 else 2.4)):return false
+            draw_path(ALONG,j,a)
+            notes[j].text="距墙   %.2f m"%(a.position.z+8.30)
+            labels[j].text="沿墙   %.2f m"%distance[j]
+        inputs.text="两次前翻，一次后翻"
+        status.text="距墙按碰撞体中心计算"
+        clock_label.text="按键后   %.2f s"%((i+1)*RATE) if i>=0 else "准备起跳"
+        line.size.x=1828.*(i+17)/120.
+        await output_frame(i)
+    print("WALL_REVIEW ",distance," drift=",drift)
+    return drift<.003

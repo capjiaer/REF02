@@ -20,18 +20,36 @@ var _font := SystemFont.new()
 var _random := RandomNumberGenerator.new()
 
 
-var office:="--office" in OS.get_cmdline_user_args()
+const Mountain=preload("res://library/mountain_course.gd")
+var mountain:Mountain
+var _upland:="--mountain" in OS.get_cmdline_user_args()
+var office:=_upland or "--office" in OS.get_cmdline_user_args()
+var _prior_office:=office
 
 func _ready() -> void:
 	_build_map()
 
-func swap() -> void:
+func swap(hills:=false) -> void:
 	for node in get_children():
 		node.free()
-	office=not office
+	mountain=null
+	if _upland:
+		_upland=false
+		office=_prior_office if hills else true
+	elif hills:
+		_prior_office=office
+		_upland=true
+		office=true
+	else:
+		office=not office
 	_build_map()
 
 func _build_map() -> void:
+	if _upland:
+		mountain=Mountain.new()
+		mountain.name="Mountain"
+		add_child(mountain)
+		return
 	if office:
 		var courtyard:=preload("res://library/office_course.gd").new()
 		courtyard.name="REF02"

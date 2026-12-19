@@ -94,6 +94,7 @@ func _controls() -> void:
         review.paint(self,studio,w,h)
         return
     var sample: Dictionary=runner.recent.current()
+    if show_motion:_foot_marks(runner.recent.movement())
     _plate(28, 26, 420, 62)
     for i in 2:
         var p := Vector2(44 + i * 11, 69)
@@ -134,8 +135,34 @@ func _controls() -> void:
     if show_motion and not runner.recent.frames.is_empty():
         var y:=246. if runner.frozen else 193. if Engine.time_scale!=1. else 146.
         _movement(y)
-    if show_help and runner.office:
-        _plate(w-468,26,440,245)
+    if show_help and runner.mountain:
+        _plate(w-468,26,440,306)
+        var terrain_name:String=runner.mountain.names[runner.station-1]
+        _text(w-449,60,"山地训练场   /   "+terrain_name,20,LIME,true)
+        _text(w-153,59,"F12   返回",16,DIM,true)
+        var stride:=Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S)
+        stride=stride or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_D)
+        if Input.is_physical_key_pressed(KEY_SHIFT) and not stride:
+            _text(w-449,94,"按住 Shift 再按下列键，松开返回站点表",16,LIME,true)
+            _text(w-449,124,"1  平地左墙     6  山地左墙     4  贴紧右墙",16,Color.WHITE,true)
+            _text(w-449,157,"9  斜对平角     7  斜对山地内角",16,Color.WHITE,true)
+            _text(w-449,188,"2  背对平角     3  背对山地内角",16,DIM)
+            _text(w-449,218,"8  迎向近角     0  背向近角     5  斜对外角",16,DIM)
+            _text(w-449,248,"F7  贴紧山地内角     F9  贴紧平地内角",16,DIM)
+            _text(w-449,278,"F6  斜离右墙     F8  斜向右墙     ]  台沿站姿",16,DIM)
+            _text(w-449,307,"F1  观察双脚     P  定格     K  记录",16,LIME,true)
+        else:
+            _text(w-449,94,"1  上行      2  下行      3  横切      4  斜穿浅沟",16,Color.WHITE,true)
+            _text(w-449,124,"5  起伏     6  贴墙     7  山地角     8  坡道     9  平地角",16,Color.WHITE,true)
+            _text(w-449,157,"F6  平地     F7  贴墙     F8  面墙     F9  下坡",16,DIM)
+            _text(w-449,188,"F10  斜地转角      F11  山脊      0  重试",16,DIM)
+            _text(w-449,218,"F1  左右脚间隙      P  定格      K  记录",16,DIM)
+            _text(w-449,248,"[  山腰矮台      ]  山腰高沿      F  攀爬",16,DIM)
+            _text(w-449,278,"Shift + ]  台沿站姿     按住 Shift  查看角度",16,Color.WHITE,true)
+            _text(w-449,307,"N  滑铲     Y  侧手翻     F5  公司庭院",16,LIME,true)
+        _help_keys(w,h)
+    elif show_help and runner.office:
+        _plate(w-468,26,440,306)
         _text(w-449,60,"REF02   公司庭院",20,LIME,true)
         _text(w-198,59,"F5   本地训练场",16,DIM,true)
         _text(w-449,94,"1  中央    2  翻越    3  攀爬墙    4 / 5  低通道",16,Color.WHITE,true)
@@ -143,11 +170,13 @@ func _controls() -> void:
         _text(w-449,157,"F6–F11  台阶    Shift+F10  绿顶    [  ]  通道",16,DIM)
         _text(w-449,188,"Shift+F6 楼梯侧沿   Shift+F8 绿台角   Shift+[ ] 夹缝",16,DIM)
         _text(w-449,218,"Shift+F7  面墙跳    Shift+F9  坡侧    Shift+F11  抓墙",16,DIM)
-        _text(w-449,248,"N  滑铲    Y  侧手翻    F3  公司动作    /  搜索",16,LIME,true)
+        _text(w-449,248,"Shift+4 / 5  绿台     Shift+6 / 7  下落抓取",16,DIM)
+        _text(w-449,278,"Shift+8 / 9 / 0  坡侧上台、沿坡、贴墙侧翻",16,DIM)
+        _text(w-449,308,"F12  山地训练场     N  滑铲     Y  侧手翻     /  搜索",16,LIME,true)
         _help_keys(w,h)
     elif show_help:
         _plate(w-425, 26, 397, 62)
-        _text(w-407, 63, "本地场", 16, DIM)
+        _text(w-407, 63, "F12 山地", 16, DIM)
         _plate(w-425,217,184,38,INK,7)
         _text(w-407,243,"F5   公司庭院",16,LIME,true)
         for i in 3:
@@ -171,15 +200,49 @@ func _controls() -> void:
         var label: String = runner.hint
         var length := _width(label,20,true) + 50
         var y := h - (181 if show_help else 95)
+        # Keep the mountain's high-wall prompt away from the feet.
+        if runner.mountain and (length<w-946. or not show_help):y=148.
         _plate((w-length)/2, y, length, 48, LIME, 10)
         _text((w-length)/2+25, y+32, label, 20, Color("142538"), true)
+
+
+func _foot_color(data:Dictionary,i:int) -> Color:
+    if data.feet_mm[i]==null:return Color("ffae62")
+    var pressed:bool=data.plant_weights[i]>.75
+    if data.feet_mm[i]<-3. or (pressed and data.feet_mm[i]>24.):return Color("ffae62")
+    return LIME if pressed else Color.WHITE
+
+
+func _foot_marks(data:Dictionary) -> void:
+    if not data.has("foot_ground_m"):return
+    var cam:=get_viewport().get_camera_3d()
+    if not cam:return
+    for i in 2:
+        # A normal swing foot may be far from the ground. Only draw
+        # its projection near contact, or during frame inspection.
+        if data.feet_mm[i]==null:continue
+        var gap:float=data.feet_mm[i]*.001
+        if gap>.25 and data.plant_weights[i]<=.75 and not runner.frozen:continue
+        var p:Array=data.foot_ground_m[i]
+        var floor_at:=Vector3(p[0],p[1],p[2])
+        var foot:=floor_at+Vector3.UP*gap
+        if cam.is_position_behind(floor_at) or cam.is_position_behind(foot):continue
+        var base:=cam.unproject_position(floor_at)
+        var sole:=cam.unproject_position(foot)
+        var tint:=_foot_color(data,i)
+        if base.distance_to(sole)>5.:
+            panel.draw_line(base,sole,INK,4.,true)
+            panel.draw_line(base,sole,tint,1.6,true)
+            panel.draw_circle(sole,3.,tint,true,-1.,true)
+        panel.draw_circle(base,5.,INK,true,-1.,true)
+        panel.draw_circle(base,3.,tint,true,-1.,true)
 
 
 func _movement(y:float) -> void:
     var history=runner.recent
     var sample:Dictionary=history.frames[-1-history.offset]
     var data:Dictionary=sample.motion
-    _plate(28,y,390,158,INK,9)
+    _plate(28,y,390,222 if data.has("feet_mm") else 158,INK,9)
     _text(44,y+28,"运动观察",18,LIME,true)
     if not data.cell.is_empty():
         _text(151,y+27,runner.choices.cells.title(data.cell.cell),15,DIM)
@@ -190,6 +253,18 @@ func _movement(y:float) -> void:
     _text(101,y+85,data.surface,16,Color.WHITE,true)
     _text(101,y+113,"%s    %.3f s" % [sample.clip,sample.at],16,Color.WHITE,true)
     _text(44,y+141,"本帧探测     射线  %d       形状  %d       扫掠  %d" % [data.rays,data.shapes,data.sweeps],14,DIM)
+
+    if data.has("feet_mm"):
+        _text(44,y+174,"脚底间隙",16,DIM)
+        for i in 2:
+            var pressed:bool=data.plant_weights[i]>.75
+            var color:=_foot_color(data,i)
+            var value:="无落点" if data.feet_mm[i]==null else "%.1f mm"%data.feet_mm[i]
+            _text(125+i*134,y+174,("左  " if i==0 else "右  ")+value,16,color,pressed)
+        var ground:="台沿站姿" if data.has("ledge_stance") else "坡面  %.1f°"%data.slope_deg
+        _text(44,y+203,ground,15,DIM)
+        _text(162,y+203,"绿  支撑脚",15,LIME)
+        _text(270,y+203,"橙  检查落脚",15,Color("ffae62"))
 
 
 func _help_keys(w: float, h: float) -> void:
@@ -203,11 +278,13 @@ func _help_keys(w: float, h: float) -> void:
         var length := _width(pair[0],16,true) + 16
         _plate(x, h-112, length, 30, Color("354961"), 5)
         _text(x+8, h-91, pair[0], 16, Color.WHITE, true)
-        _text(x+length+8, h-90, pair[1])
+        var label:String=pair[1]
+        if pair[0]=="X":label="左翻" if runner._side_preference<0 else "右翻"
+        _text(x+length+8, h-90, label)
         x += length + _width(pair[1]) + 26
     var mouse_text := "移动鼠标  环视" if runner.has_mouse_look() else "左键  恢复环视"
     var esc_text := "释放鼠标" if runner.has_mouse_look() else "退出"
-    var note := "A/D + X 或 J  选方向    " + mouse_text + "    滚轮  远近    L  保持朝向    G  挥手    B  骨架    T  模特    M  检视与量体    Tab  慢动作    P  定格回看    K  保存    F1  运动观察    H  隐藏    Esc  " + esc_text
+    var note := "A/D 选边  X 记住方向    " + mouse_text + "    滚轮  远近    L  保持朝向    G  挥手    B  骨架    T  模特    M  检视与量体    Tab  慢动作    P  定格回看    K  保存    F1  运动观察    H  隐藏    Esc  " + esc_text
     _text((w-_width(note,16))/2.0, h-48, note, 16, DIM)
 
 

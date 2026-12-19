@@ -24,6 +24,14 @@ var _baked:=PackedVector3Array()
 var stride:RefCounted
 var _reference:=PackedVector3Array()
 var _turn_time:=0.
+var side_lead:=0
+var wall_lead:=0.
+var stationary:=false
+# A wall met after touchdown can take away the last recovery steps.
+# Keep playing the compression while support exists.
+var braked:=false
+var brake_trim:=0.
+var grounded:=false
 var _lip_allowance:=0.
 var lip_extra:=0.
 
@@ -71,6 +79,18 @@ func _shape_run() -> void:
             stop+=stride.air_speed*stride.brake_factor(u)/HZ
         _track[i]=_along*(forward+stop)+Vector3.UP*_baked[i].y
 
+# Skip the pause in R058/R059. Pay back the skipped horizontal step
+# over the remaining plant with zero correction speed at liftoff.
+func _trim_side_approach() -> void:
+    if side_lead<=0 or _first<=side_lead:return
+    var first:=_first-side_lead
+    entry=first/HZ
+    if not matched():_track=_track.duplicate()
+    var offset:=_track[first].slide(Vector3.UP)
+    for i in range(first,_first):
+        var remaining:=(_first-i)/float(side_lead)
+        _track[i]-=offset*remaining*remaining
+
 func landing_speed() -> float:
     if terrain.active:return terrain.landing_speed
     return ((_land-_launch)*Vector3(1.,0.,1.)).length()/seconds if drop>0. or open_end else stride.air_speed
@@ -104,6 +124,54 @@ func _prepare_step(room: float,behind: float) -> void:
 func _step(raw: Vector3) -> Vector3:
     return (raw-_origin)*Vector3(_scale,1.,_scale)
 
+# Ground-based rolls, steps, slides and cartwheels retain their
+# captured support sequence. Only the reference plane moves underneath.
+func ground_track(actor:CharacterBody3D,take:Animation,facing:Basis,dodge:=false) -> bool:
+    _baked=take.get_meta("trajectory",PackedVector3Array())
+    if _baked.size()<2:return false
+    _along=_baked[-1].slide(Vector3.UP).normalized()
+    _last=_baked.size()-1
+    touch=_last/HZ
+    grounded=true
+    _track=_baked
+    var shifted:=dodge and terrain.SideTerrain.leave_wall(actor,self,take,facing)
+    if follow_surface(actor,facing,_track):return true
+    return shifted and actor.GroundPatch.grounded_path(actor,take,facing.z,actor.body_scale)
+
+func backwards() -> bool:
+    return not grounded and _along.z<-.999
+
+func brake_span(path:PackedVector3Array) -> float:
+    var span:=0.
+    for i in range(roundi(entry*HZ),mini(path.size(),_first+1)):
+        span=maxf(span,-path[i].dot(_along))
+    return span
+
+# A recorded stop before a reversal can travel opposite to the leap.
+# Scale only that approach and release the offset by touchdown. Keep
+# the source pose, vertical arc, contact times and landing position.
+func _fit_brake(actor:CharacterBody3D,facing:Basis) -> void:
+    var span:=brake_span(_track)
+    if span<.03:return
+    var room:float=actor.perception.brake_room(-(facing*_along),span)
+    if room>=span-.0001:return
+    brake_trim=span-room
+    var peak:=roundi(entry*HZ)
+    for i in range(peak,_first+1):
+        if -_track[i].dot(_along)>=span-.0001:peak=i
+    _track=_track.duplicate()
+    for i in range(roundi(entry*HZ),_last):
+        var w:=maxf(0.,-_track[i].dot(_along)/span) if i<=peak else 1.-smoothstep(peak,_last,i)
+        _track[i]+=_along*(brake_trim*w)
+
+func follow_surface(actor:CharacterBody3D,facing:Basis,path:PackedVector3Array) -> bool:
+    var span:=0.
+    for point in path:span=maxf(span,point.dot(_along))
+    if not terrain.grade.measure(actor,facing*_along,span,path[_first].dot(_along),brake_span(path)):return false
+    terrain.follow_grade(self,path,0)
+    terrain.active=true
+    return true
+
 func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float,cell:Dictionary={}) -> bool:
     _track=anim.get_meta("trajectory")
     var marks: Array=anim.get_meta("markers")
@@ -122,6 +190,13 @@ func plan(actor: CharacterBody3D,anim: Animation,facing: Basis,radius: float,cel
         _match_air()
         # advance() is driven in source clip seconds, including play_rate.
         _turn_time*=float(anim.get_meta("play_rate",1.))
+    _trim_side_approach()
+    if stationary:return terrain.SideTerrain.centered(actor,self,anim,facing)
+    terrain.SideTerrain.leave_wall(actor,self,anim,facing)
+    if anim.has_meta("obstacle_profile") and backwards():
+        _fit_brake(actor,facing)
+    if not anim.has_meta("obstacle_profile") and not anim.has_meta("clearance_frames"):
+        if follow_surface(actor,facing,_track):return true
     var measured:=terrain.plan(actor,self,anim,facing)
     if measured!=TerrainFlip.PASS:return measured==TerrainFlip.SOLVED
     var axis:=facing*_along
@@ -210,19 +285,28 @@ func exit_velocity() -> Vector3:
         # A moving landing vanished after planning. Sample the last
         # airborne frames, before the recorded standing recovery.
         var v:=(_track[_last]-_track[_last-3])*(HZ/3.)
-        v.y=minf(v.y,-GRAVITY*(touch-push)*.5)
+        var span:=touch-push
+        if matched():
+            v*=span/_turn_time
+            span=_turn_time
+        v.y=minf(v.y,-GRAVITY*span*.5)
         return v
     var v:=(_land-_launch)/seconds
     v.y=_speed-GRAVITY*seconds
     return v
+
+func plant_duration() -> float:
+    if stationary and side_lead>0 and entry==0.:return maxi(12,side_lead+1)/HZ
+    return push-entry
 
 func advance(at: float,dt: float) -> float:
     # Consume fractional ticks at both boundaries, including at 30 Hz.
     var duration:=seconds if drop>0. or open_end else _turn_time
     if duration<=0.:return at+dt
     if at<push:
-        var step:=minf(push-at,dt)
-        at+=step
+        var speed:=(push-entry)/plant_duration()
+        var step:=minf((push-at)/speed,dt)
+        at=minf(push,at+step*speed)
         dt-=step
     if dt>0. and at<touch:
         var rate:=(touch-push)/duration
@@ -247,12 +331,32 @@ func sample(at: float) -> Vector3:
     point.y=_launch.y+_speed*t-.5*GRAVITY*t*t
     return point
 
+func side_height(u:float,rise:float) -> float:
+    return MotionPath.sample(_reference,u).y-_reference[0].y+rise*smoothstep(0.,1.,u)
+
+# Close to a ledge, lift from the current support before leaning across
+# the edge. No shove backwards. Ease into lateral travel after the rise.
+func vertical_start(path:PackedVector3Array,rise:float) -> void:
+    var length:=_last-_first
+    var wait:=0.
+    while wait<.31 and side_height(wait,rise)<rise+.035:wait+=1./length
+    for i in _last:
+        var u:=maxf(0.,(i-_first)/float(length))
+        var t:=maxf(0.,(u-wait)/(1.-wait))
+        path[i]=_along*path[_last].dot(_along)*t*t*(2.-t)+Vector3.UP*side_height(u,rise)
+
+func adapted_side() -> bool:
+    return not grounded and absf(_along.x)>.999 and (terrain.active or side_drop() or wall_lead>0.)
+
+func side_rise() -> bool:
+    return matched() and terrain.step_up
+
 func side_drop() -> bool:
     return matched() and drop>=MIN_DROP
 
 func _crown_clear(actor:CharacterBody3D,facing:Basis) -> bool:
     var path:=_track
-    if side_drop():
+    if side_drop() or (absf(_along.x)>.999 and entry>0.):
         path=PackedVector3Array()
         for i in _track.size():path.append(sample(maxf(entry,i/HZ)))
     var frame:int=actor.perception.crown_obstruction(facing,path)
@@ -272,10 +376,10 @@ func sweep(box: AABB,interval: int) -> AABB:
         var delta:=sample(i/HZ)-_baked[i]
         var moved:=AABB(box.position+delta,box.size)
         bounds=bounds.merge(moved) if bounds.has_volume() else moved
-    return bounds if terrain.active else above_floor(bounds)
+    return bounds if terrain.active else above_floor(bounds,-drop)
 
-func above_floor(bounds:AABB) -> AABB:
-    var floor_y:=-drop+.028
+func above_floor(bounds:AABB,base:float) -> AABB:
+    var floor_y:=base+.028
     if bounds.position.y<floor_y:
         bounds.size.y-=floor_y-bounds.position.y
         bounds.position.y=floor_y

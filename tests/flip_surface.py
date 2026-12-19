@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_surface import Imported, DIRECTORY
-from office_surface import HIGH, LOW, BAR, WALL, RAMP_STAIRS, STEPS, SIZES, sample_support, support_result, visible_surface
+from office_surface import HIGH, LOW, BAR, WALL, RAMP_STAIRS, STEPS, SIZES, box_gap, sample_support, support_result, visible_surface
 
 
 def cases(cm):
@@ -104,7 +104,7 @@ def evaluate_air(model, name):
     return dict(profile=model.id, station=name, frames=len(frames), minimum=worst, turn=change)
 
 
-EDGE_TYPES = ('lower', 'arm', 'left', 'corner', 'off', 'gap', 'rise')
+EDGE_TYPES = ('lower', 'arm', 'left', 'corner', 'off', 'gap', 'rise38', 'rise42', 'rise50', 'rise54', 'rise')
 
 
 def wrist_exit(model, info, frames, route):
@@ -135,17 +135,39 @@ def evaluate_edge(model, name):
     label = (model.id, name)
     assert info['name'] == 'court_'+name and (size == 0 or abs(info['height']*100-size) < .01), label
     assert info['hz'] == 120 and info['frames'] == len(frames) == 270, label
-    turn = 'ref_044' if route in ('lower', 'arm', 'left', 'rise') else 'ref_043'
+    turn = 'ref_044' if route.startswith('rise') or route in ('lower', 'arm', 'left') else 'ref_043'
     assert any(clip.startswith(turn) for _, clip in info['events']), (label, info['events'])
     if route in ('lower', 'arm', 'left'):
         solids = RAMP_STAIRS
-    elif route == 'rise':
+    elif route.startswith('rise'):
         solids = STEPS + [WALL]
     else:
         solids = HIGH + LOW
     wrist = wrist_exit(model, info, frames, route)
     worst, change = visible_surface(model, info, frames, solids, knees=True, primary=True)
     return dict(profile=model.id, station=name, frames=len(frames), minimum=worst, turn=change, wrist=wrist)
+
+
+def evaluate_wall(model, cm, direction):
+    name = f'along{cm}_{direction}'
+    info, frames = model.capture('court_'+name)
+    clip = 'ref_044' if direction == 2 else 'ref_043'
+    assert info['hz'] == 120 and info['frames'] == len(frames) == 240, (model.id, name)
+    assert info['name'] == 'court_'+name and any(c.startswith(clip) for c in info['clips']), name
+    assert not cm or abs(info['height']*100-cm) < .01, name
+    # Report wall clearance independently of a planted toe.
+    batches = []
+
+    def wall(xyz):
+        gap = box_gap(xyz, *WALL)
+        batches.append((float(xyz[:, :, 1].min()), float(gap.min())))
+        return gap
+
+    minimum, turn = visible_surface(model, info, frames, [], surface=wall, knees=True, primary=True)
+    floor_mm, wall_mm = (round(min(axis)*1000., 2) for axis in zip(*batches))
+    assert min(floor_mm, wall_mm) == minimum[0] and wall_mm > 0., (model.id, name, floor_mm, wall_mm)
+    return dict(profile=model.id, station=name, frames=len(frames), minimum=minimum, turn=turn,
+                floor_mm=floor_mm, wall_mm=wall_mm)
 
 
 def evaluate_side(model, cm, mode, clip):
@@ -155,12 +177,30 @@ def evaluate_side(model, cm, mode, clip):
     assert clip in info['clips'] and info['name'] == 'court_'+name, (name, info['events'])
     assert not cm or abs(info['height']*100-cm) < .01, name
     boxes = RAMP_STAIRS if mode == 'drop' else []
-    minimum, turn = visible_surface(model, info, frames, boxes, knees=True, primary=True)
-    return dict(profile=model.id, station=name, frames=len(frames), minimum=minimum, turn=turn)
+    # Track the same skin vertices while they are near the ground in two
+    # successive frames. The ankle itself must be free to roll over the toes.
+    leg = 'l' if clip == 'ref_058' else 'r'
+    sole = (model.parts == 'Mannequin') & np.isin(model.joint, ['foot_'+leg, 'ball_'+leg, 'ball_leaf_'+leg])
+    samples = []
+
+    def push_foot(index, pose):
+        if index < 24:
+            samples.append(pose[sole])
+
+    minimum, turn = visible_surface(model, info, frames, boxes, sample=push_foot, knees=True, primary=True)
+    floor = .84 if mode == 'drop' else 0.
+    near = np.array(samples)[:, :, 1] < floor+.014
+    steps = [np.median((b-a)[mask][:, [0, 2]], axis=0) for a, b, mask in
+             zip(samples, samples[1:], near[1:] & near[:-1]) if mask.any()]
+    slide = round(float(np.linalg.norm(steps, axis=1).sum())*1000, 2) if steps else 0.
+    assert len(steps) >= 3 and slide < (250 if mode == 'run' else 90), (model.id, name, len(steps), slide)
+    return dict(profile=model.id, station=name, frames=len(frames), minimum=minimum, turn=turn,
+                contact_pairs=len(steps), push_slide_mm=slide)
 
 
 def main():
     flights_only='flights' in sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else False
+    walls=[]
     sides=[]
     rows=[]
     linked=[]
@@ -168,6 +208,7 @@ def main():
     for key in ('dragonkin','woman','man'):
         model=Imported(key)
         for cm in (0, *SIZES):
+            walls.extend(evaluate_wall(model,cm,i) for i in range(4))
             sides.extend(evaluate_side(model,cm,mode,clip)
                          for mode in ('stand','run','drop') for clip in ('ref_058','ref_059'))
             if flights_only: continue
@@ -188,9 +229,11 @@ def main():
         (DIRECTORY/'edge_skin.json').write_text(json.dumps(edge_rows,indent=2)+'\n',encoding='utf8')
     (DIRECTORY/'air_skin.json').write_text(json.dumps(linked,indent=2)+'\n',encoding='utf8')
     (DIRECTORY/'side_skin.json').write_text(json.dumps(sides,indent=2)+'\n',encoding='utf8')
-    bad=[r for r in rows+linked+edge_rows+sides if r['minimum'][0]<-3. or r['turn'][0]>50.]
+    (DIRECTORY/'wall_turn_skin.json').write_text(json.dumps(walls,indent=2)+'\n',encoding='utf8')
+    bad=[r for r in rows+linked+edge_rows+sides+walls if r['minimum'][0]<-3. or r['turn'][0]>50.]
     if bad:
         raise AssertionError(f'Flip penetration or discontinuity, mm / deg per 120 Hz tick: {bad}')
+    print('WALL_TURN_SKIN_OK',len(walls),'routes',sum(r['frames'] for r in walls),'frames',flush=True)
     print('SIDE_SKIN_OK',len(sides),'routes',sum(r['frames'] for r in sides),'frames',flush=True)
     print('AIR_SKIN_OK',len(linked),'routes',sum(r['frames'] for r in linked),'frames',flush=True)
     if flights_only:return

@@ -47,6 +47,18 @@ func test(from:Transform3D,travel:Vector3,hit:KinematicCollision3D=null,limit:=1
     sweep_count+=1
     return _body.test_move(from,travel,hit,_body.safe_margin,false,limit)
 
+# A reversal may have a last braking step towards the wall. Measure
+# solid side faces with the real capsule. Sweep up along the steepest
+# walkable grade so the hillside itself cannot consume that step.
+func brake_room(direction:Vector3,span:float) -> float:
+    var from:=_body.global_transform
+    from.origin.y+=.02
+    var hit:=KinematicCollision3D.new()
+    var sweep:=direction+Vector3.UP*tan(_body.floor_max_angle)
+    if not test(from,sweep*span,hit):return span
+    if absf(hit.get_normal().y)>.025 or not _body.GroundPatch.safe_surface(hit.get_collider()):return span
+    return clampf(hit.get_travel().dot(direction)-.04*_body.fit.ratio,0.,span)
+
 # With a long diagonal sweep a capsule can skip a flat contact by a tick.
 # Confirm that the feet cross the same static plane under BOTH ends.
 # Leave slopes, lips, moving platforms and open air to the regular sweep.
@@ -58,6 +70,29 @@ func level_crossing(at:Vector3,step:Vector3) -> float:
     if start.is_empty() or start.rid!=end.rid or start.shape!=end.shape:return -INF
     if absf(start.position.y-end.position.y)>.001:return -INF
     return end.position.y
+
+# A box can end beside a hand, or turn a corner at the next step.
+# Only keep real, upright, finite side faces of the nearby solids.
+func upright_panels(base:Vector3,range_m:float) -> Array[Dictionary]:
+    var faces:Array[Dictionary]=[]
+    for panel in _body._panels:
+        if not is_instance_valid(panel) or not _body.GroundPatch.safe_surface(panel):continue
+        var box:AABB=_body._panels[panel]
+        if box.end.y<base.y-.10 or not box.grow(range_m).has_point(base):continue
+        for part in panel.get_children():
+            if not part is CollisionShape3D or part.disabled or not part.shape is BoxShape3D:continue
+            var axes:Basis=part.global_basis.orthonormalized()
+            if axes.y.dot(Vector3.UP)<.99999:continue
+            var half:Vector3=part.shape.size*part.global_basis.get_scale().abs()*.5
+            var local:Vector3=axes.transposed()*(base-part.global_position)
+            if local.y>half.y+.1 or local.y+_body.fit.height*1.3 < -half.y:continue
+            var d:=local.abs()-half
+            var i:=0 if d.x>d.z else 2
+            if d[i]<.005 or d[i]>range_m:continue
+            var n:Vector3=axes[i]*signf(local[i])
+            var top:Vector3=part.global_position+n*half[i]+Vector3.UP*half.y
+            faces.append({"collider":panel,"normal":n,"top":top,"span":half[2-i],"depth":half.y*2.})
+    return faces
 
 func headroom(height:float) -> bool:
     var hit:=KinematicCollision3D.new()
@@ -134,7 +169,7 @@ func rim_distance(dir:Vector3,reach:float,step_down:float) -> float:
         else:hi=mid
     return lo
 
-func open_lane(dir:Vector3,reach:float) -> bool:
+func open_lane(dir:Vector3,reach:float,half_width:float) -> bool:
     # Coarse test only. Exact motion and current collisions remain active.
     var at:=_body.global_position
     var first:=ground(at,.075,.09)
@@ -143,7 +178,7 @@ func open_lane(dir:Vector3,reach:float) -> bool:
     if last.is_empty() or last.normal.y<.9999 or absf(last.position.y-first.position.y)>.012:return false
     var back:float=.97*_body.fit.ratio
     var front:=reach+.55
-    var dimensions:=Vector3(_body._capsule.radius*2.+.05,1.7*_body.fit.ratio,front+back)
+    var dimensions:=Vector3(half_width*2.+.05,1.7*_body.fit.ratio,front+back)
     at+=dir*((front-back)*.5)+Vector3.UP*(dimensions.y*.5+.026)
     return box_clear(Transform3D(Basis.looking_at(dir),at),dimensions)
 

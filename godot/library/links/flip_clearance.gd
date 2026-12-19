@@ -46,6 +46,10 @@ func inspect(a:CharacterBody3D,dir:Vector3,backward_flip:bool,ceiling:float,plan
     for offset in [0.,-.86,.86]:
         var src:Vector3=a.position+Vector3.UP*.085*scale+side*radius*float(offset)
         var hit:Dictionary=TERRAIN.joined_face(a,a.perception.ray(src,src+dir*search))
+        if not hit.is_empty() and hit.normal.y>=cos(a.floor_max_angle):
+            # A rising slope can hide the lower part of a tall wall.
+            var upper:=src+Vector3.UP*.65*scale
+            hit=TERRAIN.joined_face(a,a.perception.ray(upper,upper+dir*search))
         if hit.is_empty():hit=TERRAIN.open_rim(a,src,dir,search,floor_y)
         if hit.is_empty() or absf(hit.normal.y)>.14:continue
         if found and hit.collider!=found:continue
@@ -102,6 +106,20 @@ func inspect(a:CharacterBody3D,dir:Vector3,backward_flip:bool,ceiling:float,plan
     peak=maxf(peak,rise+(.28 if backward else .19)*scale)
     active=true
     return true
+
+# A wide arm swing can reach a high side face beyond the capsule rays.
+# Return a candidate only. Never exempt it from the full-body sweep.
+func side_wall(a:CharacterBody3D,dir:Vector3,distance:float,width:float) -> Dictionary:
+    if too_high:return contact
+    var src:=a.global_position+dir*distance+Vector3.UP*.085*scale
+    var side:=dir.cross(Vector3.UP)*width
+    for offset:Vector3 in [side,-side]:
+        var hit:Dictionary=a.perception.ray(src,src+offset)
+        if hit.is_empty() or hit.normal.dot(dir)>=0. or absf(hit.normal.y)>.025:continue
+        # A lower rim beside a clear lane already has hand / knee fitting.
+        # Only a full-height side wall requires turning the entire body.
+        if TERRAIN.face_top(a,hit,a.global_position.y)-a.global_position.y>=a.fit.height:return hit
+    return {}
 
 # Monotone cubic segments keep velocity continuous at the two edges.
 # With adequate runway all three segments reduce to constant air speed.

@@ -88,6 +88,10 @@ func _start(actor, name: StringName, target: StringName) -> void:
     # braking take should pick up the actual shoulder and wrist pose.
     if actor.choices.chained and name.begins_with("walk_stop") and actor.choices.original(actor._anim.current_animation)==&"jump_land":
         actor._bridge.capture(actor._anim,.105,false)
+    if name==&"walk_start" and actor.choices.quick:
+        # The animation player knows the idle take, but not the stance
+        # correction left on top of it. Carry the actual load into step one.
+        actor._bridge.capture(actor._anim,.115,false,true)
     var rate:=anim.length/_duration
     if entry>0.:
         rate*=1.-entry/actor._anim.get_animation(&"ref_012").length

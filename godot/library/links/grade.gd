@@ -2,10 +2,15 @@ extends RefCounted
 ## Adapted from REF02 0809743, library/links/grade.gd.
 # A slope is a continuous support surface. Trace the capsule bottom during
 # the push-off, then join the two support heights with a ballistic arc.
-const MIN_UP:=.91
+# A single small triangle on rough, otherwise continuous ground can
+# be steeper than the average path. Still reject gaps, unsafe bodies,
+# unwalkable slopes and abrupt changes between consecutive probes.
+const MIN_UP:=.8660254 # cos(30 degrees)
 var active:=false
 var heights:=PackedFloat32Array()
 var span:=0.
+var _brake:=0.
+var _rear:=0
 var takeoff:=0.
 var rise:=0.
 var origin:=Vector3.ZERO
@@ -41,16 +46,17 @@ func clear():
     contacts.clear()
 
 static func _level(a:CharacterBody3D,p:Vector3,range_y:float) -> Dictionary:
-    var hit:Dictionary=a.perception.ray(p+Vector3.UP*range_y,p-Vector3.UP*range_y)
-    if hit.is_empty() or hit.normal.y<MIN_UP or not hit.collider is StaticBody3D:return {}
-    if hit.collider.is_in_group("no_traversal"):return {}
+    # If the probe starts inside a wall, the hillside behind the solid
+    # is not a support. An inside hit has no upward-facing normal.
+    var hit:Dictionary=a.perception.ray(p+Vector3.UP*range_y,p-Vector3.UP*range_y,true)
+    if hit.is_empty() or hit.normal.y<maxf(MIN_UP,cos(a.floor_max_angle)) or not a.GroundPatch.safe_surface(hit.collider):return {}
     return hit
 
 static func _seat(hit:Dictionary,radius:float) -> float:
     # On a grade a vertical capsule touches the plane uphill of its axis.
     return hit.position.y+radius*(1./hit.normal.y-1.)+.0006
 
-func measure(a:CharacterBody3D,dir:Vector3,distance:float,push:float) -> bool:
+func measure(a:CharacterBody3D,dir:Vector3,distance:float,push:float,brake:=0.) -> bool:
     clear()
     if distance<=.01:return false
     origin=a.position
@@ -59,23 +65,32 @@ func measure(a:CharacterBody3D,dir:Vector3,distance:float,push:float) -> bool:
     if first.is_empty():return false
     _remember(first)
     var radius:float=a._capsule.radius
+    # A moving actor can brake in the direction opposite to a backflip.
+    # Sample both legs of that path. Clamping signed travel to zero lets
+    # the capsule climb the slope twice, causing a false fall at touchdown.
+    _brake=maxf(brake,0.)
+    _rear=ceili(_brake/.115) if _brake>.002 else 0
     var steps:=maxi(4,ceili(span/.115))
-    var dx:=span/steps
     var found:bool=first.normal.y<.9999
     var previous:Dictionary=first
-    heights.resize(steps+1)
-    heights[0]=0.
-    for i in range(1,steps+1):
-        var at:=origin+dir*(dx*i)
-        at.y=previous.position.y
-        var hit:=_level(a,at,.105)
-        if hit.is_empty():return false
-        var slope:float=maxf(absf(dir.dot(previous.normal))/previous.normal.y,absf(dir.dot(hit.normal))/hit.normal.y)
-        if absf(hit.position.y-at.y)>slope*dx+.014:return false
-        if hit.normal.y<.9999:found=true
-        heights[i]=_seat(hit,radius)-origin.y
-        _remember(hit)
-        previous=hit
+    heights.resize(_rear+steps+1)
+    heights[_rear]=0.
+    for sign_dir:int in [-1,1]:
+        var count:=steps if sign_dir>0 else _rear
+        if not count:continue
+        previous=first
+        var dx:float=(span if sign_dir>0 else _brake)/count
+        for i in range(1,count+1):
+            var at:=origin+dir*(dx*i*sign_dir)
+            at.y=previous.position.y
+            var hit:=_level(a,at,.105)
+            if hit.is_empty():return false
+            var slope:float=maxf(absf(dir.dot(previous.normal))/previous.normal.y,absf(dir.dot(hit.normal))/hit.normal.y)
+            if absf(hit.position.y-at.y)>slope*dx+.014:return false
+            if hit.normal.y<.9999:found=true
+            heights[_rear+sign_dir*i]=_seat(hit,radius)-origin.y
+            _remember(hit)
+            previous=hit
     var side:=dir.cross(Vector3.UP)
     if not found:
         # The heel can remain on a ramp when the capsule has just stepped
@@ -103,6 +118,7 @@ func measure(a:CharacterBody3D,dir:Vector3,distance:float,push:float) -> bool:
     return true
 
 func sample(walked:float) -> float:
-    var pos:=clampf(walked/span,0.,1.)*float(heights.size()-1)
+    var pos:=_rear+clampf(walked/span,0.,1.)*float(heights.size()-1-_rear)
+    if _rear and walked<0.:pos=_rear*clampf(1.+walked/_brake,0.,1.)
     var i:=mini(floori(pos),heights.size()-2)
     return lerpf(heights[i],heights[i+1],pos-float(i))

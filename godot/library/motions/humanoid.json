@@ -3044,7 +3044,7 @@
       ]
     ],
     "code": "A076",
-    "command": "普通朝向下按 X",
+    "command": "普通朝向下按 D + X",
     "aliases": [],
     "preferred": true,
     "reference_only": false,
@@ -3076,7 +3076,7 @@
       ]
     ],
     "code": "A077",
-    "command": "冲刺时按 X",
+    "command": "冲刺时按 D + X",
     "aliases": [],
     "preferred": true,
     "reference_only": false,
@@ -3245,7 +3245,7 @@
     },
     "play_rate": 1.090909,
     "code": "R059",
-    "command": "F4 侧空翻选公司腾空，X",
+    "command": "F4 侧空翻选公司腾空，D + X",
     "aliases": [
       "059"
     ],

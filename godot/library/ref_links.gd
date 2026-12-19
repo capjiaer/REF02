@@ -128,6 +128,8 @@ func take(a,move:StringName,running:bool) -> StringName:
 func plan(a,move:StringName,flight) -> void:
     stride.clear()
     if move in [&"ref_058",&"ref_059"]:
+        # Keep the final 9/11 samples of the 60 Hz lead-in when moving/standing.
+        if a.choices.quick:flight.side_lead=9 if a._ground_speed()>.6 else 11
         var back:StringName=Choices.BACK[0]
         if a._anim.has_animation(back):
             flight.match_turn(a._anim.get_animation(back),a.choices.cells.turn_span(back))
@@ -160,13 +162,22 @@ func plan(a,move:StringName,flight) -> void:
     stride.active=true
     flight.stride=stride
 
+func entry_blend(a) -> float:
+    return float(opening.get("blend",.135)) if a.choices.chained else _blend
+
 func begin(a,move:StringName) -> void:
     _queued=0
     plant.clear()
+    if a._flight and a._flight.side_lead:
+        # Hold the recorded push foot through the shorter transition.
+        # A brief release beyond push-off avoids snapping the knee back.
+        var dir:Vector3=Vector3.UP.cross(a._facing)*a._flight._along.x
+        var span:float=a._flight.plant_duration()/a._action_rate
+        plant.start(a,0 if move==&"ref_058" else 1,false,dir,span+.05)
     _active=a.choices.chained
     if not _active:return
     if move not in Choices.FRONT+Choices.BACK:stride.clear()
-    _blend=float(opening.get("blend",.135))
+    _blend=entry_blend(a)
     last_entry=opening.duplicate()
     last_entry.clip=String(move)
     last_exit={}

@@ -35,7 +35,7 @@ func trial(kind:String,version:String,links:String,pace:String,run:String,left:b
     start(1,"%s/%s/%s/%s/%s/left=%s/off=%s"%[kind,version,links,pace,run,left,blocked],false)
     var sprint:=pace=="run"
     var z:=0 if pace=="stand" else -1
-    var x:=-1 if kind=="sideflip" and left else 0
+    var x:=(-1 if left else 1) if kind=="sideflip" else 0
     hold(.17)
     if z:
         # The local right flip travels 5.2 m. Run past the low tunnel's
@@ -67,6 +67,8 @@ func trial(kind:String,version:String,links:String,pace:String,run:String,left:b
         if segment.get("action","")==kind:
             if not seen_now.has(clip):
                 expect(not blocked and source_ok(kind,version,clip,pace),"片段不符 "+clip)
+                if kind=="sideflip":
+                    expect((clip==&"ref_058" or clip.ends_with("_left"))==left,"侧翻片段方向不符 "+clip)
                 seen_now[clip]=true
                 if not blocked:observed[clip]=true
             if segment.cell==spec.middle:played=true

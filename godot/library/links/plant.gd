@@ -22,6 +22,7 @@ var _axis:=Vector3.ZERO
 var _fresh:=false
 
 func clear() -> void:
+    _takeoff_from=Vector2.INF
     _side=-1
     _clock=0.
 
@@ -80,6 +81,47 @@ func start(a,side:int,landing:bool,direction:Vector3,seconds:float) -> void:
         reach=touch
     _span=clampf(reach+(.36 if landing else .39)*scale,.17*scale,.75*scale)
 
+# A rotation blend can lift both feet, even when the outgoing stance
+# and incoming push are each firmly grounded. Read the incoming soles
+# before applying the bridge, preserving the actual airborne run stride.
+var _takeoff_from:=Vector2.INF
+var support_limit:=INF
+
+func begin_load(a) -> void:
+    var b=a._sole
+    b.lowest(false,Vector3.UP,true)
+    _takeoff_from=b.per_foot.max(Vector2.ZERO)
+
+func takeoff_limit(a,dt:float) -> Vector2:
+    support_limit=INF
+    if not _takeoff_from.is_finite():return Vector2.INF
+    var flight=a._flight
+    if not flight or not a._bridge.busy() or a._elapsed>flight.push:
+        _takeoff_from=Vector2.INF
+        return Vector2.INF
+    var b=a._sole
+    b.lowest(false,Vector3.UP,true)
+    var end:float=minf(a._bridge._length,.095)
+    var weight:=smoothstep(0.,end,a._bridge._time+dt)
+    var to:Vector2=b.per_foot.max(Vector2.ZERO)
+    # A high downhill foot can be the incoming stance foot. Interpolating
+    # each height independently can leave both feet up during the handoff.
+    # Keep one load-bearing foot only if both source poses have one.
+    var prior:=minf(_takeoff_from.x,_takeoff_from.y)
+    var next:=minf(to.x,to.y)
+    if maxf(prior,next)<.018:
+        support_limit=maxf(.004,lerpf(prior,next,weight)*a.fit.ratio)
+    var goal:Vector2=_takeoff_from.lerp(to,weight)
+    return goal.max(Vector2.ONE*.004)*a.fit.ratio
+
+func keep_load(a,goal:Vector2,plane:float,dt:float) -> void:
+    if not is_finite(plane) or absf(plane)>.14*a.fit.ratio:return
+    var b=a._sole
+    b.lowest(false,Vector3.UP,true)
+    var raised:Vector2=b.per_foot*a.fit.ratio-Vector2.ONE*plane-goal
+    if maxf(raised.x,raised.y)<.002:return
+    offset_feet(a,raised.clamp(Vector2.ZERO,Vector2.ONE*.29*a.fit.ratio),Vector3.DOWN,dt)
+
 func protect(a,plane:float,dt:float,launching:=false) -> void:
     # A crossfade can drive a swinging foot through the ground. Protect
     # only the loaded portion. Once airborne the donor knee is free.
@@ -110,14 +152,15 @@ func offset_feet(a,shift:Vector2,direction:Vector3,dt:float) -> void:
 
 func apply(a,plane:float,dt:float) -> void:
     if _side<0:return
-    if not is_instance_valid(_rig) or _rig!=a._anim.get_parent() or not is_finite(plane) or absf(plane)>.025:
+    var lateral:bool=a._flight!=null and a._flight.side_lead>0
+    if not is_instance_valid(_rig) or _rig!=a._anim.get_parent() or not is_finite(plane) or (not lateral and absf(plane)>.025):
         clear()
         return
     if _land and (a._action!=&"" or not a.is_on_floor() or a._pose!=a.HEIGHT or a._takeoff>0. or a.surfaces.active):
         clear()
         return
     var dist:float=(a.global_position-_start).length()
-    var t:=maxf(dist/_span,_clock/_limit)
+    var t:=_clock/_limit if lateral else maxf(dist/_span,_clock/_limit)
     if t>=1.:
         clear()
         return
@@ -131,6 +174,16 @@ func apply(a,plane:float,dt:float) -> void:
     var offset:=_rig.to_local(_anchor)-toe
     offset.y=0.
     if _fresh:
+        # A running cut-in can start with the push foot still in the air.
+        # Follow that foot until it touches down, then hold its world anchor.
+        if lateral:
+            if a._elapsed>a._flight.push:
+                clear()
+                return
+            a._sole.lowest(false,Vector3.UP,true)
+            if a._sole.per_foot[_side]>.025:
+                _anchor=_rig.to_global(toe)
+                return
         # A skipped gait key can leave the previous sample on the swing leg.
         if offset.length()>.16:
             _anchor=_rig.to_global(toe)
@@ -144,11 +197,12 @@ func apply(a,plane:float,dt:float) -> void:
             return
     # Use the fitted sole samples instead of a fixed ankle pivot height.
     var gap:float=a._sole.lowest(false)-(plane+.002)/a.fit.ratio
-    offset.y=clampf(-gap,-.105,.075)
+    # On a side launch release the foot as it rises with the capture.
+    offset.y=clampf(-gap,0. if lateral else -.105,.075)
     # Fade the target itself. The engine emits modification_processed
     # before applying influence, so fading only the modifier would snap.
-    offset=offset.limit_length(.26)*weight
-    _solve(c,thigh,knee,foot,offset,weight,dt)
+    offset=offset.limit_length(.38 if lateral else .26)*weight
+    _solve(c,thigh,knee,foot,offset,weight,dt,lateral)
 
 func _solve(c:Array,thigh:Transform3D,knee:Transform3D,foot:Transform3D,offset:Vector3,weight:float,dt:float,tread:=false) -> void:
     for j in 3:_solver.set_bone_rest(j,_rig.get_bone_rest(c[j]))
@@ -175,7 +229,11 @@ func _solve(c:Array,thigh:Transform3D,knee:Transform3D,foot:Transform3D,offset:V
         # On the ground a straight leg can lose its pole. In mid-flip the
         # knee must keep the bend plane of the rotating take instead.
         if absf(offset.y)>.00001 or bend.length_squared()<.0000001:
-            var forward:=Vector3.BACK.slide(axis).normalized()
+            # The clip can be facing backwards relative to its model
+            # during a twist or a turn finish. Take the bend direction
+            # from the animated thigh, including the donor's bone roll.
+            var swing:=thigh.basis*_rig.get_bone_global_rest(c[0]).basis.inverse()
+            var forward:Vector3=(swing*Vector3.BACK).slide(axis).normalized()
             bend+=forward*maxf(.0,.025-bend.dot(forward))
         _pole.position=thigh.origin+Quaternion(axis,aim)*bend.normalized()*.42
     _solver.set_bone_pose(0,thigh)

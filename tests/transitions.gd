@@ -344,6 +344,7 @@ func _clearance() -> void:
             _check(not actor.surfaces.active and actor.is_on_floor() and absf(actor.position.y-1.85)<.02,"抓住台沿后 F 未上墙")
         else:
             _check(actor._action==&"" and actor._blocked>0.0 and actor.hint.contains("F"),"靠墙发起动作没有给出空间提示")
+            _check(not actor._obstruction.is_empty() and actor.hint.contains(actor._obstruction),"墙面提示丢失实际受阻原因")
             _go(.15,0)
             _check(actor.position.distance_to(from)<.003,"被阻拦后产生了位移")
             _step(KEY_F)

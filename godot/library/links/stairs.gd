@@ -111,6 +111,11 @@ func fit_feet(a:CharacterBody3D,dt:float) -> void:
         # The sloping side of the capsule can lose floor contact while
         # a trailing foot is still on a raised edge.
         if not panel.is_in_group(&"office_tread") and (rise>.22*scale or not a.GroundPatch.safe_surface(panel)):continue
+        if a._air_time>0. and not a.air_link.armed and rise>=0.:
+            # Keep the trailing sole above the side clearance during a
+            # walk-off. Otherwise 3 mm of sole clearance can cause the
+            # 16 mm lateral guard to eject the entire pose sideways.
+            box.position.y+=.018*scale
         correction=correction.max(a._sole.step_lift(box,lead))
     a.ref_links.plant.clear_tread(a,correction,dt)
 

@@ -14,6 +14,7 @@ const PRONE_STEPS := [&"crawl",&"crawl_back"]+CRAWLS
 const PRONE_LOOPS := PRONE_STEPS+[&"ref_027"]
 const SUPPORT_JOINTS := [&"upperarm_l",&"upperarm_r",&"lowerarm_l",&"lowerarm_r",&"hand_l",&"hand_r",
     &"thigh_l",&"thigh_r",&"calf_l",&"calf_r"]
+const STEP_JOINTS := [&"thigh_l",&"thigh_r",&"calf_l",&"calf_r",&"foot_l",&"foot_r"]
 const PHASES:=36
 const LEVEL_TIME := .32
 const SPINE := [&"spine_01",&"spine_02",&"spine_03",&"neck_01",&"head"]
@@ -43,12 +44,12 @@ func target_speed(player: AnimationPlayer,clip: StringName) -> float:
 
 # Choose the nearest point in the incoming cycle without seeking the live
 # player. Contact order differs between signed crawl directions and banks.
-static func prone_phase(player:AnimationPlayer,clip:StringName) -> float:
+static func support_phase(player:AnimationPlayer,clip:StringName,legs_only:=false) -> float:
     var rig:=player.get_parent() as Skeleton3D
     var motion:=player.get_animation(clip)
     var tracks:=PackedInt32Array()
     var pose:Array[Quaternion]=[]
-    for key in SUPPORT_JOINTS:
+    for key in (STEP_JOINTS if legs_only else SUPPORT_JOINTS):
         var bone:=rig.find_bone(key)
         var track:=motion.find_track(NodePath(".:"+str(key)),Animation.TYPE_ROTATION_3D)
         if bone>=0 and track>=0 and motion.track_get_key_count(track)>0:

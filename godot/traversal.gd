@@ -178,6 +178,22 @@ func _step_margin(panel:Node3D,reach:float,dt:float,feet:float,vertical:float,hi
         return minf(reach,sqrt(h*(2.*radius-h))+.012)
     return reach
 
+func _overlaps_side(box:AABB,p:Vector3) -> bool:
+    var foot:=p.y
+    if _actor.air_link.armed or _actor.air_link.active:foot=minf(foot,_actor._jump_floor)
+    return box.end.y>=foot+.24 and box.position.y<p.y+_actor.fit.standing(_actor.HEIGHT)
+
+# A probe can hit either face beyond the end of a finite panel. If the
+# centre projects past both faces, _slide already resolves the real corner
+# with its radial normal. Do not also project onto those infinite planes.
+func _outside_corner(hit:Dictionary,p:Vector3) -> bool:
+    if _actor._pose!=_actor.HEIGHT or not _actor._panels.has(hit.collider):return false
+    var box:AABB=_actor._panels[hit.collider]
+    if (p.x>=box.position.x and p.x<=box.end.x) or (p.z>=box.position.z and p.z<=box.end.z):return false
+    if not box.grow(.001).has_point(hit.position):return false
+    var n:Vector3=hit.normal
+    return maxf(absf(n.x),absf(n.z))>.9999 and _overlaps_side(box,p)
+
 func _approach(velocity: Vector3,dt: float,reach: float,crawling: bool,at:Vector3,vertical:float,preview:=false) -> Vector3:
     if reach<=0. or velocity.is_zero_approx():
         return velocity
@@ -199,6 +215,7 @@ func _approach(velocity: Vector3,dt: float,reach: float,crawling: bool,at:Vector
             var hit:=_cast(start,travel)
             if hit.is_empty():
                 continue
+            if _outside_corner(hit,at):continue
             var margin:=_step_margin(hit.collider,reach,dt,at.y,vertical,hit)
             if margin==0.:continue
             var normal: Vector3=hit.normal
@@ -220,15 +237,12 @@ func _slide(velocity:Vector3,dt:float,reach:float,p:Vector3,vertical:float,previ
     # Check the nearest point of each *actual* panel, retaining tangential
     # velocity. A raised foot still needs space above the launch support.
     if _actor._pose!=_actor.HEIGHT:return velocity
-    var floor_y:=p.y
-    if (_actor.air_link.armed or _actor.air_link.active):floor_y=minf(p.y,_actor._jump_floor)
     var span:=reach+velocity.length()*dt+velocity.length_squared()/(2.*BRAKE_ACCEL)
     var result:=velocity
-    var crown:float=p.y+_actor.fit.standing(_actor.HEIGHT)
     for panel in _actor._panels:
         var box:AABB=_actor._panels[panel]
-        if box.end.y<floor_y+.24 or box.position.y>=crown:continue
         if p.x<box.position.x-span or p.x>box.end.x+span or p.z<box.position.z-span or p.z>box.end.z+span:continue
+        if not _overlaps_side(box,p):continue
         var margin:=_step_margin(panel,reach,dt,p.y,vertical)
         if margin==0.:continue
         var nearest:=Vector3(clampf(p.x,box.position.x,box.end.x),p.y,clampf(p.z,box.position.z,box.end.z))
@@ -270,7 +284,9 @@ func guard(velocity: Vector3, dt: float, reach: float, crawling:=false) -> Vecto
 func can_play(animation: Animation, direction: Vector3,flight: FlipFlight=null,rebound:=false) -> bool:
     # A conservative primary-body envelope, sampled once per request.
     if not animation.has_meta("clearance"):return true
-    if flight and animation.has_meta("obstacle_profile") and not flight.terrain.hurdle.too_high:
+    if flight and not flight.terrain.glance_heading.is_zero_approx():
+        direction=flight.terrain.glance_heading
+    elif flight and animation.has_meta("obstacle_profile") and not flight.terrain.hurdle.too_high:
         var peak:=0.
         for p:Vector3 in flight._track:peak=maxf(peak,p.y)
         if _actor.perception.headroom(peak+.014):return true
@@ -289,9 +305,11 @@ func can_play(animation: Animation, direction: Vector3,flight: FlipFlight=null,r
     var volumes:=Envelope.volumes(animation,_actor.fit.ratio,flight)
     var parts:=Envelope.parts.bind(animation,_actor.fit.ratio,flight)
     var split:=Callable()
-    if flight and flight.side_drop() and animation.has_meta("clearance_frames"):
+    if flight and (flight.adapted_side() or flight.wall_lead>0.) and animation.has_meta("clearance_frames"):
         split=Envelope.timed_parts.bind(animation,_actor.fit.ratio,flight)
     var ok:bool=_actor.perception.path_clear(Transform3D(facing,origin),volumes,contacts,parts,split)
+    if not ok and flight and flight.grounded:
+        ok=flight.terrain.SideTerrain.fits_panels(_actor,flight,animation,facing)
     if not ok and flight:flight.terrain.cause=obstruction(animation)
     return ok
 

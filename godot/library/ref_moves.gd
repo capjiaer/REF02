@@ -3,7 +3,8 @@ extends RefCounted
 const Pick=preload("res://library/motion_choices.gd")
 const FLIPS := [&"ref_058",&"ref_059"]+Pick.FRONT+Pick.BACK
 const LOW := [&"ref_065",&"ref_slide",&"ref_045"]
-const GROUND := [&"ref_056",&"ref_057",&"ref_053",&"ref_054"]+LOW
+const DODGE := [&"ref_053",&"ref_054",&"step_left",&"step_right"]
+const GROUND := [&"ref_056",&"ref_057"]+DODGE+LOW
 const LABELS := {
     &"ref_056":"左侧手翻", &"ref_057":"右侧手翻", &"ref_058":"左侧腾空翻", &"ref_059":"右侧腾空翻",
     &"ref_065":"潜行翻滚", &"ref_slide":"滑铲", &"ref_055":"舞步"

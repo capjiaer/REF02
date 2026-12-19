@@ -209,11 +209,38 @@ func finite_faces():
     start(1,"restore",false)
     a.fit.apply(a,0.)
 
+# At a convex corner one or both offset rays may hit the box. The capsule
+# should lose precisely the inward component in both the plan and the motor.
+func round_corner():
+    start(1,"corner_slide",false)
+    var size:=Vector3(2.,3.,2.)
+    var centre:=Vector3(1.,BASE+1.5,-1.)
+    var panel:=shape(centre,size)
+    a._panels[panel]=AABB(centre-size*.5,size)
+    var reach:=.48
+    for angle in [20.,35.,45.,60.,70.]:
+        var normal:=Vector3.BACK.rotated(Vector3.UP,deg_to_rad(-angle))
+        var tangent:=Vector3.UP.cross(normal)
+        a.position=Vector3.UP*BASE+normal*reach
+        for lateral in [-1.5,-.35,0.,.35,1.5]:
+            var expected:Vector3=tangent*lateral
+            var request:=expected-normal*1.5
+            var before:bool=a._route.braking
+            var plan:Vector3=a._route.air_velocity(a.position,request,request,0.,dt,reach)
+            expect(a._route.braking==before,"预判修改了刹车状态")
+            var actual:Vector3=a._route.guard(request,dt,reach)
+            expect(plan.distance_to(actual)<.001 and actual.distance_to(expected)<.001,
+                "外角未保留沿墙分量 %s° %s"%[angle,lateral])
+    a._panels.erase(panel)
+    clear_shapes()
+    start(1,"restore",false)
+
 func real_course():
     a.choices.company()
     a.footwork.enabled=true
     compound_body()
     ray_volume()
+    round_corner()
     delayed_feedback()
     landing_edge()
     equivalent_surfaces()

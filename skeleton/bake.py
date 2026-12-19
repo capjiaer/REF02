@@ -112,7 +112,11 @@ def bake(body,path,verify=False):
         actions[name]['check_space']=('flip' in name or name.endswith('roll') or name in ('step_left','step_right')
                                      or group=='特技' or ref02.has_clearance(name))
         if actions[name]['check_space']:
-            clearance[name],detail_mm[name],local=surface.clearance(poses,per_frame=name in ('ref_058','ref_059'))
+            # Side flips and dodges may borrow early lateral travel to
+            # leave a wall. Keep exact limb bounds before applying root motion.
+            lateral = name in ('ref_053', 'ref_054', 'ref_058', 'ref_059', 'step_left', 'step_right',
+                               'sideflip', 'sideflip_left', 'run_sideflip', 'run_sideflip_left')
+            clearance[name],detail_mm[name],local=surface.clearance(poses,per_frame=lateral)
             if local:frame_mm[name]=local
         if hasattr(poses[0],'travel'):
             paths[name] = [[round(v,6) for v in p.travel] for p in poses]

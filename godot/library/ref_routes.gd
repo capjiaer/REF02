@@ -33,12 +33,13 @@ var _tread:=PackedVector3Array()
 var _cool:=0.
 var _release:Dictionary={}
 var _kicked:=false
-var _recaught:=false
+enum Catch { JUMP, FALL, REGRAB }
+var _arrival:=Catch.JUMP
 var _catch_time:=0.
 
 func clear() -> void:
     _release={}
-    _recaught=false
+    _arrival=Catch.JUMP
     _kicked=false
     active=false
     recovering=false
@@ -195,7 +196,7 @@ func regrip_input(a) -> void:
     if not requested:
         a.hint="F  重新抓墙"
         return
-    if air_grab(a,hit,true):
+    if air_grab(a,hit,Catch.REGRAB):
         _release={}
         recovering=false
         _cool=0.
@@ -206,26 +207,30 @@ func climb_state(a) -> String:
     if _kicked and recovering:return "蹬离"
     if not _release.is_empty() and (active or recovering):return "松手下落"
     if not active:return ""
-    if a._action==GRAB:return "重新抓墙" if _recaught else "抓墙"
+    if a._action==GRAB:
+        if _arrival==Catch.FALL:return "下落抓墙"
+        return "重新抓墙" if _arrival==Catch.REGRAB else "抓墙"
     if a._action==CLING:return "悬停"
     if a._action in CLIMB:return "攀爬"
     return ""
 
-func air_grab(a,hit:Dictionary,resume:=false) -> bool:
-    if (_cool>0. and not resume) or hit.collider not in a._panels or hit.normal.z<.995:return false
+func air_grab(a,hit:Dictionary,mode:=Catch.JUMP) -> bool:
+    var brake:=mode!=Catch.JUMP
+    if (_cool>0. and mode!=Catch.REGRAB) or hit.collider not in a._panels or hit.normal.z<.995:return false
     var target:AABB=a._panels[hit.collider]
-    var edge:=.69 if resume else .72
+    var edge:=.69 if brake else .72
     if absf(a.position.x-target.get_center().x)>target.size.x*.5-edge+.00001:return false
     var stand:float=a.position.z-target.end.z
-    var overhead:float=(1.49 if resume and a.office else 1.86)*a.body_scale
-    var near:float=.24*a.body_scale if resume else .24
-    var far:float=1.24*a.body_scale if resume else 1.24
+    var overhead:float=(1.49 if brake and a.office else 1.86)*a.body_scale
+    var near:float=.24*a.body_scale if brake else .24
+    var far:float=1.24*a.body_scale if brake else 1.24
     if stand<near or stand>far or a.position.y>target.end.y-overhead+.00001:return false
     var goal:Vector3=a.position
     goal.z=target.end.z+CLIMB_GAP*a.body_scale
     var lead:=clampf(goal.distance_to(a.position)/3.9,.0,.22)
     var support:={[hit.rid,hit.shape]:hit.collider}
-    if resume:
+    if brake:
+        if a.position.y<=target.position.y+.05:return false
         # Stop the release's fall over a short braking interval. Resuming
         # must never yield the nine centimetres of a fresh upward grab.
         var speed:float=maxf(0.,a._elapsed-.10)*a.GRAVITY if active else maxf(0.,-a.velocity.y)
@@ -242,12 +247,15 @@ func air_grab(a,hit:Dictionary,resume:=false) -> bool:
     _begin=a.position
     _airborne_grip=true
     _lead=lead
-    _recaught=resume
+    _arrival=mode
     _catch_time=0.
     _approach=0.
     a._links.cancel()
     a._route.clear()
-    var pair:Dictionary=a.ref_links.FLOW.REGRAB if resume else a.ref_links.pair(a._anim,&"Grab")
+    var pair:Dictionary=a.ref_links.FLOW.REGRAB if brake else a.ref_links.pair(a._anim,&"Grab")
+    if mode==Catch.FALL:
+        pair=pair.duplicate()
+        pair.source="fall"
     if not pair.has("entry"):
         pair=a.ref_links.RULES.window(&"Jump" if a.velocity.y>0. else &"Fall",&"Grab",0.,21,false)
     a.air_link.clear()
@@ -259,7 +267,7 @@ func air_grab(a,hit:Dictionary,resume:=false) -> bool:
     a._facing=Vector3.FORWARD
     active=true
     _switch(a,GRAB)
-    if resume or a.choices.chained:
+    if brake or a.choices.chained:
         var offset:float=(int(pair.entry)-1)/a.ref_links.RULES.fps
         a._elapsed=offset/a._action_rate
         a._anim.seek(offset,false)
@@ -283,7 +291,7 @@ func _switch(a,key:StringName,phase:=0.) -> void:
     if _approach>0.:
         return
     var ease:=.18 if key==GRAB else (.13 if key in CLIMB or key in RUN else .09)
-    if _recaught and key==GRAB:ease=a.ref_links.FLOW.REGRAB.blend
+    if _arrival!=Catch.JUMP and key==GRAB:ease=a.ref_links.FLOW.REGRAB.blend
     a._bridge.capture(a._anim,ease,false)
     a._play(key,clip.get_meta("title"),0.,a._action_rate)
     if phase>0.:
@@ -313,15 +321,19 @@ func _detach(a,v:Vector3,land:=false) -> void:
     # next input see the actual takeoff, even at a coarse physics rate.
     a.motor.slide()
 
-func align_surface(a,dt:float) -> void:
+func align_surface(a,dt:float,faces:Array[Dictionary]=[]) -> void:
     # Evaluate the skinned finger, knuckle, knee and shoe support *after*
     # mixing clips. Two clear end poses can still intersect in between.
-    var crossing:bool=a.surfaces.grip.letting_go or (a.surfaces.active and a.surfaces._from_wall and a._bridge.busy())
+    var contact:bool=a.surfaces.active and (a.surfaces.grip.from_fall or a.surfaces._from_wall)
+    var crossing:bool=a.surfaces.grip.letting_go or (contact and a._bridge.busy())
     var taking_off:bool=a._flight!=null and a._flight.terrain.active and a._flight.phase(a._elapsed)<.36
     var approaching:bool=taking_off and (a._flight.terrain.hurdle.active or not a._flight.terrain.rear_hit.is_empty())
     var grade:bool=a.surfaces.active and a.surfaces.terrain.graded_mount()
     var delta:Vector3=a.air_link.wall_offset(a,_retreat,dt)
-    if not active and not crossing and not approaching and not grade and _retreat==Vector3.ZERO and delta==Vector3.ZERO:
+    if not a.surfaces.fall_normal.is_zero_approx() and not active and not crossing:
+        var normal_out:Vector3=a.surfaces.fall_normal
+        delta=normal_out*a._sole.clear_edge(normal_out,a.surfaces.fall_edge+_retreat,.016,Vector3.UP,.16*a.body_scale)
+    if faces.is_empty() and not active and not crossing and not approaching and not grade and _retreat==Vector3.ZERO and delta==Vector3.ZERO:
         return
     if approaching:
         var route=a._flight.terrain
@@ -347,7 +359,17 @@ func align_surface(a,dt:float) -> void:
         delta=n*a._sole.clear_edge(n,shelf.top+_retreat,.003,shelf.top_up)
     elif crossing:
         var n:Vector3=a.surfaces.terrain.normal
-        delta=n*a._sole.clear_edge(n,a.surfaces.terrain.top+_retreat)
+        var pad:=.010
+        var lead:=0.
+        var grip=a.surfaces.grip
+        if grip.from_fall and grip.frame>a.surfaces._sample_first:
+            # The forehead can reach the corner while the released pose
+            # is still blending. Ease out the allowance before palm contact.
+            var phase:float=(a._elapsed*60.-a.surfaces._sample_first)/(grip.frame-a.surfaces._sample_first)
+            var early:=1.-smoothstep(.04,.65,phase)
+            pad+=.024*early
+            lead=.095*early*a.body_scale
+        delta=n*a._sole.clear_edge(n,a.surfaces.terrain.top+_retreat,pad,Vector3.UP,lead)
     elif active and a._action!=STEP:
         var axis:Vector3=a._anim.get_parent().global_basis.transposed()*normal
         var face:=box.get_center()+normal*box.size*.5
@@ -355,13 +377,42 @@ func align_surface(a,dt:float) -> void:
         if distance<1.40:
             var minimum:float=a._sole.lowest(true,axis)
             delta=normal*maxf(0.,(.012 if a.office else .006)-distance-minimum)
-    if delta.length_squared()>_retreat.length_squared():
+    if faces.is_empty() and delta.length_squared()>_retreat.length_squared():
         _retreat=delta
     else:
-        var release_speed:=2.55 if a.air_link.active else 1.12
-        _retreat=_retreat.move_toward(delta,dt*release_speed)
+        # Relax in the free direction. Keep the other component when
+        # one wall comes closer as its perpendicular neighbour recedes.
+        var speed:=2.55 if a.air_link.active else 1.12
+        var next:=_retreat.move_toward(delta,dt*speed)
+        for face in faces:
+            var n:Vector3=face.normal
+            next+=n*maxf(0.,(delta-next).dot(n))
+        _retreat=panel_offset(a,faces,next)
     a._model.position.x=_retreat.x
     a._model.position.z=_retreat.z
+
+# Project the actual skin against finite panels. A correction at the
+# end of the first wall can put the tip of the shoe inside its neighbour.
+# Revisit that face with the corrected point, without extending the wall.
+func panel_offset(a,faces:Array[Dictionary],candidate:Vector3) -> Vector3:
+    if faces.is_empty():return candidate
+    var prone:bool=a._pose==a.PRONE or a._goal==a.PRONE
+    var bound:float=a.fit.height*(.50 if prone else .36)
+    for pass_id in mini(2,faces.size()):
+        var unchanged:=candidate
+        for face in faces:
+            var n:Vector3=face.normal
+            var need:float=a._sole.clear_panel(n,face.top+_retreat-candidate,face.span,face.depth)
+            if need<=.0001:continue
+            var limit:=bound
+            for other in faces:
+                var against:float=-other.normal.dot(n)
+                if against<.01:continue
+                var distance:float=(a.global_position-other.top).dot(other.normal)
+                limit=minf(limit,maxf(0.,distance-a._capsule.radius)/against)
+            candidate+=n*maxf(0.,minf(limit-candidate.dot(n),need))
+        if candidate.is_equal_approx(unchanged):break
+    return candidate
 
 func _climb(a,dt:float,x:int,z:int) -> void:
     a.hint="W S  上下     A D  横移     空格  蹬离     F  松手"
@@ -441,12 +492,13 @@ func tick(a,dt:float,x:int,z:int) -> void:
     var t:=clampf(a._elapsed/a._duration,0.,1.)
     var key:StringName=a._action
     if key==GRAB:
-        var steering:=_recaught and _catch_time>=_lead and (x!=0 or z!=0)
-        if steering or ((_recaught or t>=.30) and a._key in [KEY_F,KEY_C,KEY_SPACE]):
+        var brake:=_arrival!=Catch.JUMP
+        var steering:=brake and _catch_time>=_lead and (x!=0 or z!=0)
+        if steering or ((brake or t>=.30) and a._key in [KEY_F,KEY_C,KEY_SPACE]):
             _climb(a,dt,x,z)
             return
         var dest:=_base+Vector3.UP*.09*smoothstep(.24,.74,t)
-        if _recaught:
+        if brake:
             _catch_time+=dt
             var u:=minf(1.,_catch_time/_lead)
             dest=_begin.lerp(_base,smoothstep(0.,1.,u))

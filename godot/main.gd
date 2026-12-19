@@ -11,19 +11,22 @@ var motion_menu:=preload("res://library/motion_menu.gd").new()
 
 func _title() -> void:
     get_window().title = "动作训练场 · %s · %d 段 · F4 动作搭配与预览" % [("原外观" if Avatar.detailed else "统一灰模")+(" · 鳞尾" if Avatar.with_tail else " · 无尾"), $Studio.names.size()]
-    if $Arena.office:get_window().title="REF02 公司庭院 · 运动框架版 · 侧翻加高 · 前翻飞跃 · "+get_window().title
+    if $Arena.mountain:
+        get_window().title="REF02  ·  山地训练场   |   1–9 选点   ·   0 重试   ·   F1 落脚   ·   K 反馈   ·   F12 返回"
+    elif $Arena.office:get_window().title="REF02 公司庭院 · 运动框架版 · 侧翻上台 · 下落抓墙 · "+get_window().title
 
-func switch_course() -> void:
+func switch_course(hills:=false) -> void:
     if $Studio.active or motion_menu.visible:return
     $Runner._restore_panels()
     $Runner._panels.clear()
-    $Arena.swap()
+    $Arena.swap(hills)
+    $Runner.mountain=$Arena.mountain
     $Runner.office=$Arena.office
     if not $Runner.office:$Runner.fit.apply($Runner,0.)
     $Runner._cache_panels()
     $Runner.reset_player()
     _title()
-    $HUD.notice("REF02 公司庭院" if $Arena.office else "本地训练场")
+    $HUD.notice("山地训练场    ·    1–9 换点    ·    F1 查看落脚" if $Arena.mountain else "REF02 公司庭院" if $Arena.office else "本地训练场")
 
 func _ready() -> void:
     _title()
@@ -37,8 +40,10 @@ func _ready() -> void:
         for arg in options:
             if arg.begins_with("--station="):
                 var lane:=arg.trim_prefix("--station=")
-                if lane.is_valid_int() and int(lane) in range(1,$Runner.Office.ORIGINS.size()+1):
+                var count:int=$Arena.mountain.starts.size() if $Arena.mountain else $Runner.Office.ORIGINS.size()
+                if lane.is_valid_int() and int(lane) in range(1,count+1):
                     $Runner.reset_player(int(lane))
+                    if $Runner.mountain and int(lane)==$Runner.mountain.edge_station:$HUD.show_motion=true
     if "--cells" in options:
         motion_menu.page=motion_menu.CELL_PAGE
         motion_menu.open.call_deferred()
@@ -113,6 +118,7 @@ func _unhandled_input(event: InputEvent) -> void:
                 else:
                     get_tree().quit()
             KEY_F5: switch_course.call_deferred()
+            KEY_F12: switch_course.call_deferred(true)
             KEY_PAGEUP, KEY_PAGEDOWN, KEY_HOME:
                 if not $Studio.active and not $Runner.frozen and $Runner.office:
                     var button:int=event.physical_keycode if event.physical_keycode else event.keycode

@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>山地动作实测 · REF02</title>
+<style>
+:root{color-scheme:dark;--bg:#10171c;--paper:#172127;--line:#324048;--sub:#a9bac3;--text:#edf4f5;--accent:#ceef76;--muted:#7a909d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{color:inherit;font:inherit}
+button,select,input{border:1px solid var(--line);border-radius:7px;background:#202c33;min-height:36px;padding:0 10px}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:#728893;background:#2a3940}
+a{color:var(--text);text-decoration:none}
+a:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button:disabled{opacity:.4;cursor:auto}
+h1,h2,h3,p{margin:0}
+h1{font-weight:650;font-size:22px;letter-spacing:1px}
+h2{font-size:19px}h3{font-size:14px}
+small,.sub{color:var(--sub);font-size:12px}
+main{padding:0 clamp(12px,2vw,40px) 20px;max-width:2060px;margin:auto;height:100dvh;min-height:650px;display:flex;flex-direction:column}
+header,nav,.tabs,.legend,.line,.brand,.mode,.actions,.flow,.head{display:flex;align-items:center;gap:12px}
+header,.line,.head{justify-content:space-between}
+header{min-height:74px}
+.brand{gap:14px}
+.brand svg{width:42px;color:var(--accent)}
+.brand>b{letter-spacing:1.5px;font-size:15px;border-right:1px solid var(--line);padding-right:16px}
+#size{color:var(--sub);font-size:13px;margin-left:5px}
+nav a{font-size:13px;padding:8px}
+nav button,.actions button{font-size:13px}
+.controls{display:grid;grid-template-columns:minmax(185px,1.65fr) repeat(3,minmax(100px,.8fr)) minmax(158px,1.3fr) auto;gap:12px;align-items:end;margin:0 0 16px}
+.controls label{display:flex;flex-direction:column;color:var(--sub);font-size:12px;gap:5px;min-width:0}
+.controls select,.controls input{color:var(--text);font-size:14px;min-width:0;width:100%}
+.controls input::placeholder{color:#9cb0b9}
+input[type=search]::-webkit-search-cancel-button{cursor:pointer}
+.controls button{color:var(--accent);padding:0 15px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,24vw,380px);gap:16px;min-height:0;flex:1}
+.panel{border:1px solid var(--line);background:var(--paper);border-radius:12px;overflow:hidden;min-height:0}
+.matrix{display:flex;flex-direction:column}
+.head{padding:12px 15px;flex-wrap:wrap;gap:8px}
+.tabs{gap:4px;flex-wrap:wrap}
+.tabs button{background:none;border:1px solid transparent;min-height:33px;padding:0 10px;color:var(--sub);font-size:13px;font-weight:500}
+.tabs button:hover{color:white;background:#27363e}
+.tabs button[aria-pressed=true]{color:var(--accent);border-color:#647944;background:#303d2b}
+.mode{gap:7px}
+.mode select{font-size:13px;min-height:33px}
+.scroller{overflow:auto;scrollbar-color:#465962 transparent}
+#viewport{background:#131d22;border-block:1px solid var(--line);display:flex;flex-direction:column;flex:1;position:relative;scroll-padding-top:66px;scroll-padding-left:166px}
+table{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:3px;font-size:13px}
+th,td{padding:0;font-weight:500}
+tbody th,thead th{position:sticky;background:#1b282f;z-index:2}
+thead th{top:0;height:56px;color:#cbdbdf;box-shadow:0 -5px 0 #131d22,0 3px 0 #131d22}
+th:first-child{left:0;width:166px;text-align:left;padding:0 9px;box-shadow:-4px 0 0 #131d22,3px 0 0 #131d22}
+thead th:first-child{z-index:4}
+thead th:not(:first-child){font-size:12px;border-radius:4px}
+thead th b{display:block;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
+tbody th{z-index:1}
+th.active{background:#35432d;color:var(--accent)}
+th.active b{color:inherit}
+tr:hover th{color:var(--accent)}
+tbody th div{display:flex;justify-content:space-between;gap:4px;align-items:center;white-space:nowrap;font-size:13px}
+kbd{font:12px/1.3 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--sub);white-space:nowrap}
+td{height:31px}
+td button{display:block;border:1px solid transparent;background:var(--tile);width:100%;min-height:31px;border-radius:4px;font-size:12px;color:var(--fg);padding:0;font-weight:600}
+td button:hover{background:var(--tile);filter:brightness(1.22)}
+td button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px;color:white}
+td button:focus-visible{outline:2px solid white;outline-offset:-2px}
+.pass{--tile:#1c4139;--fg:#85d8b3}
+.adapt{--tile:#204253;--fg:#94ddfc}
+.limit{--tile:#4c3726;--fg:#ffc482}
+.grab{--tile:#393355;--fg:#c5b7f9}
+.empty{--tile:#253139;--fg:#afbec5}
+.legend{padding:12px 16px;font-size:12px;color:var(--sub);flex-wrap:wrap;gap:7px 16px}
+.legend i,.tick{display:inline-block;width:9px;height:9px;background:var(--fg);border-radius:2px;margin-right:6px}
+.legend .summary{margin-left:auto;color:#c3d1d6}
+#empty{padding:54px 16px;text-align:center;font-size:15px;color:var(--sub);margin:auto}
+aside{padding:18px;overflow-wrap:anywhere}
+aside .line{gap:5px}
+aside h2+small{color:var(--accent);font-size:14px}
+.flow{flex-wrap:wrap;gap:6px;color:var(--sub);font-size:13px;margin:10px 0 14px}
+.flow kbd{font-size:13px;color:var(--text);padding:2px 7px;background:#253239;border:1px solid #3f515a;border-bottom-width:2px;border-radius:5px}
+.rail{display:flex;border-radius:4px;overflow:hidden;height:7px;gap:2px;margin:9px 0}
+.rail span{background:var(--fg)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips span{font-size:13px;background:var(--tile);color:var(--fg);border-radius:5px;padding:3px 8px}
+dl{margin:12px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 8px;font-size:13px}
+dt{color:var(--sub)}dd{margin:0;text-align:right}
+.sep{border-top:1px solid var(--line);margin:16px 0}
+.compare{margin-top:10px;font-size:12px;color:#d7e9b4}
+#samples{width:100%;margin:9px 0 10px;font-size:13px;padding-right:0}
+#individual{background:#101b21;border-radius:7px;padding:10px 12px;font-size:13px}
+#individual strong{color:var(--fg)}
+#individual p+p{margin-top:5px}
+#individual .sub{overflow-wrap:anywhere}
+#command{width:100%;resize:none;display:block;min-height:63px;margin:11px 0 8px;padding:0;color:#bbcbd0;line-height:1.45;font-family:Consolas,monospace;font-size:12px;word-break:break-word;background:transparent;border:none}
+.actions button{width:100%;min-height:36px;color:#192116;background:var(--accent);border:0;font-weight:600}
+.actions button:hover{background:#dafa91}
+#hint{margin-top:8px;font-size:12px;color:var(--sub)}
+#return{display:none}
+#compare{margin:18px 12px 12px;min-width:640px;color:var(--sub)}
+#compare h3{color:var(--text);margin-bottom:7px;font-size:14px}
+.compareRow{display:grid;grid-template-columns:1.1fr 1.45fr 1fr 1fr;gap:10px;align-items:center;text-align:left;background:transparent;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 10px;font-size:13px}
+.compareRow:first-of-type{color:var(--sub);font-size:12px}
+button.compareRow{color:var(--text);min-height:40px}
+button.compareRow:hover{background:#25343d}
+button.compareRow[aria-pressed=true]{background:#253429;color:var(--accent)}
+.compareRow span:nth-child(n+3){text-align:right}
+@media(min-width:941px) and (max-height:830px){
+header{min-height:58px}.controls{margin-bottom:10px}
+aside{padding:12px 15px}.flow{margin:7px 0}.sep{margin:10px 0}
+#samples{margin:5px 0 7px;min-height:31px}#individual{padding:7px 10px}
+#command{margin:7px 0 4px;min-height:48px;height:52px}
+dl{margin-top:9px;gap:3px 8px}.compare{margin-top:6px}
+.actions button{min-height:34px}#hint{margin-top:6px}
+}
+dialog{background:var(--paper);color:var(--text);border:1px solid #60737e;border-radius:14px;max-width:min(94vw,540px);padding:22px}
+dialog p{margin-top:14px;line-height:1.75;color:#c8d6db}dialog b{color:white}
+dialog::backdrop{background:#091216bf;backdrop-filter:blur(4px)}
+[hidden]{display:none!important}
+@media(min-width:1660px){
+td,td button{min-height:34px}td{height:34px}
+td button,thead th:not(:first-child),tbody th div{font-size:14px}
+}
+@media(max-width:1230px){
+main{padding-inline:14px}.layout{gap:10px;grid-template-columns:minmax(0,1fr) 301px}
+#size{display:none}aside{padding:14px}.head{padding:9px}.tabs{gap:0}.tabs button{padding:0 7px}
+.legend{gap:5px 10px}.legend .summary{display:block;margin:0}.controls{gap:8px}
+}
+@media(max-width:940px){
+main{height:auto}.controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+.controls label:last-of-type{grid-column:span 2}.layout{display:block}
+.matrix{height:min(74vh,760px);min-height:390px}aside{margin:12px 0}
+#return{display:block;margin:14px auto 0;width:100%}.brand{gap:8px}nav{gap:4px}
+}
+@media(max-width:610px){
+header{min-height:64px}h1{font-size:18px}.brand svg{width:32px}.brand>b,nav a{display:none}
+.controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+.controls label:last-of-type{grid-column:auto}
+main{padding:0 9px 13px}.legend{padding:8px 9px;font-size:11px}
+.head{padding:7px 6px}.mode{padding-left:1px}.tabs button{font-size:12px;padding:0 6px}
+th:first-child{width:105px;padding:0 6px}tbody th div{align-items:flex-start;flex-direction:column;gap:0;font-size:12px}
+kbd{font-size:10px}#viewport{scroll-padding-left:110px}td,td button{height:38px}
+}
+#rim{width:660px;max-width:95vw;max-height:94dvh;padding:22px}
+.rim-tag,#rim a{font-size:13px;color:var(--accent)}
+#rim h2{margin-top:2px;font-size:23px}
+#rim p{line-height:1.62;margin:12px 0}
+#rim kbd{border:1px solid #43545d;padding:2px 5px;border-radius:4px;color:var(--text)}
+.rim-select{margin:14px 0;flex-wrap:wrap;gap:7px}
+.rim-select select{margin-left:6px;min-width:114px}
+.rim-kpi{display:grid;grid-template-columns:repeat(3,1fr);background:#101a20;border:1px solid var(--line);border-radius:8px;padding:14px 0}
+.rim-kpi div{padding-inline:17px;color:var(--sub);font-size:13px}
+.rim-kpi div+div{border-left:1px solid var(--line)}
+.rim-kpi b{display:block;font-size:25px;color:var(--accent);line-height:1.36;margin-top:3px}
+.rim-kpi div:last-child b{color:#9bddff}
+.rim-kpi small{font-weight:400;margin-left:4px}
+.rim-caption{padding-top:10px;border-top:1px solid var(--line)}
+.rim-row{display:grid;grid-template-columns:1.05fr repeat(4,1fr);align-items:center;gap:4px;width:100%;padding:0 12px;min-height:34px;font-size:13px;text-align:right}
+.rim-row span:first-child{text-align:left}
+div.rim-row{font-size:12px;color:var(--sub);min-height:38px}
+button.rim-row{border-radius:5px;background:transparent;border:1px solid transparent}
+button.rim-row:hover{background:#26353c}
+button.rim-row[aria-pressed=true]{background:#2b3c2a;border-color:#637345;color:var(--accent);font-weight:600}
+.rim-details{font-size:13px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line);gap:4px}
+#rim-total{margin-bottom:0!important}
+@media(max-height:790px) and (min-width:611px){
+#rim{padding:17px 20px}.rim-select{margin:10px 0}
+#rim p{margin:9px 0;line-height:1.55}.rim-kpi{padding:10px 0}
+.rim-row{min-height:32px}
+}
+@media(max-width:610px){
+#rim{padding:13px}
+#rim h2{font-size:20px}
+#rim p,.rim-details{font-size:12px}
+#rim select{min-width:90px;padding:0 3px}
+#rim .rim-kpi div{font-size:11px;padding-inline:8px}
+.rim-kpi b{font-size:19px}.rim-kpi small{font-size:10px}
+.rim-row,div.rim-row{padding:0 4px;font-size:11px}
+.rim-caption{font-size:12px}
+nav button{padding:0 7px}
+}
+@media(max-width:370px){
+.brand svg{display:none}
+#rim .rim-row{padding:0 2px;gap:2px}
+#rim .rim-kpi div{padding-inline:5px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <svg aria-hidden="true" viewBox="0 0 44 36" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round">
+      <path d="m2 30 16-25 6.7 10.4M9 30h31L29.5 12 18 30m-6-15 6 3 4-2m4 2 4 3 3.5-1.8"/>
+    </svg>
+    <b>REF02</b><h1>山地动作实测</h1><span id="size"></span>
+  </div>
+  <nav><a href="预览/山地动作.mp4">▷　双视角录像</a><button id="rim-open" hidden>台沿落脚</button><button id="help">读表说明</button></nav>
+</header>
+<form class="controls" id="filters">
+  <label>F4 动作搭配<select id="variant"></select></label>
+  <label>角色<select id="body"></select></label>
+  <label>身高<select id="height"></select></label>
+  <label>物理频率<select id="hz"></select></label>
+  <label>查找动作<input type="search" id="query" placeholder="中文名、按键或动作 ID" autocomplete="off"></label>
+  <button type="reset">重置</button>
+</form>
+<div class="layout">
+<section class="panel matrix" aria-label="动作与地形">
+  <div class="head">
+    <div class="tabs" id="tabs" aria-label="站位组">
+      <button data-area="base" aria-pressed="true">山地与墙角</button>
+      <button data-area="angles" aria-pressed="false">斜向与近墙</button>
+      <button data-area="ledges" aria-pressed="false">抓沿对照</button>
+    </div>
+    <div class="mode"><select id="status" aria-label="按动作结果筛选">
+      <option value="any">全部结果</option>
+      <option value="adapt">有缩短、原地或收步</option>
+      <option value="limit">有未完成的动作</option>
+      <option value="foot">有脚底采样</option>
+    </select></div>
+  </div>
+  <div class="scroller" id="viewport">
+    <table id="results" aria-label="点选站位和动作查看细节"></table>
+    <section id="compare" aria-label="同一输入的搭配对照" hidden></section>
+    <p id="empty" hidden></p>
+  </div>
+  <div class="legend">
+    <span class="pass"><i></i>完成</span><span class="adapt"><i></i>调整后完成</span>
+    <span class="limit"><i></i>受限</span><span class="grab"><i></i>抓沿成功</span>
+    <span class="empty"><i></i>无目标</span><span class="summary" id="summary"></span>
+  </div>
+</section>
+<aside id="details" class="panel scroller" aria-label="当前格详情">
+  <div id="selection" aria-live="polite"></div>
+  <div id="replay">
+    <div class="sep"></div>
+    <label for="samples"><b>复现样本</b></label>
+    <select id="samples"></select>
+    <div id="individual"></div>
+    <textarea readonly spellcheck="false" id="command" aria-label="复测命令" rows="3"></textarea>
+    <div class="actions"><button id="copy">复制复测命令</button></div>
+    <p id="hint"></p>
+    <button id="return">返回结果表</button>
+  </div>
+</aside>
+</div>
+</main>
+<dialog id="rim" aria-labelledby="rim-title" class="scroller">
+  <form method="dialog" class="line">
+    <div><div class="rim-tag">32　/　山腰高沿　·　120 Hz</div><h2 id="rim-title">台沿落脚</h2></div>
+    <button>关闭</button>
+  </form>
+  <div class="line rim-select">
+    <label>角色 <select id="rim-body"></select></label>
+    <a href="预览/山地动作.mp4#t=16.867">▷　看收脚和起步</a>
+  </div>
+  <div class="rim-kpi" aria-live="polite" id="rim-kpi"></div>
+  <p>山地按 <kbd>Shift + ]</kbd>，松键等角色站稳，再按 <kbd>W</kbd> 沿台边走。上方单列这个起点的最大间隙和最小台边余量。</p>
+  <div class="line rim-caption"><b>按身高对照　·　选一行查看起点读数</b><span class="sub">单位　mm</span></div>
+  <section id="rim-list" aria-label="不同身高实测"></section>
+  <p class="sub">表内左右脚取 12 种站姿中最大的离地间隙，沿边走只看支撑脚。台边余量是站稳后脚底接近地面的顶点到边缘的最小水平距离。</p>
+  <div class="line rim-details" id="rim-details"></div>
+  <p class="sub" id="rim-total"></p>
+</dialog>
+<dialog id="guide">
+  <form method="dialog" class="line"><h2>怎样读这张表</h2><button>关闭</button></form>
+  <p><b>每格对应一次选定的输入和站位。</b>点开看不同身体、身高和频率的所有实测样本。用方向键切换相邻格。分数表示做完动作的次数和尝试次数。蓝色的“调整”数字是用了短翻、原地或收步的次数。灰暗的格子用于同行对照。抓取单独看挂稳与登顶。</p>
+  <p><b>完成与位移分开看。</b>短翻、原地翻和落地收步都做完了翻转。停步表示被截住，或持续动作位移不足 20 厘米。受阻表示第一段或后续动作没能起动。前翻已经转过、接滚翻时才受阻的样本会在详情中标注。位移、终点高差和最高点从发出动作指令时算起。翻转改去抓墙时，在原动作格中记下实际响应。</p>
+  <p><b>脚底间隙按承重阶段取最大值。</b>站立时量较高的一只脚，步行和半蹲量支撑脚。单翻按动捕的离地和触地标记检查两端。腾空与摆腿不计入。没有对应阶段的格子不显示间隙。</p>
+  <p><b>复测</b>　在 F12 山地训练场，用 F4 选公司全套，再单独替换指定项。用 T 切角色，PgUp 或 PgDn 改身高，Home 恢复原身高。松开站位键后再输入动作。带助跑的样本先按 Shift + W 半秒。复制命令后可加 -RunUpMs 400，提前 0.1 秒按动作键。按 0 重试，F1 看脚底，P 暂停，K 留档。</p>
+  <p>这份离线表来自当前工程的固定站位。完成次数仅描述所选样本。单项替换只展示有对应实测的按键。只剩少量动作时，表下方会列出所选格的其他搭配，可以点击切换。</p>
+</dialog>
+<script type="application/json" id="source"><!-- TERRAIN_DATA --></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const {index: db, cells} = JSON.parse($("source").textContent);
+const numbers = new Intl.NumberFormat("zh-CN");
+const fmt = n => numbers.format(n);
+const cm = h => h ? h + " cm" : "原身高";
+const who = i => {
+    const [body, height, hz] = db.profiles[i];
+    return db.bodies[body] + " · " + cm(height) + " · " + hz + " Hz";
+};
+const switched = ["short", "stationary", "braked"];
+const caught = ["grip", "mount"];
+function tint(code) {
+    if (code === "done") return "pass";
+    if (switched.includes(code)) return "adapt";
+    if (caught.includes(code)) return "grab";
+    return code === "no_target" ? "empty" : "limit";
+}
+function el(parent, tag, text, klass) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (klass) node.className = klass;
+    parent.append(node);
+    return node;
+}
+function option(id, value, label) { $(id).add(new Option(label, value)); }
+function pair(parent, label, value) {
+    el(parent, "dt", label);
+    el(parent, "dd", value);
+}
+function range(rows, index, unit, digits) {
+    const values = rows.map(row => row.data[index] / unit);
+    const lo = Math.min(...values).toFixed(digits), hi = Math.max(...values).toFixed(digits);
+    return lo === hi ? lo : lo + " – " + hi;
+}
+function describe(counts) {
+    return Object.entries(counts).map(([k, v]) => db.label[k] + " " + v).join(" · ");
+}
+function rowAt(key, i) {
+    // Data columns: event, ground travel (mm), incline (0.1°), three contact
+    // gaps (0.1 mm; -1 is unsampled), brake reduction, end height and
+    // peak relative to the input position (mm).
+    const data = cells[key][i];
+    if (!data) return null;
+    const [code, reason, approach, clip] = db.events[data[0]];
+    return {i, data, code, reason, approach, clip};
+}
+function compute(key, indices) {
+    const [, move, lane] = key.split("/");
+    const grabbing = db.reach.includes(move);
+    const rows = indices.map(i => rowAt(key, i)).filter(Boolean);
+    if (!rows.length) return null;
+    const counts = {};
+    let completed = 0, changed = 0, constrained = 0, foot = false;
+    for (const {code, data} of rows) {
+        counts[code] = (counts[code] || 0) + 1;
+        const success = (grabbing ? caught : db.pass).includes(code);
+        if (success) completed++;
+        else if (code !== "no_target") constrained++;
+        if (switched.includes(code)) changed++;
+        if (data[3] >= 0 || data[4] >= 0 || data[5] >= 0) foot = true;
+    }
+    const size = rows.length;
+    const codes = Object.keys(counts);
+    const kind = constrained ? "limit" : counts.no_target ? "empty" : grabbing ? "grab" : changed ? "adapt" : "pass";
+    let mark = completed + "/" + size;
+    if (codes.length === 1) {
+        const code = codes[0];
+        mark = code === "done" ? "✓" : db.label[code];
+    } else if (completed === size) {
+        mark = grabbing ? "挂 / 登" : "调整 " + changed;
+    }
+    return {key, move, lane, grabbing, rows, counts, completed, changed, constrained, foot, size, kind, mark};
+}
+const priority = ["front", "back", "left", "right", "sprint_q", "sprint_e", "sprint_xl", "sprint_x",
+    "jump", "leap", "air_q", "air_e", "leap_q", "leap_e", "front_roll", "roll", "sprint_v", "low_roll",
+    "slide", "step_l", "step_r", "cart_l", "cart_r", "series", "twist"];
+const ordered = [...new Set([...priority, ...Object.keys(db.moves)])].filter(k => db.moves[k]);
+let area = "base", focusMove = "right", focusLane = "7", current = null, profile = null;
+let visible = new Map(), indices = [], choice = "company";
+function redraw() {
+    const table = $("results"), view = $("viewport");
+    const all = $("variant").value === "company";
+    choice = $("variant").value;
+    if (!all && area === "ledges") area = "base";
+    for (const button of $("tabs").children) {
+        button.setAttribute("aria-pressed", String(button.dataset.area === area));
+        button.disabled = button.dataset.area === "ledges" && !all;
+        button.title = button.disabled ? "抓沿对照请选公司全套" : "";
+    }
+    const normalize = v => v.toLowerCase().replace(/[ +→]/g, "");
+    const sites = db.areas[area], term = normalize($("query").value);
+    const filter = $("status").value, fields = ["body", "height", "hz"].map(id => $(id).value);
+    indices = db.profiles.map((p, i) => fields.every((f, j) => f === "*" || f === String(p[j])) ? i : -1).filter(i => i >= 0);
+    visible = new Map();
+    const thead = document.createElement("thead"), tbody = document.createElement("tbody");
+    const header = el(thead, "tr");
+    el(header, "th", "动作  /  操作键");
+    for (const id of sites) {
+        const [site, hotkey] = db.sites[id], th = el(header, "th");
+        th.scope = "col";
+        th.dataset.lane = id;
+        el(th, "b", hotkey.replace("Shift + ", "⇧ "));
+        el(th, "span", site);
+        th.title = "第 " + id + " 站 · " + hotkey;
+    }
+    const matches = c => filter === "any" || (filter === "limit" ? c.constrained : (filter === "adapt" ? c.changed : c.foot));
+    let first = null, pick = null, total = 0;
+    for (const move of ordered) {
+        const [name, hotkey] = db.moves[move];
+        const keys = sites.map(id => [choice, move, id].join("/"));
+        if (!cells[keys[0]]) continue;
+        if (term && ![name, move, hotkey].some(v => normalize(v).includes(term))) continue;
+        const group = keys.map(key => compute(key, indices));
+        if (!group.some(c => c && matches(c))) continue;
+        const tr = el(tbody, "tr"), th = el(tr, "th");
+        th.scope = "row";
+        th.title = move;
+        const title = el(th, "div");
+        el(title, "span", name);
+        el(title, "kbd", hotkey);
+        for (const c of group) {
+            const cell = el(tr, "td");
+            if (!c) continue;
+            const b = c.button = el(cell, "button", c.mark, c.kind);
+            b.setAttribute("aria-pressed", "false");
+            b.title = name + " · " + db.sites[c.lane][0] + "  " + describe(c.counts);
+            b.setAttribute("aria-label", b.title);
+            b.tabIndex = -1;
+            b.dataset.key = c.key;
+            if (!matches(c)) b.style.opacity = ".4";
+            b.onclick = () => choose(c, true);
+            total += c.size;
+            visible.set(c.key, c);
+            if (matches(c)) {
+                first ??= c;
+                if (move === focusMove && (focusLane === c.lane || !pick)) pick = c;
+            }
+        }
+    }
+    table.style.minWidth = (sites.length * 53 + (matchMedia("(max-width:610px)").matches ? 116 : 175)) + "px";
+    table.replaceChildren(thead, tbody);
+    table.hidden = !first;
+    view.scrollTop = view.scrollLeft = 0;
+    $("empty").hidden = !!first;
+    $("empty").textContent = area === "ledges" ? "此处只查 F 和跳接 F。调整筛选，或切回山地与墙角。" :
+        "没有匹配的输入。试试重置筛选，或把 F4 切回公司全套。";
+    $("summary").textContent = tbody.rows.length + " 项操作 · " + sites.length + " 处站位 · " + fmt(total) + " 次";
+    $("replay").hidden = !first;
+    $("compare").hidden = true;
+    current = null;
+    if (first) choose(pick || first, false);
+    else $("selection").textContent = "选择有记录的动作和站位查看实测。";
+}
+function choose(c, clicked) {
+    if (current) {
+        current.button.setAttribute("aria-pressed", "false");
+        current.button.tabIndex = -1;
+    }
+    current = c;
+    focusMove = c.move; focusLane = c.lane;
+    const b = c.button;
+    b.setAttribute("aria-pressed", "true");
+    b.tabIndex = 0;
+    const table = $("results");
+    for (const th of table.querySelectorAll("th.active")) th.classList.remove("active");
+    const cell = b.parentElement;
+    cell.parentElement.cells[0].classList.add("active");
+    table.rows[0].cells[cell.cellIndex].classList.add("active");
+    const box = $("viewport"), rect = box.getBoundingClientRect(), r = b.getBoundingClientRect();
+    const left = rect.left + table.rows[0].cells[0].offsetWidth + 8, top = rect.top + table.rows[0].offsetHeight + 8;
+    if (r.right > rect.left + box.clientWidth - 4) box.scrollLeft += r.right - rect.left - box.clientWidth + 8;
+    else if (r.left < left) box.scrollLeft -= left - r.left;
+    if (r.bottom > rect.top + box.clientHeight - 4) box.scrollTop += r.bottom - rect.top - box.clientHeight + 8;
+    else if (r.top < top) box.scrollTop -= top - r.top;
+    renderDetails(c);
+    compareTakes(c);
+    $("details").scrollTop = 0;
+    if (clicked && matchMedia("(max-width:940px)").matches) $("details").scrollIntoView({block:"nearest"});
+}
+function compareTakes(c) {
+    const parent = $("compare");
+    parent.hidden = true;
+    if ($("results").rows.length > 6) return;
+    const takes = [...$("variant").options].filter(opt => cells[[opt.value,c.move,c.lane].join("/")]);
+    if (takes.length < 2) return;
+    parent.hidden = false;
+    parent.replaceChildren();
+    el(parent, "h3", db.moves[c.move][0] + "  /  " + db.sites[c.lane][0] + "　·　同一输入对照");
+    const head = el(parent, "div", undefined, "compareRow");
+    for (const text of ["点选搭配", "实测结果", "水平净位移 m", "最高抬升 m"]) el(head, "span", text);
+    for (const opt of takes) {
+        const data = compute([opt.value,c.move,c.lane].join("/"), indices);
+        if (!data) continue;
+        const row = el(parent, "button", undefined, "compareRow");
+        row.setAttribute("aria-pressed", String(choice === opt.value));
+        el(row, "span", opt.text);
+        el(row, "span", describe(data.counts));
+        el(row, "span", range(data.rows, 1, 1000, 3));
+        el(row, "span", range(data.rows, 8, 1000, 3));
+        row.onclick = () => {
+            $("variant").value = opt.value;
+            $("query").value = db.moves[c.move][0];
+            $("status").value = "any";
+            redraw();
+        };
+    }
+}
+function renderDetails(c) {
+    const parent = $("selection");
+    parent.replaceChildren();
+    const title = el(parent, "div", undefined, "line");
+    el(title, "h2", db.moves[c.move][0]);
+    el(title, "small", db.sites[c.lane][0]);
+    const path = el(parent, "div", undefined, "flow");
+    el(path, "span", "山地");
+    el(path, "kbd", db.sites[c.lane][1]);
+    el(path, "span", "松键后");
+    el(path, "kbd", db.moves[c.move][1]);
+    const heading = el(parent, "div", undefined, "line");
+    el(heading, "b", c.grabbing ? "挂稳或登顶" : "做完动作");
+    el(heading, "b", c.completed + " / " + c.size);
+    const rail = el(parent, "div", undefined, "rail"), chips = el(parent, "div", undefined, "chips");
+    for (const [key, n] of Object.entries(c.counts).sort((a,b) => b[1]-a[1])) {
+        el(rail, "span", "", tint(key)).style.flexGrow = n;
+        el(chips, "span", db.label[key] + "  " + n, tint(key));
+    }
+    const list = el(parent, "dl");
+    pair(list, "起点坡度", range(c.rows, 2, 10, 1) + "°");
+    pair(list, "水平净位移", range(c.rows, 1, 1000, 3) + " m");
+    const phase = [c.move === "idle" ? "站立双脚" : "步行支撑", "起跳支撑", "落地支撑"];
+    for (let idx = 3; idx <= 5; idx++) {
+        const value = Math.max(...c.rows.map(r => r.data[idx]));
+        if (value >= 0) pair(list, phase[idx-3] + "最大间隙", (value / 10).toFixed(1) + " mm");
+    }
+    const brake = Math.max(...c.rows.map(r => r.data[6]));
+    if (brake) pair(list, "刹步最多缩短", (brake/1000).toFixed(3) + " m");
+    for (const step of ["助跑中断", "改原地跳"]) {
+        const count = c.rows.filter(r => r.approach === step).length;
+        if (count) pair(list, step, count + " 次");
+    }
+    if (choice !== "company") {
+        const previous = compute("company/" + c.move + "/" + c.lane, indices);
+        if (previous) el(parent, "p", "公司全套对照　" + describe(previous.counts) + " · " +
+            range(previous.rows, 1, 1000, 3) + " m", "compare");
+    }
+    const samples = $("samples");
+    samples.replaceChildren();
+    for (const row of c.rows) option("samples", row.i, who(row.i) + " · " + db.label[row.code]);
+    const normal = c.rows.filter(r => db.profiles[r.i][2] === 60);
+    const orderedRows = normal.concat(c.rows);
+    const fallback = orderedRows.find(r => tint(r.code) === "limit") || orderedRows.find(r => r.data[6]) ||
+                     orderedRows.find(r => switched.includes(r.code)) || orderedRows[0];
+    samples.value = (c.rows.find(r => r.i === profile) || fallback || c.rows[0]).i;
+    renderSample();
+}
+function renderSample() {
+    const box = $("individual");
+    const i = Number($("samples").value), row = rowAt(current.key, i);
+    const [body, height, hz] = db.profiles[i];
+    box.replaceChildren();
+    const summary = el(box, "p", undefined, tint(row.code));
+    el(summary, "strong", db.label[row.code]);
+    const trail = [(row.data[1]/1000).toFixed(3) + " m", row.approach].filter(Boolean);
+    if (row.data[6]) trail.push("刹步缩短 " + (row.data[6]/1000).toFixed(3) + " m");
+    summary.append(" · " + trail.join(" · "));
+    if (row.reason) el(box, "p", row.reason);
+    if (Math.abs(row.data[7]) > 5 || row.data[8] > 5) {
+        const delta = row.data[7] > 0 ? "+" : "";
+        el(box, "p", "终点高差 " + delta + (row.data[7]/1000).toFixed(3) + " m · 最高 " +
+            (row.data[8]/1000).toFixed(3) + " m", "sub");
+    }
+    const contacts = [current.move === "idle" ? "双脚" : "支撑", "起跳", "落地"]
+        .flatMap((name,j) => row.data[3+j] < 0 ? [] : [name + " " + (row.data[3+j]/10).toFixed(1) + " mm"]);
+    if (contacts.length) el(box, "p", contacts.join(" · "), "sub");
+    if (row.clip) el(box, "p", row.clip, "sub");
+    const alt = choice !== "company";
+    $("command").value = ".\\tools\\motion.ps1 test-mountain" + (alt ? " -TerrainSet variants" : "") +
+        " -Body " + body + " -Cm " + height + " -Rate " + hz + " -Station " + current.lane + " -Action " + current.move;
+    $("copy").textContent = "复制复测命令";
+    $("hint").textContent = alt
+        ? "在工程目录运行。对照此输入的全部替换项，找 " + choice + "。" + (choice === "turn=local" ? "转身用跟随移动。" : "")
+        : "在工程目录的 PowerShell 运行。游戏中按 0 重试，按 K 保存现场。";
+}
+$("results").onkeydown = e => {
+    if (!current || e.target !== current.button) return;
+    const [rowDiff, colDiff] = {ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1]}[e.key] || [];
+    if (rowDiff === undefined) return;
+    e.preventDefault();
+    const td = current.button.parentElement, r = td.parentElement.rowIndex, col = td.cellIndex;
+    const next = $("results").rows[r+rowDiff]?.cells[col+colDiff]?.querySelector("button");
+    if (!next) return;
+    choose(visible.get(next.dataset.key), false);
+    next.focus({preventScroll:true});
+};
+$("tabs").onclick = e => {
+    const button = e.target.closest("[data-area]");
+    if (!button) return;
+    area = button.dataset.area;
+    redraw();
+};
+$("filters").onsubmit = e => e.preventDefault();
+$("filters").onreset = () => {
+    area = "base"; focusMove = "right"; focusLane = "7"; profile = null;
+    $("status").value = "any";
+    setTimeout(redraw, 0);
+};
+$("filters").oninput = e => {
+    if (e.target.id === "variant") {
+        $("query").value = "";
+        $("status").value = "any";
+    }
+    redraw();
+};
+$("status").onchange = redraw;
+$("samples").onchange = () => {profile = Number($("samples").value); renderSample();};
+$("copy").onclick = async () => {
+    const command = $("command");
+    try {
+        await navigator.clipboard.writeText(command.value);
+        $("copy").textContent = "已复制";
+    } catch {
+        command.focus();
+        command.select();
+        $("copy").textContent = "已选中，按 Ctrl + C 复制";
+    }
+};
+$("return").onclick = () => $("viewport").scrollIntoView({block:"center"});
+$("help").onclick = () => $("guide").showModal();
+$("size").textContent = fmt(db.attempts) + " 次实测　/　" + Object.keys(db.sites).length + " 处站位";
+option("variant", "company", "公司全套");
+const entries = Object.entries(db.options).sort(([,a],[,b]) => ordered.indexOf(a[2][0]) - ordered.indexOf(b[2][0]));
+for (const [value, [key, name]] of entries) option("variant", value, key + " · " + name);
+option("body", "*", "全部角色");
+for (const [key, name] of Object.entries(db.bodies)) option("body", key, name);
+option("height", "*", "全部身高");
+for (const h of db.cm) option("height", h, cm(h));
+option("hz", "*", "全部频率");
+for (const hz of db.hz) option("hz", hz, hz + " Hz");
+redraw();
+// The finite platform uses all foot vertices at 120 Hz. Do not count
+// these separate episodes as additional fixed-station input attempts.
+if (db.ledge) {
+    const shelf = db.ledge, box = $("rim");
+    const profile = $("rim-body");
+    let standing = 0;
+    const mm = n => n.toFixed(2);
+    for (const [id, name] of Object.entries(db.bodies)) option("rim-body", id, name);
+    function compareRim() {
+        const rows = shelf.profiles[profile.value];
+        const one = rows[standing];
+        const kpi = $("rim-kpi"), list = $("rim-list"), details = $("rim-details");
+        kpi.replaceChildren();
+        list.replaceChildren();
+        details.replaceChildren();
+        ["左脚间隙", "右脚间隙", "台边余量"].forEach((label, i) => {
+            const area = el(kpi, "div", label);
+            el(el(area, "b", mm(one.station[i])), "small", "mm");
+        });
+        const header = el(list, "div", undefined, "rim-row");
+        ["身高", "左脚", "右脚", "沿边走", "台边余量"].forEach(t => el(header, "span", t));
+        for (const h of db.cm) {
+            const r = rows[h];
+            const row = el(list, "button", undefined, "rim-row");
+            row.setAttribute("aria-pressed", String(h === standing));
+            row.setAttribute("aria-label", cm(h) + "，左脚 " + mm(r.left) + "，右脚 " + mm(r.right) +
+                "，沿边走 " + mm(r.walk) + "，台边余量 " + mm(r.edge) + " 毫米");
+            [cm(h), mm(r.left), mm(r.right), mm(r.walk), mm(r.edge)].forEach(t => el(row, "span", t));
+            row.onclick = () => {
+                standing = h;
+                compareRim();
+                list.querySelector('[aria-pressed="true"]').focus({preventScroll: true});
+            };
+        }
+        el(details, "b", db.bodies[profile.value] + "　" + cm(standing) + "　·　" + fmt(one.frames) + " 帧");
+        el(details, "span", (one.minimum < 0 ? "全程最大穿入　" : "全程最小净距　") + Math.abs(one.minimum).toFixed(3) + " mm");
+    }
+    $("rim-total").textContent = fmt(shelf.cases) + " 段独立复核，共 " + fmt(shelf.frames) +
+        " 帧。每种组合含 12 段站姿和 8 段动作，均检查脚部与台体的距离。与主表分开计数。";
+    profile.onchange = compareRim;
+    $("rim-open").hidden = false;
+    $("rim-open").onclick = () => {
+        profile.value = $("body").value === "*" ? "dragonkin" : $("body").value;
+        standing = $("height").value === "*" ? 0 : Number($("height").value);
+        compareRim();
+        box.showModal();
+    };
+    if (location.hash === "#rim") $("rim-open").click();
+}
+</script>
+</body>
+</html>

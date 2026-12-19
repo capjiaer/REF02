@@ -18,10 +18,10 @@ var _first := true
 var _steps:=false
 var _legs:=PackedInt32Array()
 
-# When an elbow and wrist support the trunk, interpolating both joints
-# in local space adds the shoulder swing to the wrist. Match orientations
-# in skeleton space instead. Always solve proximal to distal.
-func capture_prone(player:AnimationPlayer,duration:float) -> void:
+# During a weight transfer or reversal, blending in local space adds
+# the entire shoulder swing to the wrist. Match global orientations,
+# working from the upper limbs down to the hands and feet.
+func capture_limbs(player:AnimationPlayer,duration:float) -> void:
     capture(player,duration,false)
     for side in ["l","r"]:
         for key in ["upperarm_","lowerarm_","hand_","thigh_","calf_","foot_"]:
@@ -52,6 +52,16 @@ func capture(player: AnimationPlayer, duration: float, anchor_palms := true, foo
     _right=_rig.find_bone(&"hand_r")
     for i in _rig.get_bone_count():
         _old.append(_rig.get_bone_pose_rotation(i).normalized())
+
+# Transfer the final half-turn from the pelvis to the actor before the
+# recovery. The outgoing pose must still describe the same world pose.
+func capture_rebased(player:AnimationPlayer,previous:Transform3D) -> void:
+    capture(player,.12,false)
+    var root:=_rig.get_bone_parent(_pelvis)
+    var base:=_rig.get_bone_global_pose(root) if root>=0 else Transform3D.IDENTITY
+    var local:=base.affine_inverse()*_rig.global_transform.affine_inverse()*previous*_rig.get_bone_global_pose(_pelvis)
+    _old[_pelvis]=local.basis.get_rotation_quaternion().normalized()
+    _hip=local.origin
 
 func busy() -> bool:
     return _rig!=null
