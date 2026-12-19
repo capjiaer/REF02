@@ -98,6 +98,7 @@ godot --path godot -- --office
 .\tools\motion.ps1 terrain
 ```
 
+- [本轮重构验收](docs/动作重构验收.md)列出了新旧差异、剩余的跨频率问题和复测站位。
 - `test-regression` 检查侧翻选片、滚翻窗口、真实按键、镜头和转角遮挡，并跑 486 条试点输入。要对照两个版本，用 `-RunName` 分别留档，再用 [terrain_compare.py](tools/terrain_compare.py) 找第一处分歧。命令见[动作回归指南](docs/动作回归指南.md)。
 - `test-cells` 检查单元属性、片段区间、F4 菜单、各个版本的实际播放和角色走过的衔接。默认 60 Hz，可用 `-Rate 30` 或 `-Rate 120` 单独复测。
 - `test-contacts` 检查步速、贴墙跳接、夹缝后翻、坡侧攀爬、松手再抓，以及[台沿站稳和离台](docs/身高实测.md#站在台沿)。默认 60 Hz。选 `-Rate 120` 还会用 Blender 自带的 Python 检查实际蒙皮。
