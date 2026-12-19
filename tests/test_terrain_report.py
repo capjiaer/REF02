@@ -6,12 +6,32 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from terrain_report import evidence, validate_observation
+from height_report import BODIES, FRAMEWORK_MINIMUM, validate_framework
 
 BASE = dict(body="woman", cm=120, station=32, hz=60, variant="company", effective={}, move="jog",
             result="fall", settled=True, pre_run=False, command_ticks=84, observed_ticks=101,
             sequence=[[0, "ref_060"], [68, "ref_018"], [88, "ref_019"]],
             seen=["ref_060", "ref_018", "ref_019"], release={"ticks": 84, "airborne": True},
             events={"off_floor": 68, "after_release_floor": 88})
+
+
+class FrameworkCoverage(unittest.TestCase):
+    def test_equal_total_cannot_hide_a_missing_body_or_group(self):
+        entries = {(body, group): count for body in BODIES for group, count in FRAMEWORK_MINIMUM.items()}
+        def logs(values):
+            return "\n".join(f"MOVEMENT_SECTION {body} {group} checks={n}" for (body, group), n in values.items())
+        total = sum(entries.values())
+        validate_framework(logs(entries), total)
+        with self.assertRaises(ValueError):
+            validate_framework(logs(entries), total + 1)
+        duplicate = logs(entries) + "\nMOVEMENT_SECTION man ray_volume checks=72"
+        with self.assertRaises(ValueError):
+            validate_framework(duplicate, total + 72)
+        entries["woman", "ray_volume"] += 1
+        validate_framework(logs(entries), total + 1)
+        entries["man", "ray_volume"] += entries.pop(("man", "edge_east_first"))
+        with self.assertRaises(ValueError):
+            validate_framework(logs(entries), total + 1)
 
 
 class Evidence(unittest.TestCase):

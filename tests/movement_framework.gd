@@ -292,19 +292,26 @@ func shared_edge(reverse:bool):
     clear_shapes()
     start(1,"restore",false)
 
+# A test may add assertions. Record the actual body and section separately
+# so the report can detect a missing route even when the total is unchanged.
+func _check_section(section:String,exercise:Callable):
+    var before:=checks
+    exercise.call()
+    print("MOVEMENT_SECTION ",id," ",section," checks=",checks-before)
+
 func real_course():
     a.choices.company()
     a.footwork.enabled=true
-    compound_body()
-    shared_edge(false)
-    shared_edge(true)
-    ray_volume()
-    round_corner()
-    delayed_feedback()
-    landing_edge()
-    equivalent_surfaces()
-    air_shapes()
-    lose_grip(false)
-    lose_grip(true)
-    finite_faces()
+    _check_section("compound_body",compound_body)
+    _check_section("edge_east_first",shared_edge.bind(false))
+    _check_section("edge_north_first",shared_edge.bind(true))
+    _check_section("ray_volume",ray_volume)
+    _check_section("round_corner",round_corner)
+    _check_section("delayed_feedback",delayed_feedback)
+    _check_section("landing_edge",landing_edge)
+    _check_section("equivalent_surfaces",equivalent_surfaces)
+    _check_section("air_shapes",air_shapes)
+    _check_section("moved_wall",lose_grip.bind(false))
+    _check_section("removed_wall",lose_grip.bind(true))
+    _check_section("finite_faces",finite_faces)
     if id=="man":print("MOVEMENT_CONTRACT hz=%d checks=%d errors=%d"%[hz,checks,errors])

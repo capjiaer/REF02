@@ -467,10 +467,35 @@ def edge_summary(logs, report, expected):
     return lines
 
 
+# Coverage per body, independent of the aggregate printed by Godot. New
+# assertions are welcome. A larger unrelated group cannot hide a missing one.
+FRAMEWORK_MINIMUM = {
+    'compound_body': 7, 'edge_east_first': 12, 'edge_north_first': 12,
+    'ray_volume': 3 * 2 * 2 * 3 * 2, 'round_corner': 5 * 5 * 2,
+    'delayed_feedback': 3, 'landing_edge': 14, 'equivalent_surfaces': 32,
+    'air_shapes': 12, 'moved_wall': 4, 'removed_wall': 4, 'finite_faces': 9,
+}
+
+
+def validate_framework(raw, total):
+    rows = re.findall(r'^MOVEMENT_SECTION (\w+) (\w+) checks=(\d+)$', raw, re.M)
+    measured = {}
+    for body, section, n in rows:
+        key = body, section
+        require(body in BODIES and key not in measured, ('framework duplicate or unknown body', key))
+        measured[key] = int(n)
+    sections = set(FRAMEWORK_MINIMUM) | {section for _, section in measured}
+    for body in BODIES:
+        for section in sections:
+            n = measured.get((body, section), 0)
+            require(n >= FRAMEWORK_MINIMUM.get(section, 1), ('framework coverage', body, section, n))
+    require(sum(measured.values()) == total, ('framework total', total, sum(measured.values())))
+
+
 def terrain_summary(logs, report, expected):
     lines = [
         '## 空翻、抓沿和地形变化', '',
-        '每档身高都覆盖公司庭院与本地场的前、后翻。庭院抓沿登顶与松手另外计数。每个频率另有 15 次从 F7 转镜头、按 S 倒步、松开后按 E 抓沿和 C 松手的检查。最大轨迹偏差取庭院空翻期间实际位置与计划位置的距离。框架检查包含等尺寸盒子、凸包和三角网格的动作与落脚位置一致性、前方立柱对手腕轨迹的影响、同一物体多块碰撞形状、台沿落脚误差、外角斜撞时的沿墙分量，以及支撑移走和删除。',
+        '每档身高都覆盖公司庭院与本地场的前、后翻。庭院抓沿登顶与松手另外计数。每个频率另有 15 次从 F7 转镜头、按 S 倒步、松开后按 E 抓沿和 C 松手的检查。最大轨迹偏差取庭院空翻期间实际位置与计划位置的距离。框架检查包含等尺寸盒子、凸包和三角网格的动作与落脚位置一致性、前方立柱对手腕轨迹的影响、同一物体多块碰撞形状、台沿落脚误差、外角斜撞时的沿墙分量、共边墙体的两种创建顺序、相差 1 毫米的遮挡，以及支撑移走和删除。每套身体分别核对各类检查数量。',
         '',
         '| 物理频率 | 庭院空翻 | 本地场路线 | 庭院抓沿登顶 | 庭院抓沿松手 | 最大轨迹偏差 mm | 框架检查 | 生成地形 |',
         '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -485,9 +510,7 @@ def terrain_summary(logs, report, expected):
         require(tuple(int(v[k]) for k in ('attempts','correct','local','grabs','releases')) ==
                 (531,531,60,30,30) and int(v['turned']) == len(expected), (hz, v))
         require(int(q['seed']) == 42013 and int(q['count']) == 6*9*2*len(expected), (hz, q))
-        # round_corner checks prediction and sliding at five angles and five tangent speeds per rig.
-        corner_checks = 2 * 5 * 5 * len(BODIES)
-        require(int(c['checks']) == 471 + corner_checks, (hz, c))
+        validate_framework(read_log(logs, 'framework', hz, 'OFFICE_OK'), int(c['checks']))
         drift = float(v['drift'])*1000.
         lines.append(f"| {hz} Hz | {v['correct']} | {v['local']} | {v['grabs']} | {v['releases']} | "
                      f"{drift:.1f} | {c['checks']} | {q['count']} |")
