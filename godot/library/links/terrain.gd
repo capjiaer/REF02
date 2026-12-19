@@ -87,7 +87,32 @@ static func open_rim(a:CharacterBody3D,from:Vector3,dir:Vector3,span:float,groun
         return face
     return {}
 
-static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionary:
+static func same_shape(hit:Dictionary,target:Dictionary) -> bool:
+    return not hit.is_empty() and hit.rid==target.get("rid") and hit.shape==target.get("shape")
+
+# Remember identities, not colliders or stale positions. A stacked rim can
+# have a different ankle-height support whose seam must still be rechecked.
+static func face_id(hit:Dictionary) -> Dictionary:
+    var target:={"rid":hit.rid,"shape":hit.shape}
+    if hit.has("support"):target.support={"rid":hit.support.rid,"shape":hit.support.shape}
+    return target
+
+# Only the contacted shape can be selected at a shared edge. An actual
+# nearer blocker, a moving wall, or a different shape on the same body
+# cannot be excluded to manufacture a valid target.
+static func _recheck_edge(a:CharacterBody3D,origin:Vector3,end:Vector3,first:Dictionary,target:Dictionary) -> Dictionary:
+    var faces:Array[Dictionary]=a.perception.coincident_hits(origin,end,first)
+    if faces.size()==1:return first
+    if faces.size()!=2 or absf(faces[0].normal.dot(faces[1].normal))>.999:return {}
+    var low:Dictionary=target.get("support",target)
+    var chosen:Dictionary={}
+    for face in faces:
+        if absf(face.normal.y)>.14 or not a.GroundPatch.safe_surface(face.collider):return {}
+        if same_shape(face,low):chosen=face
+    if not chosen.is_empty():chosen.shared_edge=true
+    return chosen
+
+static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false,target:Dictionary={}) -> Dictionary:
     var f:float=a.body_scale
     var span:=1.68
     var hip:=a.position+Vector3.UP*.11*f
@@ -113,10 +138,16 @@ static func forward_hit(a:CharacterBody3D,front:Vector3,air:=false) -> Dictionar
         if rim.is_empty() or rim.rid!=hit.rid or rim.shape!=hit.shape:return {}
         hit=rim
     else:
+        if not target.is_empty() and absf(hit.normal.y)<=.14:
+            hit=_recheck_edge(a,hip,hip+front*span,hit,target)
+            if hit.is_empty():return {}
+        var shared:bool=hit.get("shared_edge",false)
         hit=joined_face(a,hit)
+        if shared:hit.shared_edge=true
     if hit.is_empty() or hit.normal.dot(front)>-.64 or absf(hit.normal.y)>.14:return {}
     var other:=hit.collider as StaticBody3D
     if not other or other.is_in_group("no_traversal"):return {}
+    if not target.is_empty() and (not same_shape(hit,target) or not a.GroundPatch.safe_surface(other)):return {}
     return hit
 
 # Only vertical faces with a measured rim. Solve one axis, or two

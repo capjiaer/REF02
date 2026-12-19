@@ -24,6 +24,24 @@ func ray(from:Vector3,to:Vector3,inside:=false) -> Dictionary:
     q.hit_from_inside=inside
     return _body.get_world_3d().direct_space_state.intersect_ray(q)
 
+# A ray through a corner can hit two bodies at the very same point.
+# Only look for peers when rechecking a known contact. Never use a gameplay
+# margin to look behind the first hit. A third tie is ambiguous, so stop.
+const COINCIDENT_M:=.00001
+
+func coincident_hits(from:Vector3,to:Vector3,first:Dictionary) -> Array[Dictionary]:
+    var hits:Array[Dictionary]=[first]
+    var excluded:Array[RID]=[_body.get_rid(),first.rid]
+    var space:=_body.get_world_3d().direct_space_state
+    for i in 2:
+        ray_count+=1
+        var q:=PhysicsRayQueryParameters3D.create(from,to,_body.collision_mask,excluded)
+        var next:=space.intersect_ray(q)
+        if next.is_empty() or next.position.distance_to(first.position)>COINCIDENT_M:break
+        hits.append(next)
+        excluded.append(next.rid)
+    return hits
+
 func ground(at:Vector3,above:float,below:float,min_up:=.93) -> Dictionary:
     var hit:=ray(at+Vector3.UP*above,at-Vector3.UP*below)
     if hit.is_empty() or hit.normal.y<min_up:return {}

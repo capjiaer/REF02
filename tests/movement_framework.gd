@@ -235,10 +235,69 @@ func round_corner():
     clear_shapes()
     start(1,"restore",false)
 
+const TerrainContact=preload("res://library/links/terrain.gd")
+
+func _target(body:StaticBody3D,index:=0) -> Dictionary:
+    return {"rid":body.get_rid(),"shape":index}
+
+func _edge(dir:Vector3,body:StaticBody3D,index:=0) -> Dictionary:
+    return TerrainContact.forward_hit(a,dir,false,_target(body,index))
+
+# Two perpendicular faces have exactly the same first intersection. Neither
+# insertion order nor an unrelated shape may decide the grip. A one-mm
+# offset, on the other hand, is a real blocker and must not be ignored.
+func shared_edge(reverse:bool):
+    shape(Vector3.UP*(BASE-.25),Vector3(6.,.5,10.))
+    var ix:=Vector3(1.15,BASE+2.,0.)
+    var iz:=Vector3(0.,BASE+2.,-1.15)
+    var sx:=Vector3(.8,4.,6.)
+    var sz:=Vector3(6.,4.,.8)
+    var east:StaticBody3D
+    var north:StaticBody3D
+    if reverse:
+        north=shape(iz,sz)
+        shape(Vector3(50.,BASE,50.),Vector3.ONE)
+        east=shape(ix,sx)
+    else:
+        east=shape(ix,sx)
+        north=shape(iz,sz)
+    place_here("shared_edge_%d"%int(reverse))
+    var dir:=(Vector3.RIGHT+Vector3.FORWARD).normalized()
+    for target in [east,north]:
+        var hit:=_edge(dir,target)
+        expect(hit.get("shared_edge",false) and hit.get("collider")==target,"等距交线没有复核原接触")
+    north.add_to_group("no_traversal")
+    expect(_edge(dir,east).is_empty() and _edge(dir,north).is_empty(),"禁攀面被共边绕过")
+    north.remove_from_group("no_traversal")
+    for offset in [-.001,.001]:
+        east.position.x=ix.x+offset
+        east.force_update_transform()
+        var first:=east if offset<0. else north
+        var behind:=north if offset<0. else east
+        expect(not _edge(dir,first).is_empty(),"近墙被误删")
+        expect(_edge(dir,behind).is_empty(),"沿交线穿过了更近的墙")
+    east.position=ix
+    east.force_update_transform()
+    var blocker:=shape(Vector3(0.,BASE+1.,-.4),Vector3(4.,2.,.02))
+    expect(_edge(dir,east).is_empty() and _edge(dir,north).is_empty(),"独立薄墙必须遮挡试抓")
+    expect(not _edge(dir,blocker).is_empty(),"最近的面没有被测到")
+    var pair:=StaticBody3D.new()
+    pair.position.y=BASE+1.
+    add_box(pair,Vector3(0.,0.,-.31),Vector3(4.,2.,.02))
+    add_box(pair,Vector3(0.,0.,-.17),Vector3(4.,2.,.02))
+    scene.add_child(pair)
+    solids.append(pair)
+    expect(_edge(dir,pair).is_empty(),"同刚体的后一个形状被误用")
+    expect(not _edge(dir,pair,1).is_empty(),"同刚体最前的形状未被确认")
+    clear_shapes()
+    start(1,"restore",false)
+
 func real_course():
     a.choices.company()
     a.footwork.enabled=true
     compound_body()
+    shared_edge(false)
+    shared_edge(true)
     ray_volume()
     round_corner()
     delayed_feedback()

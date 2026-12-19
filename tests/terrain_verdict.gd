@@ -76,6 +76,10 @@ static func check(o:Observation,row:Dictionary,standard:bool,edge:int,expect:Cal
         if o.count_feet:expect.call(o.planted<.024,"支撑脚浮空 "+str(o.planted))
     if name=="air_e" and outcome=="done":
         expect.call(o.drift<.003,"垂直跳接后翻的落脚预测偏差 %.1f 毫米"%[o.drift*1000.])
+    if standard and row.variant=="company" and ((lane==21 and name=="front") or (lane==23 and name=="back")):
+        var wall:Dictionary=o.request.get("grip_check",{})
+        expect.call(outcome=="seek" and o.airborne and o.done and not o.catch_edge,"两墙交线未试抓后落稳")
+        expect.call(wall.get("confirmed",false) and wall.get("shared_edge",false),"交线没有复核到同一接触面")
     if name=="slide" and not row.has("station_seed"):
         if lane==28:expect.call(outcome=="done" and o.dist>3.4,"背向内角未能滑出")
         if lane in [12,27]:expect.call(outcome=="blocked" and o.dist<.05,"滑铲穿过正前方高墙")

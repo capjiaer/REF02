@@ -8,16 +8,14 @@ var holding:=false
 var from_fall:=false
 var letting_go:=false
 var frame:=-1
-var _face:=RID()
-var _shape:=-1
+var _target:Dictionary={}
 var _anchor:=Vector3.ZERO
 
 func reset() -> void:
     direction=Vector3.ZERO
     letting_go=false
     from_fall=false
-    _face=RID()
-    _shape=-1
+    _target={}
     frame=-1
     holding=false
 
@@ -27,9 +25,10 @@ func pending() -> bool:
 func try_jump(a:CharacterBody3D,travel:Vector3,hurdle) -> bool:
     if not hurdle.too_high or not a.is_on_floor() or a._action!=&"":return false
     if a._pose!=a.HEIGHT or not a._anim.has_animation(&"ref_064"):return false
-    var hit:=Terrain.forward_hit(a,travel)
-    if hit.is_empty() or hit.rid!=hurdle.contact.get("rid") or hit.shape!=hurdle.contact.get("shape"):return false
-    if not a.GroundPatch.safe_surface(hit.collider):return false
+    if hurdle.contact.is_empty():return false
+    var hit:=Terrain.forward_hit(a,travel,false,hurdle.contact)
+    a.recent.grip_check(hurdle.contact,hit)
+    if hit.is_empty():return false
     # Do not arm a hang from the far side of a gap or on an unrelated corner.
     if (hit.position-a.position).dot(travel)>1.55*a.body_scale+.22:return false
     var previous:Vector3=a._facing
@@ -39,8 +38,7 @@ func try_jump(a:CharacterBody3D,travel:Vector3,hurdle) -> bool:
         a._facing=previous
         return false
     direction=travel
-    _face=hit.rid
-    _shape=hit.shape
+    _target=Terrain.face_id(hit)
     a._facing=travel
     a.hint="起跳尝试抓沿"
     return true
@@ -55,8 +53,8 @@ func seek(a:CharacterBody3D,s) -> void:
     if a.is_on_floor() or a._takeoff>0. or a.position.y<a._jump_floor+.055:return
     var model_axis:Vector3=a._model.global_basis.z.normalized()
     if model_axis.dot(direction)<.96:return
-    var hit:=Terrain.forward_hit(a,direction,true)
-    if hit.is_empty() or hit.rid!=_face or hit.shape!=_shape:return
+    var hit:=Terrain.forward_hit(a,direction,true,_target)
+    if hit.is_empty():return
     _catch(a,s,hit,false)
 
 func try_fall(a:CharacterBody3D,s,hit:Dictionary) -> bool:
@@ -97,8 +95,7 @@ func _catch(a:CharacterBody3D,s,hit:Dictionary,descending:bool) -> bool:
         from_fall=descending
         if s._prepare(a):
             direction=Vector3.ZERO
-            _face=hit.rid
-            _shape=hit.shape
+            _target=Terrain.face_id(hit)
             s._begin(a,{})
             return true
         frame=-1
@@ -150,7 +147,7 @@ func pause(a:CharacterBody3D,s) -> bool:
     # A shape can be disabled or translated without freeing its body.
     var rim:Vector3=s.terrain.top-s.terrain.normal*(.05*a.fit.ratio)
     var support:Dictionary=a.perception.ground(rim,.04,.055)
-    if support.is_empty() or support.rid!=_face or support.shape!=_shape or not a.GroundPatch.safe_surface(support.collider):
+    if not Terrain.same_shape(support,_target) or not a.GroundPatch.safe_surface(support.collider):
         release(a,s)
         return true
     if a._key==KEY_F:

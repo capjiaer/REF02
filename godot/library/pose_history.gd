@@ -31,6 +31,16 @@ func flip_request(actor,clip:StringName,air:=false) -> void:
     _pending={"clip":String(clip),"air":air,"origin_m":[p.x,p.y,p.z],
         "facing_degrees":rad_to_deg(atan2(face.x,face.z)),"speed_mps":actor.speed_mps}
 
+# Only copy ordinary numbers and labels into K. A resource id is local to
+# this process, and the contact may have been removed before a replay.
+func grip_check(target:Dictionary,hit:Dictionary) -> void:
+    if _pending.is_empty():return
+    var n:Vector3=target.normal
+    var p:Vector3=target.position
+    _pending.grip_check={"surface":String(target.collider.name),"shape":target.shape,
+        "normal":[n.x,n.y,n.z],"point_m":[p.x,p.y,p.z],
+        "confirmed":not hit.is_empty(),"shared_edge":hit.get("shared_edge",false)}
+
 # Keep the rejected long route even if the short take has its own blocker.
 func side_fallback(reason:String) -> void:
     if not _pending.is_empty():

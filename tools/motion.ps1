@@ -169,6 +169,7 @@ function Invoke-TerrainContract {
     Invoke-LabGodot 'terrain-contract' @('--script','../tests/terrain_contract.gd','--quit-after','180') 'TERRAIN_CONTRACT .*errors=0'
 }
 function Invoke-RegressionChecks([string]$hz) {
+    Invoke-LabGodot "corner-inputs-$hz" @('--fixed-fps',$hz,'--script','../tests/corner_inputs.gd','--quit-after','15000','--',$hz,'--office','--mountain') 'OFFICE_OK'
     Invoke-LabGodot "framework-$hz" @('--script','../tests/movement_framework.gd','--quit-after','900','--',$hz,'--office') '(?s)MOVEMENT_CONTRACT .*errors=0.*OFFICE_OK'
     Invoke-MountainChecks $hz 'pilot'
 }
