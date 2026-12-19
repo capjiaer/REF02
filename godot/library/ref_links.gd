@@ -6,6 +6,7 @@ const RULES=preload("res://library/links/humanoid.tres")
 const Stride=preload("res://library/links/running_flip.gd")
 const Choices=preload("res://library/motion_choices.gd")
 const SideFlip=preload("res://library/side_flip.gd")
+const SidePlan=preload("res://library/links/side_plan.gd")
 const SOURCE:={&"ref_010":&"Run",&"ref_060":&"Jog",&"ref_002":&"Walk",&"ref_005":&"Back",
     &"ref_038":&"Climb",&"ref_017":&"Jump",&"ref_018":&"Fall"}
 const TARGET:={KEY_SPACE:&"Jump",KEY_Q:&"FrontFlip",KEY_V:&"Roll",KEY_N:&"Slide",
@@ -125,14 +126,18 @@ func take(a,move:StringName,running:bool) -> StringName:
         return Choices.FRONT[slot+int(running)*2+int(mirror)]
     return move
 
+# Reusing the reference arc on a retry must not reset the stride or
+# consume another transition. The original request already did that.
+func side_reference(a,move:StringName,flight) -> void:
+    flight.side_lead=SidePlan.lead(move,a.choices.quick,a._ground_speed())
+    var back:StringName=Choices.BACK[0]
+    if a._anim.has_animation(back):
+        flight.match_turn(a._anim.get_animation(back),a.choices.cells.turn_span(back))
+
 func plan(a,move:StringName,flight) -> void:
     stride.clear()
     if move in SideFlip.COMPANY:
-        # Keep the final 9/11 samples of the 60 Hz lead-in when moving/standing.
-        if a.choices.quick:flight.side_lead=9 if a._ground_speed()>.6 else 11
-        var back:StringName=Choices.BACK[0]
-        if a._anim.has_animation(back):
-            flight.match_turn(a._anim.get_animation(back),a.choices.cells.turn_span(back))
+        side_reference(a,move,flight)
         return
     if not a.choices.chained or move not in Choices.FRONT+Choices.BACK:return
     var first:=int(opening.get("entry",1))

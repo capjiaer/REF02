@@ -42,10 +42,18 @@ func grip_check(target:Dictionary,hit:Dictionary) -> void:
         "normal":[n.x,n.y,n.z],"point_m":[p.x,p.y,p.z],
         "confirmed":not hit.is_empty(),"shared_edge":hit.get("shared_edge",false)}
 
-# Keep the rejected long route even if the short take has its own blocker.
-func side_fallback(reason:String) -> void:
-    if not _pending.is_empty():
-        _pending.long_obstruction=reason if reason!="" else "落点过窄或落差过大"
+# Keep every attempted arc, including the first reason from the long route.
+func side_attempts(plan,flight) -> void:
+    if _pending.is_empty():return
+    if not plan.rejected.is_empty():_pending.long_obstruction=plan.rejected[0].reason
+    var decision:Dictionary=plan.selected.duplicate()
+    decision.rejected=plan.rejected.duplicate(true)
+    decision.direction=SideFlip.direction(_pending.clip)
+    if flight:
+        decision.entry_frame=roundi(flight.entry*flight.HZ)
+        decision.lead_frames=flight.side_lead
+        if flight.side_lead:decision.plant=SideFlip.plant_foot(_pending.clip)
+    _pending.side=decision
 
 func flip_exit(actor,falling:bool,hit:KinematicCollision3D=null) -> void:
     _exit="转入自由下落" if falling else "碰撞后收势"

@@ -47,6 +47,8 @@ const LEAP_RIGHT := [&"walk_jump_r_start",&"walk_jump_r_air",&"walk_jump_r_land"
 const TAKE_LEFT := [&"run_jump_start",&"run_jump_air",&"run_jump_land"]
 const TAKE_RIGHT := [&"run_jump_r_start",&"run_jump_r_air",&"run_jump_r_land"]
 const SideFlip=preload("res://library/side_flip.gd")
+const SidePlan=preload("res://library/links/side_plan.gd")
+const SideRoute=preload("res://library/links/side_route.gd")
 const RUN_VARIANTS := {
     &"moon_twist": &"run_moon_twist",
     &"roundoff_backflip": &"run_roundoff_backflip",
@@ -676,10 +678,9 @@ func _check_interaction(side_input := 0) -> void:
                 _begin(&"ref_056" if side_input<0 else &"ref_057")
             elif _key == KEY_J:
                 _begin(&"step_left" if side_input < 0 else &"step_right")
-            elif choices.selected.side=="auto" and footwork.enabled and not _is_running() and _anim.has_animation(SideFlip.COMPANY[0]):
-                _begin(SideFlip.COMPANY[SideFlip.index(side_input)])
             else:
-                _begin(SideFlip.STAND[SideFlip.index(side_input)])
+                _begin(SidePlan.take(side_input,choices.selected.side,_is_running(),footwork.enabled,
+                    _anim.has_animation(SideFlip.COMPANY[0])))
         KEY_N: _begin(&"ref_slide")
         KEY_V: _begin(&"roll")
         KEY_G: _begin(&"ref_055" if _sprint and _anim.has_animation(&"ref_055") else &"wave")
@@ -1129,36 +1130,6 @@ func _play(clip: StringName, label: String, blend := 0.13, rate := 1.0) -> void:
 
 
 # Long, short, then in place. Each attempt starts with an untouched
-# recording, and has to pass the same support and whole-body checks.
-func _side_flight(move:StringName,clip:Animation,facing:Basis,arc:Dictionary,full:FlipFlight) -> FlipFlight:
-    var lead:=full.side_lead
-    var flight:=full
-    var reason:="侧翻落点过窄或落差过大"
-    # Try the reference arc (if any) and the source arc in that order.
-    # A precise take can repeat those attempts without lateral travel.
-    var arcs:=2 if full.matched() else 1
-    var trials:=arcs*2 if clip.has_meta("clearance_frames") else arcs
-    for attempt in trials:
-        if attempt>0:
-            flight=FlipFlight.new()
-            flight.side_lead=lead
-            flight.stationary=attempt>=arcs
-            if flight.stationary and full.matched() and attempt==arcs:ref_links.plan(self,move,flight)
-            if flight.stationary and not full.matched():
-                # Use the last 14 source frames of the plant. A stationary
-                # root cannot carry the full Parkour 144 running approach.
-                flight.entry=maxf(0.,full.push-14./FlipFlight.HZ)
-        if flight.plan(self,clip,facing,RADIUS*fit.ratio,arc):
-            if _route.can_play(clip,_facing,flight):return flight
-            if flight.terrain.SideTerrain.fits_panels(self,flight,clip,facing):
-                flight.terrain.cause=""
-                return flight
-            if attempt==0 and flight.reserve_lip(self,facing,perception.blocked_interval):
-                if _route.can_play(clip,_facing,flight):return flight
-        if attempt==0:recent.side_fallback(flight.terrain.cause)
-        if flight.terrain.cause!="":reason=flight.terrain.cause
-    _obstruction=reason
-    return null
 
 func _begin(move: StringName) -> void:
     var running:=_is_running()
@@ -1199,8 +1170,11 @@ func _begin(move: StringName) -> void:
         var arc:Dictionary=choices.cells.turn_span(move)
         var facing:=Basis(Vector3.UP,atan2(_facing.x,_facing.z))
         if flight.matched() or (intent=="sideflip" and clip.has_meta("clearance_frames")):
-            flight=_side_flight(move,clip,facing,arc,flight)
+            var side_route:=SideRoute.new()
+            flight=side_route.resolve(self,move,clip,facing,arc,flight)
+            recent.side_attempts(side_route.plan,flight)
             if not flight:
+                _obstruction=side_route.plan.reason
                 _blocked=.76
                 return
             checked=true

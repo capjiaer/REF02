@@ -64,6 +64,16 @@ static func check(o:Observation,row:Dictionary,standard:bool,edge:int,expect:Cal
             expect.call(o.had_run,"开阔区域没有助跑")
             if o.cmd.keycode==KEY_SPACE:expect.call(o.moving_jump,"开阔区域跑跳退回原地")
     if o.fixed:expect.call(o.dist<.035 and o.inverted,"原地翻漂移")
+    if name in Routes.SIDE_INPUTS and o.request.has("side"):
+        var side:Dictionary=o.request.side
+        expect.call(side.direction==o.cmd.x,"侧翻候选反向")
+        if not side.rejected.is_empty():
+            expect.call(o.request.long_obstruction==side.rejected[0].reason,"丢失第一条侧翻受阻原因")
+        if outcome in ["short","done","stationary"]:
+            expect.call(side.has("arc") and side.has("entry_frame"),"未记录侧翻路线")
+            expect.call(side.arc.begins_with("hold_")==o.fixed,"原地候选与执行不符")
+            if side.get("lead_frames",0)>0:
+                expect.call(side.plant==int(o.cmd.x>0),"侧翻支撑脚错误")
     if lane in Routes.LEDGES and (name=="jump_f" or lane==16):
         expect.call(outcome in ["mount","grip"],"可达台沿未响应")
     if name=="idle":expect.call(o.standing<.015 and is_finite(o.gap),"静止脚底离地")
@@ -88,5 +98,6 @@ static func check(o:Observation,row:Dictionary,standard:bool,edge:int,expect:Cal
         if name in Routes.AIR_INPUTS:
             expect.call(outcome=="done" and o.inverted and o.done,"跳接失败 "+outcome)
         else:
+            expect.call(o.request.has("side"),"固定侧翻样本缺少规划记录")
             expect.call(outcome in ["done","short","stationary"] and o.inverted and o.done,"侧翻没有完成 "+outcome)
     expect.call(o.turn<cap,"收势瞬间扭转 "+str(o.turn))
