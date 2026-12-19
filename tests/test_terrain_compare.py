@@ -1,5 +1,5 @@
 """Run with python -m unittest discover -s tests -p test_terrain_compare.py."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from terrain_compare import changes, first_difference, rows, run
+from terrain_compare import changes, first_difference, main, rows, run
 
 ROW = dict(body="woman", cm=120, station=21, variant="company", move="front", hz=60,
            result="seek", clip="", seen=["ref_017", "ref_018"], inverted=False, settled=True,
@@ -56,6 +56,21 @@ class Comparison(unittest.TestCase):
             rows(self.sample("empty"))
         with self.assertRaises(ValueError):
             run([(self.sample("a", ROW), self.sample("b", dict(ROW, cm=165)))])
+
+    def test_no_partial_output_on_incomplete_input(self):
+        left = self.sample("old", ROW, dict(ROW, station=22))
+        right = self.sample("new", dict(ROW, result="blocked"))
+        output = self.folder / "delta.jsonl"
+        args = [str(left), str(right), "--out", str(output)]
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            self.assertEqual(main(args), 2)
+            self.assertFalse(output.exists())
+            self.sample("new", dict(ROW, result="blocked"), dict(ROW, station=22))
+            self.assertEqual(main(args), 1)
+            report = output.read_bytes()
+            self.assertEqual(json.loads(report)["field"], "result")
+            self.assertEqual(main(args), 2)
+            self.assertEqual(output.read_bytes(), report)
 
     def test_detailed_report(self):
         output = StringIO()

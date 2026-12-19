@@ -68,10 +68,12 @@ def evidence(r):
                     detail += f"，第 {events[key]} 帧{label}"
             text.append(detail)
         else:
-            text.append("未进入可按 V 的窗口")
+            text.append("测试期间未发出 V")
     if r.get("release"):
         extra = r["observed_ticks"] - r["command_ticks"]
-        if r["release"]["airborne"]:
+        if r["result"] == "grip":
+            text.append(f"松键后挂稳，共追加观察 {extra} 帧")
+        elif r["release"]["airborne"]:
             touch = events["after_release_floor"] - r["command_ticks"] + 1
             text.append(f"松键后第 {touch} 帧触地，共追加观察 {extra} 帧")
         else:
@@ -83,6 +85,18 @@ def validate_observation(r):
     """Reject partial timing evidence and empty motion outcomes independently of Godot."""
     key = (r["body"], r["cm"], r["station"], r["move"], r["variant"], r["hz"])
     require(r["result"] in LABEL and (r["settled"] or r["result"] == "grip"), f"异常结束 {key}")
+    # The exercise label and the options read back from the controller are
+    # independent. Turn comparisons deliberately put BOTH takes in free facing.
+    expected = {}
+    if r["variant"] != "company":
+        family, value = r["variant"].split("=", 1)
+        if r["variant"] != "turn=company":
+            expected[family] = value
+        if family == "turn":
+            expected["direction"] = "free"
+    require(r.get("effective") == expected, f"实测搭配与登记不符 {key}")
+    if r["pre_run"] and r["runup_ticks"]:
+        require(r["trigger_clip"] and r["trigger_clip"] in r["approach"], f"缺少助跑末帧片段 {key}")
     stop, end = r["command_ticks"], r["observed_ticks"]
     require(0 < stop <= end and r["sequence"] and r["sequence"][0][0] == 0, f"缺少动作起点 {key}")
     times = [t for t, _ in r["sequence"]]

@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from terrain_report import evidence, validate_observation
 
-BASE = dict(body="woman", cm=120, station=32, hz=60, variant="company", move="jog",
+BASE = dict(body="woman", cm=120, station=32, hz=60, variant="company", effective={}, move="jog",
             result="fall", settled=True, pre_run=False, command_ticks=84, observed_ticks=101,
             sequence=[[0, "ref_060"], [68, "ref_018"], [88, "ref_019"]],
             seen=["ref_060", "ref_018", "ref_019"], release={"ticks": 84, "airborne": True},
@@ -22,6 +22,25 @@ class Evidence(unittest.TestCase):
                         {"observed_ticks": 300}, {"settled": False}, {"release": None}):
             with self.assertRaises(ValueError):
                 validate_observation(dict(BASE, **updates))
+
+    def test_actual_choices_match_both_turn_controls(self):
+        validate_observation(dict(BASE, variant="turn=company", effective={"direction": "free"}))
+        validate_observation(dict(BASE, variant="turn=local", effective={"turn": "local", "direction": "free"}))
+        for row in (dict(BASE, variant="turn=local", effective={"turn": "local"}),
+                    dict(BASE, variant="run=parkour"), dict(BASE, effective={"links": "direct"})):
+            with self.assertRaises(ValueError):
+                validate_observation(row)
+
+    def test_running_approach_and_trigger_are_connected(self):
+        trial = dict(BASE, pre_run=True, runup_ticks=30, trigger_clip="ref_010", approach=["ref_011", "ref_010"])
+        validate_observation(trial)
+        with self.assertRaises(ValueError):
+            validate_observation(dict(trial, trigger_clip="parkour_run"))
+
+    def test_recovery_can_end_in_a_grip(self):
+        grip = dict(BASE, result="grip", settled=False, events={"off_floor": 68})
+        validate_observation(grip)
+        self.assertIn("挂稳", evidence(grip)[0])
 
     def test_incomplete_or_reordered_timeline(self):
         for updates in ({"sequence": []}, {"seen": BASE["seen"][:-1]},

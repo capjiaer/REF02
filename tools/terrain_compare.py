@@ -3,7 +3,9 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import shutil
 import sys
+from tempfile import SpooledTemporaryFile
 
 IDENTITY = ("body", "cm", "station", "variant", "move", "hz")
 REQUIRED = (*IDENTITY, "result", "clip", "seen", "settled", "inverted", "horizontal_m", "rise_m")
@@ -26,6 +28,8 @@ def rows(path):
             if key in found:
                 raise ValueError(f"{path.name} 不能配对重复的 {key}")
             stamp = row.get("suite_id", "legacy")
+            if not isinstance(stamp, str) or not stamp:
+                raise ValueError(f"{path.name} 第 {line_no} 行的测试版本无效")
             if version is not None and stamp != version:
                 raise ValueError(f"{path.name} 混入不同测试版本")
             version = stamp
@@ -144,8 +148,17 @@ def main(argv=None):
         files = [(args.before / name, args.after / name) for name in names]
     try:
         if args.out:
-            with args.out.open("x", encoding="utf8") as stream:
-                return run(files, args.baseline, args.limit, stream)
+            if args.out.exists():
+                raise ValueError(f"输出文件已存在 {args.out}")
+            # Validate the entire pair before publishing. A missing row in
+            # the last group must not leave a plausible, partial JSONL file.
+            with SpooledTemporaryFile(max_size=4 * 1024 * 1024, mode="w+", encoding="utf8",
+                                      dir=args.out.parent) as stream:
+                status = run(files, args.baseline, args.limit, stream)
+                stream.seek(0)
+                with args.out.open("x", encoding="utf8") as result:
+                    shutil.copyfileobj(stream, result)
+                return status
         return run(files, args.baseline, args.limit)
     except (OSError, ValueError, TypeError, KeyError) as error:
         print(f"对照失败  {error}", file=sys.stderr)
