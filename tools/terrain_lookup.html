@@ -95,7 +95,11 @@ dt{color:var(--sub)}dd{margin:0;text-align:right}
 #individual strong{color:var(--fg)}
 #individual p+p{margin-top:5px}
 #individual .sub{overflow-wrap:anywhere}
-#command{width:100%;resize:none;display:block;min-height:63px;margin:11px 0 8px;padding:0;color:#bbcbd0;line-height:1.45;font-family:Consolas,monospace;font-size:12px;word-break:break-word;background:transparent;border:none}
+.clock-data{color:var(--sub);font-size:12px;border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.clock-data summary{color:#acd8f7;cursor:pointer}
+.clock-data dl{font-size:12px;margin-top:6px;gap:3px 8px}
+.clock-data dd{color:var(--text)}
+#command,#rim-command{width:100%;resize:none;display:block;min-height:63px;margin:11px 0 8px;padding:0;color:#bbcbd0;line-height:1.45;font-family:Consolas,monospace;font-size:12px;word-break:break-word;background:transparent;border:none}
 .actions button{width:100%;min-height:36px;color:#192116;background:var(--accent);border:0;font-weight:600}
 .actions button:hover{background:#dafa91}
 #hint{margin-top:8px;font-size:12px;color:var(--sub)}
@@ -166,6 +170,18 @@ button.rim-row:hover{background:#26353c}
 button.rim-row[aria-pressed=true]{background:#2b3c2a;border-color:#637345;color:var(--accent);font-weight:600}
 .rim-details{font-size:13px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line);gap:4px}
 #rim-total{margin-bottom:0!important}
+#rim-commands .rim-row{grid-template-columns:1fr 1.12fr 1fr 1fr .9fr}
+#rim-commands button.rim-row span:nth-child(2){color:var(--fg)}
+#rim-sample{background:#101b21;border-radius:7px;margin-top:12px;padding:10px 12px;overflow-wrap:anywhere;font-size:13px}
+#rim #rim-sample p{margin:4px 0}
+#rim-sample strong{color:var(--accent)}
+#rim-commands .actions{gap:8px;align-items:center}
+#rim-commands .actions button{width:auto;flex-shrink:0}
+#rim-command{min-height:54px;margin:0;flex:1;min-width:0}
+@media(max-width:540px){#rim-commands .actions{display:block}#rim-commands .actions button{width:100%}#rim-command{min-height:72px}}
+#rim-commands .rim-select{display:grid;grid-template-columns:minmax(0,1fr) auto}
+#rim-commands label{display:flex;align-items:center;min-width:0;white-space:nowrap}
+#rim-action{min-width:0;text-overflow:ellipsis;max-width:calc(100% - 35px)}
 @media(max-height:790px) and (min-width:611px){
 #rim{padding:17px 20px}.rim-select{margin:10px 0}
 #rim p{margin:9px 0;line-height:1.55}.rim-kpi{padding:10px 0}
@@ -176,6 +192,14 @@ button.rim-row[aria-pressed=true]{background:#2b3c2a;border-color:#637345;color:
 #rim h2{font-size:20px}
 #rim p,.rim-details{font-size:12px}
 #rim select{min-width:90px;padding:0 3px}
+#rim #rim-hz{min-width:70px}
+#rim #rim-action{min-width:0}
+#rim-commands label{font-size:12px}
+#rim .rim-select{margin:8px 0}
+#rim-commands .rim-row{min-height:31px}
+#rim #rim-command{min-height:54px;height:54px}
+#rim #rim-explain{margin:8px 0}
+#rim-sample{padding:8px 10px;margin-top:7px}
 #rim .rim-kpi div{font-size:11px;padding-inline:8px}
 .rim-kpi b{font-size:19px}.rim-kpi small{font-size:10px}
 .rim-row,div.rim-row{padding:0 4px;font-size:11px}
@@ -251,20 +275,39 @@ nav button{padding:0 7px}
 </main>
 <dialog id="rim" aria-labelledby="rim-title" class="scroller">
   <form method="dialog" class="line">
-    <div><div class="rim-tag">32　/　山腰高沿　·　120 Hz</div><h2 id="rim-title">台沿落脚</h2></div>
+    <div><div class="rim-tag" id="rim-heading">32　/　山腰高沿　·　120 Hz</div><h2 id="rim-title">台沿落脚</h2></div>
     <button>关闭</button>
   </form>
   <div class="line rim-select">
     <label>角色 <select id="rim-body"></select></label>
-    <a href="预览/山地动作.mp4#t=16.867">▷　看收脚和起步</a>
+    <div class="tabs" id="rim-tabs" hidden>
+      <button id="rim-foot" aria-pressed="true">脚底网格</button>
+      <button id="rim-keys" aria-pressed="false">按键实测</button>
+    </div>
   </div>
+  <section id="rim-feet">
   <div class="rim-kpi" aria-live="polite" id="rim-kpi"></div>
-  <p>山地按 <kbd>Shift + ]</kbd>，松键等角色站稳，再按 <kbd>W</kbd> 沿台边走。上方单列这个起点的最大间隙和最小台边余量。</p>
+  <p>山地按 <kbd>Shift + ]</kbd>，松键等角色站稳，再按 <kbd>W</kbd> 沿台边走。<a href="预览/山地动作.mp4#t=16.867">▷　看收脚和起步</a></p>
   <div class="line rim-caption"><b>按身高对照　·　选一行查看起点读数</b><span class="sub">单位　mm</span></div>
   <section id="rim-list" aria-label="不同身高实测"></section>
   <p class="sub">表内左右脚取 12 种站姿中最大的离地间隙，沿边走只看支撑脚。台边余量是站稳后脚底接近地面的顶点到边缘的最小水平距离。</p>
   <div class="line rim-details" id="rim-details"></div>
   <p class="sub" id="rim-total"></p>
+  </section>
+  <section id="rim-commands" hidden>
+    <div class="line rim-select">
+      <label>输入 <select id="rim-action"></select></label>
+      <label>频率 <select id="rim-hz"></select></label>
+    </div>
+    <div class="line rim-caption"><b>按身高对照　·　选一行复测</b><span class="sub">位移与高差用米</span></div>
+    <div id="rim-trials"></div>
+    <div id="rim-sample" aria-live="polite"></div>
+    <p class="sub" id="rim-explain"></p>
+    <div class="actions">
+      <textarea id="rim-command" aria-label="台沿复测命令" readonly spellcheck="false" rows="3"></textarea>
+      <button id="rim-copy">复制复测命令</button>
+    </div>
+  </section>
 </dialog>
 <dialog id="guide">
   <form method="dialog" class="line"><h2>怎样读这张表</h2><button>关闭</button></form>
@@ -272,7 +315,9 @@ nav button{padding:0 7px}
   <p><b>完成与位移分开看。</b>短翻、原地翻和落地收步都做完了翻转。停步表示被截住，或持续动作位移不足 20 厘米。受阻表示第一段或后续动作没能起动。前翻已经转过、接滚翻时才受阻的样本会在详情中标注。位移、终点高差和最高点从发出动作指令时算起。翻转改去抓墙时，在原动作格中记下实际响应。</p>
   <p><b>脚底间隙按承重阶段取最大值。</b>站立时量较高的一只脚，步行和半蹲量支撑脚。单翻按动捕的离地和触地标记检查两端。腾空与摆腿不计入。没有对应阶段的格子不显示间隙。</p>
   <p><b>复测</b>　在 F12 山地训练场，用 F4 选公司全套，再单独替换指定项。用 T 切角色，PgUp 或 PgDn 改身高，Home 恢复原身高。松开站位键后再输入动作。带助跑的样本先按 Shift + W 半秒。复制命令后可加 -RunUpMs 400，提前 0.1 秒按动作键。按 0 重试，F1 看脚底，P 暂停，K 留档。</p>
-  <p>这份离线表来自当前工程的固定站位。完成次数仅描述所选样本。单项替换只展示有对应实测的按键。只剩少量动作时，表下方会列出所选格的其他搭配，可以点击切换。</p>
+  <p>帧号以按下首个动作键为第 0 帧。片源切入点另按 60 Hz 动作数据标注。台沿操作里的追加帧数表示松键后等待角色落稳的时间。</p>
+  <p>这份离线表来自当前工程的固定站位。完成次数仅描述所选样本。备选搭配只展示有对应实测的按键。只剩少量动作时，表下方会列出所选格的其他搭配，可以点击切换。</p>
+  <p id="version" class="sub"></p>
 </dialog>
 <script type="application/json" id="source"><!-- TERRAIN_DATA --></script>
 <script>
@@ -320,8 +365,8 @@ function rowAt(key, i) {
     // peak relative to the input position (mm).
     const data = cells[key][i];
     if (!data) return null;
-    const [code, reason, approach, clip] = db.events[data[0]];
-    return {i, data, code, reason, approach, clip};
+    const [code, reason, approach, clip, info] = db.events[data[0]];
+    return {i, data, code, reason, approach, clip, info};
 }
 function compute(key, indices) {
     const [, move, lane] = key.split("/");
@@ -551,13 +596,32 @@ function renderSample() {
     const contacts = [current.move === "idle" ? "双脚" : "支撑", "起跳", "落地"]
         .flatMap((name,j) => row.data[3+j] < 0 ? [] : [name + " " + (row.data[3+j]/10).toFixed(1) + " mm"]);
     if (contacts.length) el(box, "p", contacts.join(" · "), "sub");
+    for (const text of row.info) el(box, "p", text, "sub");
     if (row.clip) el(box, "p", row.clip, "sub");
+    const rates = db.profiles.flatMap(([actor, h, rate], index) => {
+        if (actor !== body || h !== height) return [];
+        const r = rowAt(current.key, index);
+        return r ? [[rate, r]] : [];
+    });
+    if (rates.length > 1) {
+        const varied = new Set(rates.map(([, r]) => r.code)).size > 1;
+        const gaps = rates.map(([, r]) => r.data[1]);
+        const spread = (Math.max(...gaps) - Math.min(...gaps)) / 1000;
+        const compare = el(box, "details", undefined, "clock-data");
+        el(compare, "summary", "频率对照　" + (varied ? "结果有变化" : "位移差 " + spread.toFixed(3) + " m"));
+        const list = el(compare, "dl");
+        for (const [rate, r] of rates) {
+            pair(list, rate + " Hz", db.label[r.code] + "　" + (r.data[1]/1000).toFixed(3) + " m");
+        }
+    }
     const alt = choice !== "company";
     $("command").value = ".\\tools\\motion.ps1 test-mountain" + (alt ? " -TerrainSet variants" : "") +
+        (choice === "turn=local" ? " -Setting turn" : "") +
         " -Body " + body + " -Cm " + height + " -Rate " + hz + " -Station " + current.lane + " -Action " + current.move;
     $("copy").textContent = "复制复测命令";
-    $("hint").textContent = alt
-        ? "在工程目录运行。对照此输入的全部替换项，找 " + choice + "。" + (choice === "turn=local" ? "转身用跟随移动。" : "")
+    $("hint").textContent = choice === "turn=local"
+        ? "公司全套的朝向也不同。此命令会让两版都用自由朝向，单独比较折返。"
+        : alt ? "在工程目录运行。对照此输入的全部替换项，找 " + choice + "。"
         : "在工程目录的 PowerShell 运行。游戏中按 0 重试，按 K 保存现场。";
 }
 $("results").onkeydown = e => {
@@ -592,17 +656,21 @@ $("filters").oninput = e => {
 };
 $("status").onchange = redraw;
 $("samples").onchange = () => {profile = Number($("samples").value); renderSample();};
-$("copy").onclick = async () => {
-    const command = $("command");
-    try {
-        await navigator.clipboard.writeText(command.value);
-        $("copy").textContent = "已复制";
-    } catch {
-        command.focus();
-        command.select();
-        $("copy").textContent = "已选中，按 Ctrl + C 复制";
-    }
-};
+function copyCommand(source, target) {
+    const command = $(source);
+    $(target).onclick = async () => {
+        try {
+            await navigator.clipboard.writeText(command.value);
+            $(target).textContent = "已复制";
+        } catch {
+            command.focus();
+            command.select();
+            $(target).textContent = "已选中，按 Ctrl + C 复制";
+        }
+    };
+}
+copyCommand("command", "copy");
+$("version").textContent = "测试版本　" + db.version;
 $("return").onclick = () => $("viewport").scrollIntoView({block:"center"});
 $("help").onclick = () => $("guide").showModal();
 $("size").textContent = fmt(db.attempts) + " 次实测　/　" + Object.keys(db.sites).length + " 处站位";
@@ -655,15 +723,69 @@ if (db.ledge) {
     }
     $("rim-total").textContent = fmt(shelf.cases) + " 段独立复核，共 " + fmt(shelf.frames) +
         " 帧。每种组合含 12 段站姿和 8 段动作，均检查脚部与台体的距离。与主表分开计数。";
-    profile.onchange = compareRim;
+    const action = $("rim-action"), rate = $("rim-hz");
+    function showAction() {
+        const move = action.value, hz = Number(rate.value), body = profile.value;
+        const trials = $("rim-trials"), sample = $("rim-sample");
+        trials.replaceChildren();
+        sample.replaceChildren();
+        const top = el(trials, "div", undefined, "rim-row");
+        ["身高", "实际结果", "位移", "高差", "追加帧"].forEach(t => el(top, "span", t));
+        for (const h of db.cm) {
+            const idx = db.profiles.findIndex(([who, height, fps]) => who === body && h === height && fps === hz);
+            const info = db.rim[move][idx], row = el(trials, "button", undefined, "rim-row " + tint(info.result));
+            row.setAttribute("aria-pressed", String(standing === h));
+            const rise = (info.rise > 0 ? "+" : "") + info.rise.toFixed(3);
+            [cm(h), db.label[info.result], info.travel.toFixed(3), rise, info.extra || "—"].forEach(v => el(row, "span", v));
+            row.onclick = () => {
+                standing = h;
+                showAction();
+                trials.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+            };
+            if (standing !== h) continue;
+            el(sample, "strong", who(idx) + "　" + db.label[info.result]);
+            if (info.reason) el(sample, "p", info.reason);
+            for (const line of info.info) el(sample, "p", line);
+            if (info.clip) el(sample, "p", info.clip, "sub");
+            $("rim-command").value = ".\\tools\\motion.ps1 test-mountain -TerrainSet rim -Body " + body +
+                " -Cm " + h + " -Rate " + hz + " -Action " + move;
+            $("rim-copy").textContent = "复制复测命令";
+        }
+    }
+    function displayRim(keys) {
+        $("rim-feet").hidden = keys;
+        $("rim-commands").hidden = !keys;
+        $("rim-foot").setAttribute("aria-pressed", String(!keys));
+        $("rim-keys").setAttribute("aria-pressed", String(keys));
+        $("rim-heading").textContent = "32　/　山腰高沿　·　" + (keys ? "公司全套" : "120 Hz");
+        $("rim-title").textContent = keys ? "台沿动作" : "台沿落脚";
+        profile.onchange = keys ? showAction : compareRim;
+        profile.onchange();
+    }
+    if (db.rim) {
+        $("rim-tabs").hidden = false;
+        for (const [m, [title, shortcut]] of Object.entries(db.moves))
+            option("rim-action", m, title + "　" + shortcut);
+        for (const hz of db.hz) option("rim-hz", hz, hz + " Hz");
+        $("rim-foot").onclick = () => displayRim(false);
+        $("rim-keys").onclick = () => displayRim(true);
+        action.onchange = rate.onchange = showAction;
+        $("rim-explain").textContent = fmt(Object.keys(db.rim).length * db.profiles.length) +
+            " 次独立实测。按 Shift + ] 后松键，站稳再输入。按键当帧为第 0 帧。追加帧数只统计松键后等待动作结束的时间。";
+        copyCommand("rim-command", "rim-copy");
+    }
     $("rim-open").hidden = false;
     $("rim-open").onclick = () => {
         profile.value = $("body").value === "*" ? "dragonkin" : $("body").value;
         standing = $("height").value === "*" ? 0 : Number($("height").value);
-        compareRim();
+        if (db.rim) {
+            action.value = "front_roll";
+            rate.value = $("hz").value === "*" ? "60" : $("hz").value;
+        }
+        displayRim(!!db.rim && location.hash === "#rim-actions");
         box.showModal();
     };
-    if (location.hash === "#rim") $("rim-open").click();
+    if (["#rim", "#rim-actions"].includes(location.hash)) $("rim-open").click();
 }
 </script>
 </body>

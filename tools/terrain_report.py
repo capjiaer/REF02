@@ -33,10 +33,85 @@ def require(test, message):
 
 def outcome_detail(r):
     # A two-part input can finish its first clip before the next is refused.
+    reason = r["reason"].replace("· 第 ", "· 片源第 ")
     if (r["result"] == "blocked" and r["move"] == "front_roll"
             and r["inverted"] and r["follow_up"] == "blocked"):
-        return "前翻已转过，接滚翻时" + (r["reason"] or "受阻")
-    return r["reason"]
+        return "前翻已转过，接滚翻时" + (reason or "受阻")
+    return reason
+
+
+def evidence(r):
+    """Brief factual explanation for a single replay, shared by both views."""
+    text = []
+    move, events = r["move"], r["events"]
+    if r["pre_run"]:
+        text.append(f"触发时 {r['trigger_clip']} · {r['entry_mps']:.2f} m/s")
+    request = r.get("request", {})
+    side = request.get("side")
+    if side:
+        travel = {"extended": "延长腾空", "source": "原片轨迹",
+                  "hold_extended": "原地延长腾空", "hold_source": "原地原片轨迹"}
+        if "arc" in side:
+            text.append(f"{travel[side['arc']]}，从片源第 {side['entry_frame']} 帧切入")
+        if side["rejected"]:
+            first = side["rejected"][0]
+            obstacle = first["reason"].replace("· 第 ", "· 片源第 ")
+            text.append(f"首选{travel[first['arc']]}未通过，{obstacle}")
+    face = request.get("grip_check", {})
+    if face.get("shared_edge"):
+        text.append("两墙交线已复核原接触面")
+    if move == "front_roll":
+        if "follow" in events:
+            detail = f"操作第 {events['follow']} 帧按 V"
+            for key, label in (("roll", "接入滚翻"), ("blocked", "受阻")):
+                if key in events and events[key] >= events["follow"]:
+                    detail += f"，第 {events[key]} 帧{label}"
+            text.append(detail)
+        else:
+            text.append("未进入可按 V 的窗口")
+    if r.get("release"):
+        extra = r["observed_ticks"] - r["command_ticks"]
+        if r["release"]["airborne"]:
+            touch = events["after_release_floor"] - r["command_ticks"] + 1
+            text.append(f"松键后第 {touch} 帧触地，共追加观察 {extra} 帧")
+        else:
+            text.append(f"松键后追加观察 {extra} 帧")
+    return text
+
+
+def validate_observation(r):
+    """Reject partial timing evidence and empty motion outcomes independently of Godot."""
+    key = (r["body"], r["cm"], r["station"], r["move"], r["variant"], r["hz"])
+    require(r["result"] in LABEL and (r["settled"] or r["result"] == "grip"), f"异常结束 {key}")
+    stop, end = r["command_ticks"], r["observed_ticks"]
+    require(0 < stop <= end and r["sequence"] and r["sequence"][0][0] == 0, f"缺少动作起点 {key}")
+    times = [t for t, _ in r["sequence"]]
+    require(times == sorted(set(times)) and times[-1] < end and
+            [*dict.fromkeys(c for _, c in r["sequence"])] == r["seen"], f"片段时序不符 {key}")
+    require(all(0 <= t < end for t in r["events"].values()), f"事件越界 {key}")
+    released = r.get("release")
+    require(bool(released) == (end > stop), f"追加观察未记录 {key}")
+    if released:
+        require(released["ticks"] == stop and end - stop <= 3 * r["hz"], f"松键时刻错误 {key}")
+        if released["airborne"] and r["result"] != "grip":
+            require(stop <= r["events"].get("after_release_floor", -1) < end and r["settled"],
+                    f"松键后没有实际触地 {key}")
+    if r["move"] == "front_roll":
+        step = r["follow_up"]
+        require(step in {"not_sent", "missed", "entered", "blocked"} and
+                (step == "not_sent") == ("follow" not in r["events"]), f"V 输入证据冲突 {key}")
+        if step in ("entered", "blocked"):
+            stages = [e["stage"] for e in r["request"]["roll_link"]]
+            frame = r["events"].get("roll" if step == "entered" else "blocked", -1)
+            require(stages == ["queued", step] and r["inverted"] and frame >= r["events"]["follow"]
+                    and ("landing_roll" in r["seen"]) == (step == "entered"), f"滚翻衔接证据冲突 {key}")
+    if r["move"] in SIDE and r["result"] in PASS:
+        side = r["request"]["side"]
+        require(side["direction"] == (-1 if r["move"] in ("left", "sprint_xl") else 1),
+                f"侧翻方向不符 {key}")
+        require(side["arc"] in {"extended", "source", "hold_extended", "hold_source"} and
+                side["arc"].startswith("hold_") == (r["result"] == "stationary"),
+                f"侧翻计划与出口冲突 {key}")
 
 
 def attempts(counts):
@@ -104,6 +179,7 @@ class Survey:
         self.samples = {}
         self.events = {}
         self.wrists = defaultdict(list)
+        self.rim = None
 
     def capture(self, r):
         # One slot per body/height/rate. Keep missing support distinct from zero.
@@ -117,7 +193,7 @@ class Survey:
             if r["run_entry"] and r["jump_from_run"] is False:
                 approach = "改原地跳"
         track = r["clip"] or " → ".join(r["seen"])
-        event = (r["result"], outcome_detail(r), approach, track)
+        event = (r["result"], outcome_detail(r), approach, track, tuple(evidence(r)))
         event_id = self.events.setdefault(event, len(self.events))
         sole = -1
         if r["move"] == "idle" and r["foot_frames"]:
@@ -133,6 +209,92 @@ class Survey:
         cell[i] = (event_id, round(1000 * r["horizontal_m"]), round(10 * r["slope_deg"]),
                    sole, phase("push"), phase("land"), round(1000 * r.get("brake_trim_m", 0)),
                    round(1000 * r["rise_m"]), round(1000 * r["peak_m"]))
+
+    def load_rim(self):
+        # Independent stress test. It does not extend any published matrix cell.
+        paths = [(self.folder / f"mountain-rim-{hz}.jsonl", hz) for hz in HZ]
+        if not any(p.exists() for p, hz in paths):
+            return
+        data = {move: [None] * self.per_cell for move in self.names}
+        for path, hz in paths:
+            require(path.exists(), f"台沿操作缺少 {hz} Hz")
+            with path.open(encoding="utf8") as stream:
+                for line in stream:
+                    r = json.loads(line)
+                    require(r.get("suite_id") == self.suite_id and r["hz"] == hz and r["station"] == 32
+                            and r["variant"] == "company" and not r["effective"] and "station_seed" not in r
+                            and r["runup_ticks"] == (hz // 2 if r["pre_run"] else 0),
+                            f"{path.name} 混入不同版本或筛选条件")
+                    validate_observation(r)
+                    move = r["move"]
+                    i = self.slot[r["body"], r["cm"], hz]
+                    require(data[move][i] is None, f"台沿操作重复 {move} {i}")
+                    data[move][i] = dict(result=r["result"], travel=r["horizontal_m"], rise=r["rise_m"],
+                                         reason=outcome_detail(r), info=evidence(r),
+                                         extra=r["observed_ticks"] - r["command_ticks"],
+                                         clip=r["clip"] or " → ".join(r["seen"]))
+        require(all(None not in samples for samples in data.values()), "32 号台沿操作不全")
+        self.rim = data
+
+    def frequency_table(self, out):
+        # Keep rates as separate samples. Never use a majority vote to hide
+        # a different exit, or a mean to conceal one extreme displacement.
+        events = list(self.events)
+        changes = Counter()
+        examples = {}
+        maximum = (-1, None)
+        groups = 0
+        for key, samples in sorted(self.samples.items()):
+            variant, move, site = key.split("/")
+            for body, cm in product(BODIES, self.spec["cm"]):
+                values = [samples[self.slot[body, cm, hz]] for hz in HZ]
+                require(all(values), f"缺少频率对照 {key} {body} {cm}")
+                labels = [events[cell[0]][0] for cell in values]
+                tag = tuple(sorted(set(labels)))
+                groups += 1
+                travel = [sample[1] for sample in values]
+                span = max(travel) - min(travel)
+                if len(tag) == 1 and span <= maximum[0]:
+                    continue
+                subject = BODIES[body] + ("原身高" if not cm else f" {cm} cm")
+                choice = "公司全套" if variant == "company" else f"`{variant}`"
+                label = f"{site} {self.site(int(site))} · {self.names[move]} · {choice}"
+                row = [subject, label] + [f"{LABEL[code]} {d / 1000:.3f}" for code, d in zip(labels, travel)]
+                if len(tag) == 1:
+                    maximum = (span, row)
+                else:
+                    changes[tag] += 1
+                    examples.setdefault(tag, row)
+        require(groups * len(HZ) == sum(self.checked.values()), "跨频率配对不全")
+        out.extend(("## 三档频率对照", "",
+                    f"固定角色、身高、站位、输入和搭配后共有 {groups:,} 组，"
+                    f"其中 {sum(changes.values()):,} 组在不同频率下的结果标签有变化。"
+                    "下面每类列一组实测。每格为结果及从发出动作到结束的水平净位移，单位为米。", ""))
+        rows = [[f"{count:,}", *examples[pattern]] for pattern, count in changes.most_common()]
+        if maximum[1]:
+            rows.append(["同结果最大差", *maximum[1]])
+        table(out, ["组数", "体型", "站位与搭配", *[f"{hz} Hz" for hz in HZ]], rows)
+        out.extend((f"结果相同的组中，三档水平净位移的最大差为 {maximum[0] / 1000:.3f} 米。"
+                    "这项比较包含按键时机、助跑和物理步长的共同影响。"
+                    "要定位哪一版发生变化，应先在同一频率下对照两次记录。", ""))
+
+    def rim_table(self, out):
+        if not self.rim:
+            return
+        total = len(self.rim) * self.per_cell
+        more = sum(item["extra"] > 0 for action in self.rim.values() for item in action)
+        out.extend(("## 32 号台沿动作", "",
+                    f"在山地按 Shift + ]。公司默认搭配另测 {len(self.rim)} 种输入、{total:,} 次。"
+                    f"其中 {more} 次在松键时仍未结束，停止输入后继续观察，直至落稳、挂稳或超时。"
+                    "下表单独记录实际出口。接下落表示转入下落后已经恢复。"
+                    "前翻接滚翻受阻时，点开[按键实测](山地动作查询.html#rim-actions)可以看 V 是否发出、何时被挡。", ""))
+        entries = []
+        for move in self.bindings:
+            items = self.rim[move]
+            results = Counter(item["result"] for item in items)
+            entries.append([self.names[move], self.bindings[move], notes(results, ()),
+                            str(sum(i["extra"] > 0 for i in items))])
+        table(out, ["动作", "按键", f"{self.per_cell} 次的实际结果", "追加观察次数"], entries)
 
     def ledge(self):
         # Station 32 is a finite shelf, measured from the GLB rather than
@@ -176,6 +338,7 @@ class Survey:
             "moves": {k: [self.names[k], self.bindings[k]] for k in (*self.moves, *REACH)},
             "options": s["options"], "events": list(self.events), "pass": PASS, "label": LABEL,
             "reach": REACH, "attempts": sum(self.checked.values()), "ledge": self.ledge(),
+            "rim": self.rim, "version": self.suite_id[:12],
         }
         lines = []
         for key, cell in sorted(self.samples.items()):
@@ -214,8 +377,7 @@ class Survey:
                 uid = r["body"], r["cm"], r["station"], r["variant"], r["move"]
                 require(uid in remaining and r["hz"] == hz, f"{path.name} 第 {index} 行重复或未登记 {uid}")
                 remaining.remove(uid)
-                require(r["result"] in LABEL and (r["settled"] or r["result"] == "grip"),
-                        f"异常结束 {uid} {r['result']}")
+                validate_observation(r)
                 require(r["land"] == self.site(r["station"]) and r["title"] == self.names[r["move"]],
                         f"旧站点或标题 {uid}")
                 require(r["open"] == (r["station"] in self.spec["open"]), f"场地分类错位 {uid}")
@@ -428,6 +590,8 @@ class Survey:
             feet.append([labels[phase], f"{self.phase_frames[k]:,}", f"{mm:.1f}",
                          self.site(r["station"]) + " · " + r["title"], self.subject(r)])
         table(out, ["动作", "采样帧", "最大间隙 mm", "站位", "样本"], feet)
+        self.frequency_table(out)
+        self.rim_table(out)
         out.extend(("## 抓取", "",
                     "挂稳、登顶分别统计。空地前方没有目标、墙顶太高与抓取中断分开记录。", ""))
         hands = []
@@ -447,8 +611,8 @@ class Survey:
                 return "✓" if turns(c) == n else str(turns(c))
             table(out, ["操作"] + [self.site(i) for i in lanes],
                   [[self.names[k]] + [mark(i, k) for i in lanes] for k in self.moves])
-        out.extend(("## F4 单项替换", "",
-                    "每次先恢复公司全套，只替换对应选项。转身片段在跟随移动模式下测试。"
+        out.extend(("## F4 备选搭配", "",
+                    "每次先恢复公司全套，再切换对应选项。折返备选还需启用自由朝向。"
                     f"每个替换项对应的输入都测同样的 {len(self.sites)} 处。没有穷举所有选项的交叉组合。", ""))
         variants = []
         for value, (group, title, examples) in s["options"].items():
@@ -474,7 +638,7 @@ class Survey:
             wrists.append([hz, f"{len(rows):,}", f"{largest['wrist_deg']:.2f}°",
                            self.site(largest["station"]) + " · " + largest["title"], self.subject(largest)])
         table(out, ["物理频率 Hz", "实际切入", "最大单帧转角", "站位", "样本"], wrists)
-        out.extend(("单项替换中有单翻起落标记的片段也保留极值，便于与默认动作对照。", ""))
+        out.extend(("备选搭配中有单翻起落标记的片段也保留极值，便于与默认动作对照。", ""))
         loads = []
         for phase in ("push", "land"):
             k = phase, True
@@ -483,7 +647,7 @@ class Survey:
                 option = s["options"][r["variant"]]
                 loads.append([labels[phase], f"{self.phase_frames[k]:,}", f"{mm:.1f}", option[1],
                               self.site(r["station"]) + " · " + r["title"], self.subject(r)])
-        table(out, ["单项替换", "采样帧", "最大间隙 mm", "选项", "站位", "样本"], loads)
+        table(out, ["备选搭配", "采样帧", "最大间隙 mm", "选项", "站位", "样本"], loads)
         out.extend(("## 可复现的受限样本", "",
                     "每个站位、每类结果各取第一条记录。下表站号可直接填入复测命令。"
                     "若没有具体碰撞原因，优先检查所在方向的墙面、助跑距离和台沿。", ""))
@@ -494,7 +658,7 @@ class Survey:
         table(out, ["站号", "身体与频率", "Action", "实际结果", "记录"], issues)
         out.extend((
             "## 重跑", "",
-            "在仓库根目录运行。前三条依次试右侧翻、斜对山地内角和偏移后的跳接后翻。接着在同一外角提前 0.1 秒和按默认时机后翻。最后两条比较贴紧和斜向右墙的冲刺右翻。后面的循环会重做全部三组，包含 120 Hz 的独立蒙皮检查。", "",
+            "在仓库根目录运行。前三条依次试右侧翻、斜对山地内角和偏移后的跳接后翻。接着在同一外角提前 0.1 秒和按默认时机后翻。最后两条比较贴紧和斜向右墙的冲刺右翻。后面的循环会重做三组主表及 32 号台沿，包含 120 Hz 的独立蒙皮检查。", "",
             "```powershell",
             r".\tools\motion.ps1 test-mountain -Body woman -Cm 135 -Rate 60 -Action right",
             r".\tools\motion.ps1 test-mountain -Body man -Cm 180 -Rate 60 -Station 21 -Action sprint_xl",
@@ -504,12 +668,12 @@ class Survey:
             r".\tools\motion.ps1 test-mountain -TerrainSet variants -Body man -Cm 0 -Rate 120 -Station 25 -Action sprint_x",
             r".\tools\motion.ps1 test-mountain -TerrainSet variants -Body man -Cm 180 -Rate 120 -Station 31 -Action sprint_x",
             "foreach ($hz in 30,60,120) {",
-            "    foreach ($group in 'all','angles','variants') {",
+            "    foreach ($group in 'all','angles','variants','rim') {",
             r"        .\tools\motion.ps1 test-mountain -TerrainSet $group -Rate $hz",
             "    }",
             "}",
-            "python tools/terrain_report.py",
-            "python tools/terrain_report.py --check",
+            "python tools/terrain_report.py --require-rim",
+            "python tools/terrain_report.py --require-rim --check",
             "```", "",
             "生成的[离线查询表](山地动作查询.html)可以直接在本机打开。点击结果格选择身体、身高与频率，"
             "可复制复测命令。选 F4 单项时，同一格也会显示公司全套的对照。", "",
@@ -527,8 +691,12 @@ def main():
     parser.add_argument("--data", type=Path, default=ROOT / "build/validation")
     parser.add_argument("--target", type=Path, default=ROOT / "docs/山地实测.md")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--require-rim", action="store_true", help="要求包含 32 号台沿的三档完整输入")
     options = parser.parse_args()
     report = Survey(options.data)
+    report.load_rim()
+    if options.require_rim:
+        require(report.rim and report.ledge(), "缺少完整台沿输入或蒙皮数据")
     for group in ("all", "angles", "variants"):
         for hz in HZ:
             report.load(group, hz)
