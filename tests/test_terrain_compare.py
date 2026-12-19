@@ -1,0 +1,69 @@
+"""Run with python -m unittest discover -s tests -p test_terrain_compare.py."""
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from terrain_compare import changes, first_difference, rows, run
+
+ROW = dict(body="woman", cm=120, station=21, variant="company", move="front", hz=60,
+           result="seek", clip="", seen=["ref_017", "ref_018"], inverted=False, settled=True,
+           horizontal_m=0., rise_m=0., events={"launch": 0, "off_floor": 5}, suite_id="before")
+
+
+class Comparison(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.folder = Path(directory.name)
+
+    def sample(self, name, *records):
+        path = self.folder / name
+        path.write_text("".join(json.dumps(row) + "\n" for row in records), encoding="utf8")
+        return path
+
+    def test_order_and_version_independent(self):
+        left = self.sample("old", ROW, dict(ROW, hz=30))
+        right = self.sample("new", dict(ROW, hz=30, suite_id="new"), dict(ROW, suite_id="new"))
+        with redirect_stdout(StringIO()):
+            self.assertEqual(run([(left, right)]), 0)
+
+    def test_extra_event_precedes_landing(self):
+        diff = changes(ROW, dict(ROW, events={"launch": 0, "blocked": 2, "off_floor": 6}, result="blocked"), False)
+        self.assertEqual(first_difference(diff), ("逐帧", "events.blocked", 2))
+
+    def test_first_repeated_clip(self):
+        before = dict(ROW, sequence=[[0, "a"], [3, "b"], [7, "a"]])
+        after = dict(ROW, sequence=[[0, "a"], [3, "b"], [8, "a"]])
+        self.assertEqual(first_difference(changes(before, after)), ("逐帧", "sequence", 7))
+
+    def test_new_columns_and_missing_observations(self):
+        more = dict(ROW, observed_ticks=90)
+        self.assertFalse(changes(ROW, more, False))
+        self.assertIn("observed_ticks", changes(more, ROW, False))
+        self.assertIn("observed_ticks", changes(ROW, more))
+
+    def test_no_overwrite_or_incomplete_pairing(self):
+        with self.assertRaises(ValueError):
+            rows(self.sample("duplicate", ROW, ROW))
+        with self.assertRaises(ValueError):
+            rows(self.sample("mixed", ROW, dict(ROW, station=22, suite_id="other")))
+        with self.assertRaises(ValueError):
+            rows(self.sample("empty"))
+        with self.assertRaises(ValueError):
+            run([(self.sample("a", ROW), self.sample("b", dict(ROW, cm=165)))])
+
+    def test_detailed_report(self):
+        output = StringIO()
+        with redirect_stdout(StringIO()):
+            status = run([(self.sample("a", ROW), self.sample("b", dict(ROW, result="blocked")))], output=output)
+        self.assertEqual(status, 1)
+        self.assertEqual(json.loads(output.getvalue())["changes"]["result"], ["seek", "blocked"])
+
+
+if __name__ == "__main__":
+    unittest.main()
