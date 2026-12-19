@@ -193,7 +193,7 @@ func strides():
     hold(.69,-1,true)
     step(KEY_V,-1,true)
     for j in hz:
-        if a._roll_queued and a._elapsed>.89:break
+        if a.roll_link.queued and a._elapsed>.89:break
         step(0,-1,true)
     last_angles.clear()
     watching=true

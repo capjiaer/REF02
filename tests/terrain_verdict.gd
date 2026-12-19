@@ -84,6 +84,12 @@ static func check(o:Observation,row:Dictionary,standard:bool,edge:int,expect:Cal
     if name in Routes.STEPS:
         if row.open:expect.call(o.count_feet>0,"支撑脚没有采样")
         if o.count_feet:expect.call(o.planted<.024,"支撑脚浮空 "+str(o.planted))
+    if name=="front_roll" and row.get("follow_up","") in ["entered","blocked"]:
+        var events:Array=o.request.get("roll_link",[])
+        expect.call(events.size()>=2 and events[0].stage=="queued" and events[-1].stage==row.follow_up,
+            "滚翻排队和接入记录不一致")
+        if row.follow_up=="blocked":
+            expect.call(o.inverted and not o.rolling and o.done,"无法接滚翻时应完成前翻并恢复")
     if name=="air_e" and outcome=="done":
         expect.call(o.drift<.003,"垂直跳接后翻的落脚预测偏差 %.1f 毫米"%[o.drift*1000.])
     if standard and row.variant=="company" and ((lane==21 and name=="front") or (lane==23 and name=="back")):

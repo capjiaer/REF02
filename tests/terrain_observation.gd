@@ -104,9 +104,12 @@ static func active(a) -> bool:
     return a._action!=&"" or a._takeoff>0. or not a.is_on_floor() or a._carry_fall or a.air_link.active or a.surfaces.grip.pending()
 
 func _history(a,dt:float):
-    if a.recent._pending.is_empty() and a.recent._exit=="":return
+    if not a.recent.has_event():return
     a.recent.record(a,dt)
     var note:Dictionary=a.recent.last_flip()
+    # Only event frames are captured in this driver. Use the actual input
+    # clock for comparisons instead of the sparse replay age.
+    note.erase("seconds_ago")
     request=note
     brake_trim=note.get("brake_trim_m",brake_trim)
     contact=note.get("exit",contact)
@@ -180,6 +183,7 @@ func _events(a,i:int,code:int):
     if grounded and _was_air and not frames.has("floor_again"):frames.floor_again=i
     _was_air=not grounded
     if inverted and not frames.has("inverted"):frames.inverted=i
+    if a.roll_link.queued and not frames.has("queued"):frames.queued=i
     if rolling and not frames.has("roll"):frames.roll=i
     if seeking and not frames.has("seek"):frames.seek=i
     if not rejected.is_empty() and not frames.has("blocked"):frames.blocked=i

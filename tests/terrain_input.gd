@@ -53,7 +53,7 @@ func _press(actor,frame:int) -> int:
     if frame==0:return keycode
     if mode in ["link","run_link"] and frame==_link_frame:
         return KEY_Q if move.ends_with("_q") else KEY_E
-    if mode=="roll_link" and not _follow_sent and actor._roll_window.y>0. and actor._elapsed>=actor._roll_window.x:
+    if mode=="roll_link" and not _follow_sent and actor.roll_link.window.y>0. and actor._elapsed>=actor.roll_link.window.x:
         _follow_sent=true
         return KEY_V
     if mode=="grab_jump" and frame==_grab_frame:return KEY_F

@@ -199,7 +199,7 @@ func queue(a,dt:float,side:int) -> bool:
     var cutoff:float=a._duration
     if stride.active and not stride.braking:
         cutoff=minf(cutoff,stride.landing_at)
-    if a._key in TARGET and cutoff>0. and not a._roll_queued:
+    if a._key in TARGET and cutoff>0. and not a.roll_link.queued:
         var phase:float=a._elapsed/cutoff
         var remain:float=(cutoff-a._elapsed)/a._action_rate
         var permit:bool=RULES.can_chain(kind,TARGET[a._key],phase,remain) or FLOW.accepts(kind,a._key,phase,remain)
@@ -233,7 +233,7 @@ func handoff(a) -> void:
         _queued=0
 
 func resume(a,dt:float) -> bool:
-    if not _active or not stride.active or a._elapsed+.00001<stride.landing_at or a._roll_queued:
+    if not _active or not stride.active or a._elapsed+.00001<stride.landing_at or a.roll_link.queued:
         return false
     if a._flight and a._flight.drop>0. and absf(a.global_position.y-a._start.y+a._flight.drop)>.025:
         return false

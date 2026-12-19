@@ -114,8 +114,8 @@ var _next_key := 0
 var _next_side := 0
 # Last explicit horizontal input, in camera space. Reset only with a new player.
 var _side_preference := 1
-var _roll_window:=Vector2.ZERO
-var _roll_queued:=false
+const RollLink=preload("res://library/links/landing_roll.gd")
+var roll_link:=RollLink.new()
 var _exit_pace:=0.
 var _next_window := 0.0
 
@@ -405,24 +405,7 @@ func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := fa
     _reach_buffer = maxf(0.0,_reach_buffer-delta)
     _blocked = maxf(0.0,_blocked-delta)
     if _blocked<=0. or _key!=0:_obstruction=""
-    # The descending half of a front flip has its own earlier V window.
-    # Do not blend from the air directly into a standing roll. The dedicated
-    # entry shares the measured knee compression and the same approach axis.
-    if _roll_window.y>0. and _approach<=0.:
-        if _key==KEY_V and _elapsed>=_roll_window.x-.5*delta:
-            if _elapsed<=_roll_window.y+.5*delta:
-                _roll_queued=true
-            else:
-                _next_key=KEY_V
-                _next_window=_duration-_elapsed+.05
-            _key=0
-        if _roll_queued:
-            hint="触地后接滚翻"
-            if _elapsed>=_roll_window.y-.5*delta:
-                _roll_queued=false
-                _begin(&"landing_roll")
-                if _action!=&"landing_roll":
-                    hint="前方空间不足，收势落地"
+    if _approach<=0. and roll_link.window.y>0.:_request_roll(delta)
     # Resolve X on the request tick, before any landing or exit buffer.
     # A neutral stick does not change the last unambiguous strafe.
     if x!=0:_side_preference=signi(x)
@@ -1131,6 +1114,29 @@ func _play(clip: StringName, label: String, blend := 0.13, rate := 1.0) -> void:
 
 # Long, short, then in place. Each attempt starts with an untouched
 
+# The link consumes input only. The ordinary route still decides whether
+# the landing roll fits, and a rejection leaves the front flip in control.
+func _request_roll(dt:float) -> void:
+    var request:=roll_link.request(_key,_elapsed,dt)
+    if request!=RollLink.Request.PASS:
+        _key=0
+        if request==RollLink.Request.LATE:
+            _next_key=KEY_V
+            _next_window=_duration-_elapsed+.05
+            recent.roll_event("ground_buffer",_elapsed)
+        else:
+            recent.roll_event("queued",_elapsed)
+    if roll_link.queued:hint="触地后接滚翻"
+    if not roll_link.consume(_elapsed,dt):return
+    var at:=_elapsed
+    _begin(&"landing_roll")
+    if _action==&"landing_roll":
+        recent.roll_event("entered",at)
+    else:
+        hint="前方空间不足，收势落地"
+        recent.roll_event("blocked",at,_obstruction if _obstruction!="" else hint)
+
+
 func _begin(move: StringName) -> void:
     var running:=_is_running()
     if move==&"frontflip" and choices.chained and _anim.current_animation in [&"ref_060",&"ref_060_old"] and _ground_speed()>1.95:
@@ -1213,11 +1219,7 @@ func _begin(move: StringName) -> void:
     _approach = 0.0
     velocity = Vector3.ZERO
     _duration = _anim.get_animation(move).length
-    _roll_window=_anim.get_animation(move).get_meta("roll_window",Vector2.ZERO)
-    if move in Choices.FRONT:
-        _roll_window=Vector2(.55,.95)
-    if flight and flight.open_end:_roll_window=Vector2.ZERO
-    _roll_queued=false
+    roll_link.begin(move,clip,flight!=null and flight.open_end)
     _grip_time = float(_anim.get_animation(move).get_meta("brace_frame",-1.0))/60.
     # 一次动作使用同一条轨迹。空中换体型不会造成根节点跳变。
     _path = _anim.get_animation(move).get_meta("trajectory",PackedVector3Array())
@@ -1235,8 +1237,7 @@ func _finish_action() -> void:
     _action_running=false
     _action = &""
     _flight=null
-    _roll_window=Vector2.ZERO
-    _roll_queued=false
+    roll_link.clear()
     _exit_pace=0.
     _braced=false
     _grip_time=-1.0

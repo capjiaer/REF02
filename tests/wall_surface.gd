@@ -268,7 +268,7 @@ func _chain() -> void:
             for i in 66:
                 _step(-1,0,true)
         _step(0,KEY_Q)
-        var window: Vector2=actor._roll_window
+        var window: Vector2=actor.roll_link.window
         for j in roundi((window.x+.12)*HZ):
             _step()
         _step(0,KEY_V)

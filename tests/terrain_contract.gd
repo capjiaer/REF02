@@ -2,6 +2,7 @@ extends SceneTree
 ## Small, deterministic boundary checks. No scenes, terrain or input mocks.
 const Command=preload("terrain_input.gd")
 const Observation=preload("terrain_observation.gd")
+const Roll=preload("res://library/links/landing_roll.gd")
 const Verdict=preload("terrain_verdict.gd")
 var failures:=0
 var checked:=0
@@ -25,7 +26,31 @@ func outcome(o:Observation,expected:String):
     check(result.result==expected and result==Verdict.decide(o) and before==o.frames,
         "%s 期望 %s，实际 %s"%[o.cmd.move,expected,result])
 
+func _roll_windows():
+    var clip:=Animation.new()
+    clip.set_meta("roll_window",Vector2(.43,.90))
+    var link:=Roll.new()
+    for hz in [30,60,120]:
+        var dt:float=1./hz
+        for source in [&"frontflip",&"ref_043",&"ref_061_flow"]:
+            link.begin(source,clip,true)
+            check(link.request(KEY_V,.74,dt)==Roll.Request.PASS and not link.queued,"断边下落不接落地滚翻")
+            link.begin(source,clip,false)
+            var w:=link.window
+            check(w==(Vector2(.43,.90) if source==&"frontflip" else Vector2(.55,.95)),"片源窗口改变")
+            check(link.request(KEY_Q,w.x,dt)==Roll.Request.PASS,"截获了其他动作")
+            check(link.request(KEY_V,w.x-.51*dt,dt)==Roll.Request.PASS and not link.queued,"过早按 V")
+            check(link.request(KEY_V,w.x-.5*dt,dt)==Roll.Request.CAPTURE and link.queued,"窗口首帧")
+            check(not link.consume(w.y-.51*dt,dt) and link.queued,"提前接入")
+            check(link.consume(w.y-.5*dt,dt) and not link.consume(w.y,dt),"仅触发一次")
+            check(link.request(KEY_V,w.y+.5*dt,dt)==Roll.Request.CAPTURE,"窗口末帧")
+            link.begin(source,clip,false)
+            check(not link.queued and link.request(KEY_V,w.y+.51*dt,dt)==Roll.Request.LATE,"晚按交给落地缓冲")
+            link.clear()
+            check(not link.queued and link.window==Vector2.ZERO,"动作结束后残留 V")
+
 func _initialize():
+    _roll_windows()
     var q:=Quaternion(Vector3.UP,deg_to_rad(.028))
     check(absf(Observation.rotation_degrees(Quaternion.IDENTITY,q)-.028)<.00001,"静止时保留微小转角")
     check(Observation.rotation_degrees(q,-q)<.00001,"同一姿态的相反四元数")

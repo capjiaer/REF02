@@ -265,11 +265,11 @@ func _roll_chain() -> void:
         if sprint:
             _go(.47,-1,true)
         _step(KEY_Q)
-        var window: Vector2=actor._roll_window
+        var window: Vector2=actor.roll_link.window
         _check(window.x>.35 and window.y-window.x>.38,"没有从离地和触地标记计算衔接窗口")
         _go(window.x+.055,0)
         _step(KEY_V)
-        _check(actor._roll_queued and actor._action.ends_with("frontflip"),"下降段没有锁存 V")
+        _check(actor.roll_link.queued and actor._action.ends_with("frontflip"),"下降段没有锁存 V")
         _go(window.y-window.x+.04,0)
         _check(actor._action=="landing_roll" and actor._pose<actor.HEIGHT and actor._elapsed<.22,"未在屈膝时转入翻滚")
         _go(2.5,0)
@@ -290,7 +290,7 @@ func _roll_chain() -> void:
     _reset(2)
     _step(KEY_Q)
     _check(actor._action=="frontflip","障碍前无空间测试的起点错误")
-    _go(actor._roll_window.x+.075,0)
+    _go(actor.roll_link.window.x+.075,0)
     _step(KEY_V)
     _go(1.95,0)
     _check(not history.has("landing_roll") and not history.has("roll") and actor.position.z>-.30,"空间不足仍然向栏杆翻滚")

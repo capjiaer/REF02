@@ -13,6 +13,7 @@ var _time := 0.0
 var _pending:Dictionary={}
 var _exit:=""
 var _impact:Dictionary={}
+var _roll_events:Array[Dictionary]=[]
 
 func reset(rig: Skeleton3D) -> void:
     _rig = rig
@@ -23,6 +24,15 @@ func reset(rig: Skeleton3D) -> void:
     _pending={}
     _exit=""
     _impact={}
+    _roll_events=[]
+
+func roll_event(stage:String,at:float,reason:="") -> void:
+    var event:={"stage":stage,"clip_seconds":at}
+    if reason!="":event.reason=reason
+    _roll_events.append(event)
+
+func has_event() -> bool:
+    return not _pending.is_empty() or _exit!="" or not _roll_events.is_empty()
 
 # Attach facts to a physics frame, not a raw keyboard history. K can arrive
 # after a short obstruction message or while inspecting a previous attempt.
@@ -77,8 +87,10 @@ func last_flip() -> Dictionary:
     if index<0:return {}
     var outcome:=""
     var contact:Dictionary={}
+    var follow:Array=[]
     for i in range(index,-1,-1):
         var f:Dictionary=frames[i]
+        if f.has("roll_link"):follow=f.roll_link+follow
         if f.has("flip_exit") and outcome.is_empty():
             outcome=f.flip_exit
             contact=f.get("impact",{})
@@ -87,6 +99,7 @@ func last_flip() -> Dictionary:
         note.seconds_ago=frames[index].stamp-f.stamp
         if not outcome.is_empty():note.exit=outcome
         if not contact.is_empty():note.impact=contact
+        if not follow.is_empty():note.roll_link=follow
         return note
     return {}
 
@@ -105,6 +118,9 @@ func wall_sequence() -> Array:
     return result
 
 func _store_flip(actor) -> void:
+    if not _roll_events.is_empty():
+        frames[-1].roll_link=_roll_events
+        _roll_events=[]
     if not _pending.is_empty():
         var result:="已接入"
         if actor.surfaces.grip.pending():result="起跳探沿"

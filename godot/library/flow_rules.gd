@@ -34,7 +34,7 @@ static func accepts(kind:StringName,key:int,phase:float,remain:float) -> bool:
     return phase>=.73 and remain<=.184
 
 static func moving_exit(a,phase:float) -> bool:
-    if a._held.is_zero_approx() or a._goal>0. or a._roll_queued or a._action not in RECOVERY:return false
+    if a._held.is_zero_approx() or a._goal>0. or a.roll_link.queued or a._action not in RECOVERY:return false
     if a._flight and a._flight.drop>0.:return false
     if a._action in [&"ref_slide",&"ref_045",&"landing_roll"] and a._axis.dot(a._held)<.46:return false
     if a._action in a.ROLLS and not a._fits(a.HEIGHT):return false
