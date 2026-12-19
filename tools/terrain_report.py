@@ -47,6 +47,8 @@ def evidence(r):
     if r["pre_run"]:
         text.append(f"触发时 {r['trigger_clip']} · {r['entry_mps']:.2f} m/s")
     request = r.get("request", {})
+    if move in ("air_q", "leap_q") and "gain_m" in request:
+        text.append(f"接翻时预计前向增程 {request['gain_m']:.3f} m")
     side = request.get("side")
     if side:
         travel = {"extended": "延长腾空", "source": "原片轨迹",

@@ -615,14 +615,17 @@ function renderSample() {
         }
     }
     const alt = choice !== "company";
+    const trace = current.move === "leap_q" || current.move === "air_q";
     $("command").value = ".\\tools\\motion.ps1 test-mountain" + (alt ? " -TerrainSet variants" : "") +
         (choice === "turn=local" ? " -Setting turn" : "") +
-        " -Body " + body + " -Cm " + height + " -Rate " + hz + " -Station " + current.lane + " -Action " + current.move;
+        " -Body " + body + " -Cm " + height + " -Rate " + hz + " -Station " + current.lane + " -Action " + current.move +
+        (trace ? " -TraceArc" : "");
     $("copy").textContent = "复制复测命令";
     $("hint").textContent = choice === "turn=local"
         ? "公司全套的朝向也不同。此命令会让两版都用自由朝向，单独比较折返。"
         : alt ? "在工程目录运行。对照此输入的全部替换项，找 " + choice + "。"
         : "在工程目录的 PowerShell 运行。游戏中按 0 重试，按 K 保存现场。";
+    if (trace) $("hint").textContent += " ARC 行显示普通与加长轨迹的预测落差。";
 }
 $("results").onkeydown = e => {
     if (!current || e.target !== current.button) return;
@@ -748,7 +751,8 @@ if (db.ledge) {
             for (const line of info.info) el(sample, "p", line);
             if (info.clip) el(sample, "p", info.clip, "sub");
             $("rim-command").value = ".\\tools\\motion.ps1 test-mountain -TerrainSet rim -Body " + body +
-                " -Cm " + h + " -Rate " + hz + " -Action " + move;
+                " -Cm " + h + " -Rate " + hz + " -Action " + move +
+                (["leap_q", "air_q"].includes(move) ? " -TraceArc" : "");
             $("rim-copy").textContent = "复制复测命令";
         }
     }

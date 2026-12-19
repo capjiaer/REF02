@@ -9,8 +9,12 @@ param([ValidateSet('play','studio','company','office','mountain','test-mountain'
       [ValidatePattern('^[a-z_]+$')][string]$Setting,
       [ValidatePattern('^[a-zA-Z0-9_]+$')][string]$RunName,
       [ValidateSet('all','bar','bench','grade','shelf','roof','late','cliff','vanish','join')][string]$Case='all',
-      [ValidateScript({ $_ -ge 0 })][int]$RunUpMs=500)
+      [ValidateScript({ $_ -ge 0 })][int]$RunUpMs=500,
+      [switch]$TraceArc)
 $ErrorActionPreference='Stop'
+if ($TraceArc -and ($Mode -ne 'test-mountain' -or $Action -notin @('air_q','leap_q'))) {
+    throw 'Use -TraceArc with test-mountain -Action air_q or -Action leap_q.'
+}
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'godot'
 $logs = Join-Path $root 'build\logs'
@@ -135,7 +139,8 @@ if ($Mode -eq 'test-cells') {
 }
 function Invoke-MountainChecks([string]$hz, [string]$group, [string[]]$filters=@(), [string]$tag='') {
     if (!$tag) { $tag = $group }
-    $options = @('--script','../tests/mountain.gd','--quit-after','1800','--',$hz,'--office','--mountain',"--group=$group","--tag=$tag") + $filters
+    $driver = if ($TraceArc) { '../tests/trace_air_route.gd' } else { '../tests/mountain.gd' }
+    $options = @('--script',$driver,'--quit-after','1800','--',$hz,'--office','--mountain',"--group=$group","--tag=$tag") + $filters
     if ($group -eq 'skin') { $options += 'skin' }
     Invoke-LabGodot "mountain-$tag-$hz" $options '(?s)MOUNTAIN_MATRIX .*errors=0.*OFFICE_OK'
 }

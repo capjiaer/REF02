@@ -61,6 +61,11 @@ class Evidence(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_observation(dict(case, **update))
 
+    def test_no_gain_is_not_a_missing_measurement(self):
+        jump = dict(BASE, move="leap_q", release=None)
+        self.assertEqual(evidence(dict(jump, request={"gain_m": 0})), ["接翻时预计前向增程 0.000 m"])
+        self.assertEqual(evidence(jump), [])
+
     def test_stationary_still_has_a_side(self):
         case = dict(BASE, move="left", command_ticks=101, release=None,
                     result="stationary", request={"side": {"direction": -1, "arc": "hold_source"}})
