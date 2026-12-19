@@ -5,6 +5,7 @@ const StdCells=preload("res://library/std_cells.gd")
 const PATH := "user://motion_choices_v2.json"
 const TABS := ["移动","翻腾与闪避","低姿与转身"]
 # id, control label, trigger, [persistent id, label, concrete clips / explanation]
+const SideFlip=preload("res://library/side_flip.gd")
 const PAGES := [
     [
         ["response","操控响应","WASD",
@@ -41,10 +42,7 @@ const PAGES := [
         ["back","后空翻","E",
             ["local","动捕","A072 / A073 · 原地后翻，冲刺时先刹停再向后闪避。"],
             ["company","公司分腿","R044 / R044B · 分腿后翻。自动换脚，向后退避。"]],
-        ["side","侧空翻","X · A/D 选边",
-            ["auto","随朝向","默认跑酷，L 保持朝向且未冲刺时用公司版。"],
-            ["local","跑酷","跑酷 144 · 左右和助跑分别选片，横向受阻可原地翻。"],
-            ["company","公司腾空","R058 / R059 · CMU 90_08，松键记住左右。快速响应缩短起跳，腾空对齐后翻，窄处可短翻或原地翻。"]],
+        SideFlip.MENU,
         ["roll","前滚翻","V",
             ["local","动捕","CMU 127_23 · 自动匹配冲刺。低姿翻滚和前空翻接滚翻另有支撑段。"],
             ["company","公司肩滚","R045 · 向前肩滚。蹲下时仍用 R065 潜行翻滚。"]],
@@ -218,6 +216,6 @@ func action(move:StringName,running:bool,left:bool) -> StringName:
         return FRONT[index]
     if move in [&"backflip",&"run_backflip"] and selected.back=="company":
         return BACK[0 if left else 1]
-    if move in [&"sideflip",&"sideflip_left",&"run_sideflip",&"run_sideflip_left"] and selected.side=="company":
-        return &"ref_058" if move.ends_with("_left") else &"ref_059"
+    if move in SideFlip.LOCAL and selected.side=="company":
+        return SideFlip.COMPANY[SideFlip.index(SideFlip.direction(move))]
     return actions.get(move,move)

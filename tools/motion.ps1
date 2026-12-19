@@ -166,6 +166,7 @@ function Invoke-MountainMatrix([int]$hz, [string]$group, [string[]]$filters, [st
     Move-Item -LiteralPath $temp -Destination $target -Force
 }
 function Invoke-TerrainContract {
+    Invoke-LabGodot 'side-contract' @('--script','../tests/side_contract.gd','--quit-after','180') 'SIDE_CONTRACT .*errors=0'
     Invoke-LabGodot 'terrain-contract' @('--script','../tests/terrain_contract.gd','--quit-after','180') 'TERRAIN_CONTRACT .*errors=0'
 }
 function Invoke-RegressionChecks([string]$hz) {

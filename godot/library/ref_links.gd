@@ -5,16 +5,15 @@ const FLOW=preload("res://library/flow_rules.gd")
 const RULES=preload("res://library/links/humanoid.tres")
 const Stride=preload("res://library/links/running_flip.gd")
 const Choices=preload("res://library/motion_choices.gd")
+const SideFlip=preload("res://library/side_flip.gd")
 const SOURCE:={&"ref_010":&"Run",&"ref_060":&"Jog",&"ref_002":&"Walk",&"ref_005":&"Back",
     &"ref_038":&"Climb",&"ref_017":&"Jump",&"ref_018":&"Fall"}
 const TARGET:={KEY_SPACE:&"Jump",KEY_Q:&"FrontFlip",KEY_V:&"Roll",KEY_N:&"Slide",
-    KEY_E:&"BackFlip",KEY_X:&"Aerial",KEY_Y:&"Cartwheel",KEY_J:&"Dodge",KEY_C:&"Duck",KEY_Z:&"Crawl",KEY_F:&"Reach"}
+    KEY_E:&"BackFlip",SideFlip.KEY:SideFlip.FAMILY,KEY_Y:&"Cartwheel",KEY_J:&"Dodge",KEY_C:&"Duck",KEY_Z:&"Crawl",KEY_F:&"Reach"}
 const ENDING:={&"ref_053":&"Dodge",&"ref_054":&"Dodge",&"ref_065":&"SneakRoll",&"ref_062":&"StepUp",&"vault":&"Vault",&"run_vault":&"Vault",&"ref_034":&"Vault",
     &"wall":&"Mantle",&"mantle":&"Mantle",&"ledge_recover":&"Mantle",&"ref_042":&"Mantle",
     &"ref_063":&"Mantle",&"ref_064":&"Mantle",&"roll":&"Roll",&"run_roll":&"Roll",&"ref_045":&"Roll",
     &"landing_roll":&"Roll",&"ref_slide":&"Slide",&"ref_056":&"Cartwheel",&"ref_057":&"Cartwheel",
-    &"ref_058":&"Aerial",&"ref_059":&"Aerial",&"sideflip":&"Aerial",&"sideflip_left":&"Aerial",
-    &"run_sideflip":&"Aerial",&"run_sideflip_left":&"Aerial",
     &"frontflip":&"FrontFlip",&"run_frontflip":&"FrontFlip",&"backflip":&"BackFlip",&"run_backflip":&"BackFlip"}
 var stride:=Stride.new()
 var plant:=preload("res://library/links/plant.gd").new()
@@ -47,6 +46,7 @@ func finish() -> void:
 static func family(clip:StringName) -> StringName:
     if clip in Choices.FRONT:return &"FrontFlip"
     if clip in Choices.BACK:return &"BackFlip"
+    if clip in SideFlip.TAKES:return SideFlip.FAMILY
     return ENDING.get(clip,&"")
 
 static func pair(player:AnimationPlayer,dest:StringName) -> Dictionary:
@@ -127,7 +127,7 @@ func take(a,move:StringName,running:bool) -> StringName:
 
 func plan(a,move:StringName,flight) -> void:
     stride.clear()
-    if move in [&"ref_058",&"ref_059"]:
+    if move in SideFlip.COMPANY:
         # Keep the final 9/11 samples of the 60 Hz lead-in when moving/standing.
         if a.choices.quick:flight.side_lead=9 if a._ground_speed()>.6 else 11
         var back:StringName=Choices.BACK[0]
@@ -173,7 +173,7 @@ func begin(a,move:StringName) -> void:
         # A brief release beyond push-off avoids snapping the knee back.
         var dir:Vector3=Vector3.UP.cross(a._facing)*a._flight._along.x
         var span:float=a._flight.plant_duration()/a._action_rate
-        plant.start(a,0 if move==&"ref_058" else 1,false,dir,span+.05)
+        plant.start(a,SideFlip.plant_foot(move),false,dir,span+.05)
     _active=a.choices.chained
     if not _active:return
     if move not in Choices.FRONT+Choices.BACK:stride.clear()

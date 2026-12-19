@@ -1,7 +1,8 @@
 extends RefCounted
 ## Extra actions are selected by intent or support area. One common controller.
 const Pick=preload("res://library/motion_choices.gd")
-const FLIPS := [&"ref_058",&"ref_059"]+Pick.FRONT+Pick.BACK
+const SideFlip=preload("res://library/side_flip.gd")
+const FLIPS := SideFlip.COMPANY+Pick.FRONT+Pick.BACK
 const LOW := [&"ref_065",&"ref_slide",&"ref_045"]
 const DODGE := [&"ref_053",&"ref_054",&"step_left",&"step_right"]
 const GROUND := [&"ref_056",&"ref_057"]+DODGE+LOW

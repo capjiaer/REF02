@@ -2,6 +2,7 @@ extends RefCounted
 ## Short, in-memory history of the *blended* player poses, including manual
 ## support adjustments. Scrubbing changes a visible child, never the capsule,
 ## animation clock, input queue or physics world. One rig per history.
+const SideFlip=preload("res://library/side_flip.gd")
 const SECONDS := 6.0
 const CAPACITY := 2400
 var frames: Array[Dictionary] = []
@@ -106,8 +107,8 @@ func _store_flip(actor) -> void:
         elif not _pending.air and actor._blocked<=0. and actor._flight and actor._flight.stationary:
             _pending.in_place=true
             _pending.retreat_m=actor._flight.terrain.retreat
-            if _pending.clip in ["ref_058","ref_059"]:_pending.matched_turn=actor._flight.matched()
-        elif not _pending.air and actor._blocked<=0. and _pending.clip in ["ref_058","ref_059"]:
+            if _pending.clip in SideFlip.COMPANY:_pending.matched_turn=actor._flight.matched()
+        elif not _pending.air and actor._blocked<=0. and _pending.clip in SideFlip.COMPANY:
             _pending.matched_turn=actor._flight!=null and actor._flight.matched()
             if actor._flight and actor._flight.terrain.grade.active:
                 _pending.grade_m=actor._flight.terrain.grade.rise
@@ -163,7 +164,7 @@ func _surface(actor) -> String:
         if f.drop>0.:return "落差  %.0f cm" % (100.*f.drop)
         if f.matched():return "侧翻 · 后翻腾空距离"
         return "翻转路径可用"
-    if actor._action in [&"ref_058",&"ref_059"]:return "侧翻 · 原短距离"
+    if actor._action in SideFlip.COMPANY:return "侧翻 · 原短距离"
     if actor.footing.rim.active:return actor.footing.rim.mode
     if s.stairs.supported:return "前脚有支撑"
     var climbing:String=actor.practice.climb_state(actor)

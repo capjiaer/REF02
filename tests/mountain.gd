@@ -198,7 +198,10 @@ func _stations():
         for move in Routes.CAPTURES[lane]:
             expect(move in Routes.COMMANDS and lane in Routes.OPEN+Routes.CONFINED+Routes.LEDGES+hills.shifted.values(),"蒙皮用例没有对应的站位或输入")
             covered[move]=true
-    for move in Routes.COMMANDS:expect(covered.has(move),"新动作缺少蒙皮用例 "+move)
+    for move in Routes.COMMANDS:
+        expect(covered.has(move),"新动作缺少蒙皮用例 "+move)
+        var trial:Array=Routes.COMMANDS[move]
+        expect(trial.size()==5 and not trial[4].is_empty(),"操作缺少按键说明 "+move)
     for sample in Routes.NEARBY_CAPTURES:
         expect(sample[1] in Routes.CONFINED+hills.shifted.values(),"偏移采样需要墙边或角落")
         for move in sample[2]:expect(move in Routes.COMMANDS,"偏移采样未登记按键 "+move)
@@ -254,8 +257,11 @@ func _write_course():
     for keycode in hills.shifted:shortcuts[hills.shifted[keycode]]="Shift + "+OS.get_keycode_string(keycode)
     shortcuts[hills.edge_station]="Shift + ]"
     var moves:={}
-    for move in Routes.COMMANDS:moves[move]=Routes.COMMANDS[move][0]
-    var suite:={"version":version,"cm":CM,"commands":moves,"options":options,"names":hills.names,"keys":shortcuts,
+    var bindings:=[]
+    for move in Routes.COMMANDS:
+        moves[move]=Routes.COMMANDS[move][0]
+        bindings.append([move,Routes.COMMANDS[move][4]])
+    var suite:={"version":version,"cm":CM,"bindings":bindings,"commands":moves,"options":options,"names":hills.names,"keys":shortcuts,
         "results":Routes.RESULT_NAMES,
         "open":Routes.OPEN,"confined":Routes.CONFINED,"angles":hills.shifted.values(),
         "ledges":Routes.LEDGES,"steps":Routes.STEPS}

@@ -24,20 +24,6 @@ LABEL = {
     "seek": "转为试抓", "grip": "挂稳", "mount": "登顶", "fall": "接下落",
     "impact": "碰撞收势", "link_missed": "未接入", "braked": "落地收步",
 }
-KEY = {
-    "idle": "松键", "walk": "W", "jog": "Alt W", "backstep": "S",
-    "strafe_l": "A", "strafe_r": "D", "diagonal_l": "W A", "diagonal_r": "W D",
-    "brake": "冲刺松键", "reverse": "冲刺反按 S", "run": "Shift W",
-    "duck": "C W", "duck_l": "C A", "duck_r": "C D", "crawl": "Z W",
-    "crawl_back": "Z S", "crawl_l": "Z A", "crawl_r": "Z D",
-    "rise_duck": "C → C", "rise_crawl": "Z → Z", "jump": "空格", "leap": "跑 → 空格",
-    "front": "Q", "back": "E", "left": "A X", "right": "D X", "sprint_q": "跑 → Q",
-    "sprint_e": "跑 → E", "sprint_xl": "跑 → A X", "sprint_x": "跑 → D X",
-    "air_q": "空格 → Q", "air_e": "空格 → E", "leap_q": "跑跳 → Q", "leap_e": "跑跳 → E",
-    "front_roll": "Q → V", "sprint_v": "跑 → V", "roll": "V", "low_roll": "C → V",
-    "slide": "N", "step_l": "A J", "step_r": "D J", "cart_l": "A Y", "cart_r": "D Y",
-    "series": "U", "twist": "I", "wave": "G", "dance": "Shift G", "reach": "F", "jump_f": "空格 → F",
-}
 
 
 def require(test, message):
@@ -87,10 +73,12 @@ class Survey:
         self.suite_id = self.version.get("id")
         require(self.suite_id and len(self.suite_id) == 64, "缺少版本标识，请重跑 120 Hz skin")
         self.names = spec["commands"]
-        require(self.names.keys() == KEY.keys(), "按键表变化，请同步 terrain_actions.gd 与 terrain_report.py 的 KEY")
+        # The exerciser exports labels and shortcut text from the same rows it executes.
+        self.bindings = dict(spec["bindings"])
+        require(len(self.bindings) == len(spec["bindings"]) and self.names.keys() == self.bindings.keys()
+                and all(self.bindings.values()), "操作按键缺少登记或重复")
         require(spec["results"] == LABEL, "地形结果名称改变，需同步统计范围和完成条件")
-        self.moves = [m for m in (*KEY, *[k for k in self.names if k not in KEY])
-                      if m in self.names and m not in REACH]
+        self.moves = [m for m in self.bindings if m not in REACH]
         self.episodes = meta["episodes"]
         self.sites = spec["open"] + spec["confined"] + spec["angles"]
         self.per_cell = len(BODIES) * len(HZ) * len(spec["cm"])
@@ -185,7 +173,7 @@ class Survey:
             "bodies": BODIES, "profiles": list(self.slot), "cm": s["cm"], "hz": HZ,
             "sites": {str(i): [self.site(i), self.shortcut(i)] for i in self.sites + s["ledges"]},
             "areas": {"base": s["open"] + s["confined"], "angles": s["angles"], "ledges": s["ledges"]},
-            "moves": {k: [self.names[k], KEY.get(k, k)] for k in (*self.moves, *REACH)},
+            "moves": {k: [self.names[k], self.bindings[k]] for k in (*self.moves, *REACH)},
             "options": s["options"], "events": list(self.events), "pass": PASS, "label": LABEL,
             "reach": REACH, "attempts": sum(self.checked.values()), "ledge": self.ledge(),
         }
@@ -373,7 +361,7 @@ class Survey:
         for key in self.moves:
             field = sum((self.cells[lane, key] for lane in s["open"]), Counter())
             limited = sum((self.cells[lane, key] for lane in s["confined"] + s["angles"]), Counter())
-            rows.append([self.names[key], KEY.get(key, key), share(field), share(limited), notes(limited)])
+            rows.append([self.names[key], self.bindings[key], share(field), share(limited), notes(limited)])
         table(out, cols, rows)
         if self.rejected:
             out.extend(("### 哪些输入会受阻", "",

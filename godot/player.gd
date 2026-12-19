@@ -46,11 +46,12 @@ const LEAP_LEFT := [&"walk_jump_start",&"walk_jump_air",&"walk_jump_land"]
 const LEAP_RIGHT := [&"walk_jump_r_start",&"walk_jump_r_air",&"walk_jump_r_land"]
 const TAKE_LEFT := [&"run_jump_start",&"run_jump_air",&"run_jump_land"]
 const TAKE_RIGHT := [&"run_jump_r_start",&"run_jump_r_air",&"run_jump_r_land"]
+const SideFlip=preload("res://library/side_flip.gd")
 const RUN_VARIANTS := {
     &"moon_twist": &"run_moon_twist",
     &"roundoff_backflip": &"run_roundoff_backflip",
     &"roll": &"run_roll", &"frontflip": &"run_frontflip", &"backflip": &"run_backflip",
-    &"sideflip": &"run_sideflip", &"sideflip_left": &"run_sideflip_left"
+    SideFlip.STAND[0]:SideFlip.RUN[0],SideFlip.STAND[1]:SideFlip.RUN[1]
 }
 const ACTION_KEYS := [KEY_Y, KEY_N, KEY_J, KEY_SPACE, KEY_Q, KEY_E, KEY_X, KEY_U, KEY_I, KEY_V, KEY_F, KEY_C, KEY_Z, KEY_CTRL]
 const ROLLS := [&"roll", &"run_roll", &"landing_roll"] + RefMoves.LOW
@@ -770,10 +771,10 @@ func _check_interaction(side_input := 0) -> void:
                 _begin(&"ref_056" if side_input<0 else &"ref_057")
             elif _key == KEY_J:
                 _begin(&"step_left" if side_input < 0 else &"step_right")
-            elif choices.selected.side=="auto" and footwork.enabled and not _is_running() and _anim.has_animation(&"ref_058"):
-                _begin(&"ref_058" if side_input<0 else &"ref_059")
+            elif choices.selected.side=="auto" and footwork.enabled and not _is_running() and _anim.has_animation(SideFlip.COMPANY[0]):
+                _begin(SideFlip.COMPANY[SideFlip.index(side_input)])
             else:
-                _begin(&"sideflip_left" if side_input < 0 else &"sideflip")
+                _begin(SideFlip.STAND[SideFlip.index(side_input)])
         KEY_N: _begin(&"ref_slide")
         KEY_V: _begin(&"roll")
         KEY_G: _begin(&"ref_055" if _sprint and _anim.has_animation(&"ref_055") else &"wave")
@@ -1263,7 +1264,7 @@ func _begin(move: StringName) -> void:
     var intent:=""
     if move in [&"frontflip",&"run_frontflip"]:intent="frontflip"
     elif move in [&"backflip",&"run_backflip"]:intent="backflip"
-    elif move in [&"sideflip",&"sideflip_left",&"run_sideflip",&"run_sideflip_left",&"ref_058",&"ref_059"]:intent="sideflip"
+    elif move in SideFlip.TAKES:intent=SideFlip.INTENT
     move=choices.action(move,running,_left_leads())
     move=ref_links.take(self,move,running)
     if intent!="":

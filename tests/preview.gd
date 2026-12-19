@@ -107,7 +107,8 @@ func test_episode(line:Array,n:int,variant:int) -> void:
             label+" 缺 "+expected+" "+str(seen.keys()))
     elif family=="side":
         var company:=n==5 or (n==3 and variant==3)
-        var expected:=("ref_058" if variant==1 else "ref_059") if company else ("sideflip_left" if variant==1 else "run_sideflip" if variant==2 else "sideflip")
+        var expected:String=["sideflip","sideflip_left","run_sideflip","sideflip","run_sideflip_left"][variant]
+        if company:expected="ref_058" if variant in [1,4] else "ref_059"
         expect(expected in seen,label+" 方向不符 "+expected+" "+str(seen.keys()))
     elif family=="links" and variant==2:
         expect(("ref_045" in seen or "roll" in seen) and ("ref_043" in seen or "ref_043_r" in seen),label+" 没有从滚翻接前翻 "+str(seen.keys()))

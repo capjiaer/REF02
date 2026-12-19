@@ -5,10 +5,11 @@ const Avatar=preload("res://library/avatar.gd")
 const Runner=preload("res://player.gd")
 const FLOOR=preload("res://library/studio_floor.gdshader")
 const SKY:=Color("283c54")
+const SideFlip=preload("res://library/side_flip.gd")
 const OPTIONS:={
     "links":["续跑","收步","滚接翻","跳接滚","铲接跳"],"response":["步行","冲刺"],"direction":["横移","后退"],
     "strafe":["左移","右移","后退"],"front":["原地","助跑"],
-    "back":["原地","助跑"],"side":["向右","向左","助跑","保持朝向"],
+    "back":["原地","助跑"],"side":SideFlip.PREVIEWS,
     "roll":["原地","助跑"],"dodge":["向右","向左"],"air":["接前翻","接后翻"],
     "sneak":["向前","后退","左移","右移"],"crawl":["向前","后退"],
     "turn":["步行折返","原地转身"]
@@ -138,7 +139,7 @@ func replay() -> void:
     _snap=true
     _fraction=0.
     _hold=false
-    runner.footwork.enabled=(family=="strafe" or (family=="side" and mode==3)
+    runner.footwork.enabled=(family=="strafe" or (family=="side" and mode==SideFlip.KEEP_FACING)
         or (family=="turn" and mode==1) or (family=="sneak" and mode!=0))
     runner.reset_player()
     # Each demo is an isolated input tape. Do not inherit the previous
@@ -167,10 +168,21 @@ func replay() -> void:
             _add(1.14,0,0,-1,true)
             _add(1.)
         "strafe":_add(3.,0,[-1,1,0][mode],int(mode==2))
-        "front","back","side","roll","dodge":
-            var key:int={"front":KEY_Q,"back":KEY_E,"side":KEY_X,"roll":KEY_V,"dodge":KEY_J}[family]
-            var run:=mode==2 if family=="side" else (family!="dodge" and mode==1)
-            var side:=-1 if mode==1 and family in ["side","dodge"] else 0
+        "side":
+            var spec:Array=SideFlip.COMMANDS[SideFlip.EXAMPLES[mode]]
+            var run:bool=spec[3]=="run"
+            if run:_add(.65,0,0,-1,true)
+            # A fresh right take demonstrates the default. Explicit left
+            # input is held briefly, not through the entire landing.
+            if spec[2]<0:
+                _add(.08,spec[1],spec[2],-int(run),run)
+                _add(2.07,0,0,-int(run),run)
+            else:
+                _add(2.15,spec[1],0,-int(run),run)
+        "front","back","roll","dodge":
+            var key:int={"front":KEY_Q,"back":KEY_E,"roll":KEY_V,"dodge":KEY_J}[family]
+            var run:=family!="dodge" and mode==1
+            var side:=-1 if mode==1 and family=="dodge" else 0
             if run:_add(.65,0,0,-1,true)
             var time:=.98 if family=="dodge" else 1.6 if family=="roll" else 2.15
             if side:
