@@ -458,7 +458,7 @@ func compare() -> void:
 
 func handle(event: InputEvent) -> void:
     if event is InputEventMouseMotion:
-        if _runner.has_mouse_look() and Engine.get_process_frames()>_runner._capture_frame:
+        if _runner.has_mouse_look() and Engine.get_process_frames()>_runner._camera.capture_frame:
             _auto_view=false
             yaw=wrapf(yaw-event.screen_relative.x*.005,-PI,PI)
             pitch=clampf(pitch+event.screen_relative.y*.004,-.15,1.25)

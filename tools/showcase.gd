@@ -391,12 +391,12 @@ func _rewind() -> void:
     _check(actor.recent.offset==30 and actor.recent.current().clip=="run_frontflip","回看没有定位到半秒前")
     use_lab_ui=true
     actor._camera.make_current()
-    actor._orbit=Vector2(-.63,.15)
-    actor._zoom=3.55
+    actor._camera.orbit=Vector2(-.63,.15)
+    actor._camera.zoom=3.55
     for i in 28:
         actor._process(DT)
     for i in 108:
-        actor._orbit.x=lerpf(-.63,-1.96,smoothstep(0.,90.,i))
+        actor._camera.orbit.x=lerpf(-.63,-1.96,smoothstep(0.,90.,i))
         if i>=73 and i%4==0:
             _event(KEY_PERIOD)
         actor._process(2.*DT)

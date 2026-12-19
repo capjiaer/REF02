@@ -37,8 +37,8 @@ var _carry_fall:=false
 func jump_gravity() -> float:
     if _carry_fall:return FlipFlight.GRAVITY
     return COURT_GRAVITY if _court_jump and (air_link.armed or air_link.active) else GRAVITY
-const CAMERA_PITCH := 0.41
-const CAMERA_RANGE := 4.12
+const Course=preload("res://library/course_controls.gd")
+const FollowCamera=preload("res://library/follow_camera.gd")
 # 由当前真实速度决定，原地按住 Shift 不会进入助跑片段。
 const RUN_THRESHOLD := 2.45
 const JUMP := [&"jump_start",&"jump_air",&"jump_land"]
@@ -74,7 +74,6 @@ var footwork := FacingGait.new()
 var expression: RefCounted
 var inspecting := false
 var _single_step := false
-var _orbit := Vector2.ZERO
 
 var _model: Node3D
 var _anim: AnimationPlayer
@@ -137,20 +136,9 @@ var _grip_time := -1.0
 var _held := Vector3.ZERO
 var _sprint := false
 
-var _camera := Camera3D.new()
-var _yaw := 0.0
-var _pitch := CAMERA_PITCH
-var _zoom := CAMERA_RANGE
-var _view_yaw := 0.0
-var _view_pitch := CAMERA_PITCH
-var _view_range := CAMERA_RANGE
-var _view_height := 1.35
-var _game_window := false
-var _owns_mouse := false
-var _capture_frame := -1
+var _camera:=FollowCamera.new()
+var _yaw:=0.
 var _panels: Dictionary[Node3D, AABB] = {}
-var _fades: Dictionary[Node3D, float] = {}
-var _focus_joints:=PackedInt32Array()
 
 
 func _ready() -> void:
@@ -163,24 +151,13 @@ func _ready() -> void:
     _shape.shape = _capsule
     add_child(_shape)
     _set_height(HEIGHT)
-    _camera.name = "FollowCamera"
-    _camera.top_level = true
-    _camera.fov = 54.0
-    _camera.near = 0.055
     add_child(_camera)
     _camera.current = true
 
 
 func _bind_contacts() -> void:
     expression=_model.get_meta("expression")
-    # The visible head and forearms can be over half a metre ahead of
-    # the capsule during a crawl. Rebind on every creature swap.
-    var sk:=_anim.get_parent() as Skeleton3D
-    _focus_joints.clear()
-    for name in [&"head",&"spine_03",&"pelvis",&"lowerarm_l",&"lowerarm_r",&"head_leaf",&"hand_l",&"hand_r"]:
-        var index:=sk.find_bone(name)
-        if index>=0:
-            _focus_joints.append(index)
+    _camera.bind_focus(_anim.get_parent() as Skeleton3D)
     surfaces.bind(_anim)
     _sole.bind_to(_anim)
     _tail.bind_to(_anim)
@@ -202,7 +179,7 @@ func setup(model: Node3D, anim: AnimationPlayer, preview:=false) -> void:
         office=get_parent().get_node("Arena").office
         mountain=get_parent().get_node("Arena").mountain
         _cache_panels()
-        _start_mouse_look.call_deferred()
+        _camera.start_mouse_look.call_deferred()
     reset_player()
 
 func change_model(model: Node3D, anim: AnimationPlayer) -> void:
@@ -224,40 +201,16 @@ func change_model(model: Node3D, anim: AnimationPlayer) -> void:
     expression.write(face)
 
 
-func _start_mouse_look() -> void:
-    # 只在正常启动的主场景中接管指针。自定义 SceneTree、后台测试和预览均跳过。
-    if DisplayServer.get_name() == "headless" or Engine.is_editor_hint() or get_tree().get_script() != null:
-        return
-    var scene := get_tree().current_scene
-    if scene != get_parent() or scene.scene_file_path != "res://main.tscn":
-        return
-    _game_window = true
-    get_window().focus_exited.connect(release_mouse_look)
-    _capture_mouse()
-
-
 func _capture_mouse() -> void:
-    if not _game_window or not get_window().has_focus() or not get_window().visible:
-        return
-    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-    _owns_mouse = true
-    # 舍弃系统把指针移到窗口中心时产生的移动量。
-    _capture_frame = Engine.get_process_frames()
+    _camera.capture_mouse()
 
 
 func has_mouse_look() -> bool:
-    return _owns_mouse and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+    return _camera.has_mouse_look()
 
 
 func release_mouse_look() -> void:
-    if has_mouse_look():
-        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-    _owns_mouse = false
-
-
-func _exit_tree() -> void:
-    release_mouse_look()
-    _restore_panels()
+    _camera.release_mouse_look()
 
 
 func reset_player(lane: int = 0) -> void:
@@ -276,22 +229,7 @@ func reset_player(lane: int = 0) -> void:
     frozen = false
     _single_step = false
     _restore_panels()
-    # R 留出冲刺、起跳和落地空间，数字键仍直接到各障碍的起点。
-    global_position = Vector3((lane-2)*4.0,0.0,4.0) if lane in [1,2,3] else Vector3(0.0,0.0,8.0)
-    if not office and lane in practice.START:
-        global_position=practice.START[lane]
-    if mountain:
-        station=clampi(lane,1,mountain.starts.size())
-        global_position=mountain.spawn(station)
-    elif office:
-        station=clampi(lane,1,Office.ORIGINS.size())
-        global_position=Office.ORIGINS[station-1]
-    elif lane in [4,5]:
-        for panel in _panels:
-            var box: AABB=_panels[panel]
-            if (lane==4 and panel.is_in_group(&"tunnel") and box.size.x>1.) or (lane==5 and panel.is_in_group(&"wall")):
-                global_position=Vector3(box.get_center().x,box.end.y+.001,box.position.z+.275)
-                break
+    Course.place(self,lane)
     velocity = Vector3.ZERO
     speed_mps = 0.0
     _key = 0
@@ -321,7 +259,7 @@ func reset_player(lane: int = 0) -> void:
     _next_key = 0
     _next_window = 0.0
     _set_height(HEIGHT)
-    _yaw=mountain.starts[station-1].y if mountain else Office.angle(station) if office else 0.
+    _yaw=Course.yaw(self)
     _facing = Vector3.FORWARD.rotated(Vector3.UP,_yaw)
     if _model:
         footing.reset(_model)
@@ -333,27 +271,13 @@ func reset_player(lane: int = 0) -> void:
         _play(&"idle", "站立", 0.0)
         _anim.seek(0.,true)
         expression.write(Vector3.ZERO)
-    _pitch = CAMERA_PITCH
-    _zoom = CAMERA_RANGE
-    _view_yaw = _yaw
-    _view_pitch = _pitch
-    _view_range = _zoom
-    _view_height = camera_height() if mountain else 1.35
-    _place_camera()
-    # A station can put the camera behind both faces of an L. Fade
-    # them on the teleport frame instead of flashing a solid wall.
-    if mountain and _anim:_fade_panels(.1)
+    _camera.reset_view(self)
     hint = ""
     reset_physics_interpolation()
 
 
 func _rotate_view(motion: Vector2) -> void:
-    if frozen:
-        _orbit.x = wrapf(_orbit.x-motion.x*.0036,-PI,PI)
-        _orbit.y = clampf(_orbit.y+motion.y*.003,-.17,1.19)
-        return
-    _yaw = wrapf(_yaw - motion.x * 0.0036, -PI, PI)
-    _pitch = clampf(_pitch + motion.y * 0.0030, -0.17, 1.19)
+    _yaw=_camera.drag(motion,_yaw,frozen)
 
 
 func _toggle_facing() -> void:
@@ -370,7 +294,7 @@ func _unhandled_input(event: InputEvent) -> void:
             _capture_mouse()
         return
     if event is InputEventMouseMotion:
-        if has_mouse_look() and Engine.get_process_frames() > _capture_frame:
+        if has_mouse_look() and Engine.get_process_frames() > _camera.capture_frame:
             _rotate_view(event.screen_relative)
     elif event is InputEventMouseButton and event.pressed:
         if event.button_index == MOUSE_BUTTON_LEFT and not has_mouse_look():
@@ -379,32 +303,17 @@ func _unhandled_input(event: InputEvent) -> void:
             _key = KEY_J
         elif event.button_index == MOUSE_BUTTON_MIDDLE and has_mouse_look():
             _toggle_facing()
-        elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
-            _zoom = maxf(2.45, _zoom - 0.42)
-        elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-            _zoom = minf(7.8, _zoom + 0.42)
+        else:
+            _camera.wheel(event.button_index)
     elif event is InputEventKey and event.pressed:
         var code: int = event.physical_keycode if event.physical_keycode else event.keycode
         if event.echo and code not in [KEY_PERIOD, KEY_COMMA, KEY_N, KEY_LEFT, KEY_RIGHT]:
             return
-        if mountain and event.shift_pressed and code==KEY_BRACKETRIGHT:
-            reset_player(mountain.edge_station)
-            return
-        if mountain and event.shift_pressed and code in mountain.shifted:
-            reset_player(mountain.shifted[code])
-            return
-        if mountain and code in mountain.KEYS:
-            reset_player(mountain.KEYS[code])
-            return
-        if not mountain and office and event.shift_pressed and code in Office.SHIFT_KEYS:
-            reset_player(Office.SHIFT_KEYS[code])
-            return
-        if not mountain and office and code in Office.KEYS:
-            reset_player(Office.KEYS[code])
+        var lane:=Course.destination(self,code,event.shift_pressed)
+        if lane>=0:
+            reset_player(lane)
             return
         match code:
-            KEY_0:
-                if office:reset_player(station)
             KEY_A, KEY_D:
                 # A quick tap can start and finish between two physics ticks.
                 if not frozen and not recent.offset and not Input.is_physical_key_pressed(KEY_D if code==KEY_A else KEY_A):
@@ -430,8 +339,6 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_HOME:
                 if frozen:
                     recent.seek(_model,0)
-            KEY_R: reset_player()
-            KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: reset_player(code - KEY_0)
             KEY_Y, KEY_C, KEY_Z, KEY_CTRL, KEY_Q, KEY_E, KEY_X, KEY_U, KEY_I, KEY_J, KEY_F, KEY_G, KEY_V, KEY_SPACE:
                 if not recent.offset:
                     # Two key-downs can arrive before the next physics tick.
@@ -445,7 +352,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func freeze(enabled: bool) -> void:
     if enabled and not frozen:
-        _orbit = Vector2(_yaw,_pitch)
+        _camera.start_orbit(_yaw)
     if not enabled:
         recent.seek(_model,0)
     frozen = enabled
@@ -453,9 +360,7 @@ func freeze(enabled: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
-    if office and not inspecting:
-        var outside:=maxf(absf(position.x),absf(position.z))>mountain.BOUNDS if mountain else Vector2(position.x,position.z).length()>21.4
-        if global_position.y< -3. or outside:reset_player(station)
+    if office and not inspecting and Course.outside(self):reset_player(station)
     if not _model or inspecting or (frozen and not _single_step):
         return
     _single_step = false
@@ -1590,68 +1495,11 @@ func _trajectory(t: float) -> Vector3:
 func _process(delta: float) -> void:
     if not _model or inspecting:
         return
-    # 镜头逐渲染帧更新，转向与物理帧率、慢动作倍率无关。
-    var dt := delta / maxf(Engine.time_scale, 0.001)
-    _view_yaw = _orbit.x if frozen else _yaw
-    var target_height:=_paused_height() if frozen else camera_height()
-    _view_height = lerpf(_view_height, target_height, 1.0 - exp(-(14. if frozen else 7.5) * dt))
-    _view_range = lerpf(_view_range, _zoom, 1.0 - exp(-18.0 * dt))
-    var floor_limit := asin(clampf((0.15 - _view_height) / _view_range, -1.0, 1.0))
-    _view_pitch = maxf(_orbit.y if frozen else _pitch, floor_limit)
-    _place_camera()
-    _fade_panels(dt)
+    _camera.follow(self,delta)
 
 
 func camera_height() -> float:
-    var height := 0.43 if _pose == PRONE else (0.96 if _pose == DUCK else 1.35)
-    if _goal > 0.0 and _duration>0.:
-        var goal := 0.43 if _goal == PRONE else (0.96 if _goal == DUCK else 1.35)
-        height = lerpf(height, goal, smoothstep(0.0, 1.0, _elapsed / _duration))
-    # Preserve a ground reference during the ballistic arc. Following every
-    # centimetre of the jump with the camera hides the impulse and touchdown.
-    var level:=global_position.y
-    if _action==&"" and _air_time>0.:
-        level=lerpf(level,_launch_plane,.66)
-    if (_action.contains("flip") or _action in RefMoves.FLIPS or _action.ends_with("moon_twist") or _action==&"wall_rebound") and _approach<=0.:
-        var phase:=_elapsed/_duration
-        var ease_in:=smoothstep(0.,.14,phase)*(1.-smoothstep(.84,1.,phase))
-        var baseline:=_start.y
-        if _flight:
-            var lift:=_flight.terrain.rise if _flight.terrain.active else -_flight.drop
-            baseline+=lift*smoothstep(.30,1.0,_flight.phase(_elapsed))
-        level=lerpf(level,baseline,.75)
-        height-=.25*ease_in
-    elif _action in ROLLS:
-        height-=.47*smoothstep(0.,.22,_elapsed/_duration)*(1.-smoothstep(.70,1.,_elapsed/_duration))
-    return level+height*fit.ratio
-
-
-func _paused_height() -> float:
-    var sk:=_anim.get_parent() as Skeleton3D
-    var low:=INF
-    var high:=-INF
-    for joint in range(1,sk.get_bone_count()):
-        var value:=sk.to_global(sk.get_bone_global_pose(joint).origin).y
-        low=minf(low,value)
-        high=maxf(high,value)
-    return maxf(.40,(low+high)*.5+.12)
-
-
-func _place_camera() -> void:
-    var origin: Vector3=recent.current().origin if recent.offset else global_position
-    var pivot := Vector3(origin.x, _view_height, origin.z)
-    var back := Vector3.BACK.rotated(Vector3.UP, _view_yaw)
-    _camera.global_position = pivot + (back * cos(_view_pitch) + Vector3.UP * sin(_view_pitch)) * _view_range
-    if mountain:
-        # Keep the whole sight line above convex rises, including replays.
-        var eye:=_camera.global_position
-        var lift:=0.
-        for i in range(1,10):
-            var t:=i/9.
-            var at:=pivot.lerp(eye,t)
-            lift=maxf(lift,(mountain.level(at.x,at.z)+.18-at.y)/t)
-        _camera.global_position.y+=lift
-    _camera.look_at(pivot)
+    return _camera.height_for(self)
 
 
 func _cache_panels() -> void:
@@ -1665,47 +1513,8 @@ func _cache_panels() -> void:
 
 
 func _fade_panels(dt: float) -> void:
-    var eye := _camera.global_position
-    var sample:=recent.current()
-    var origin: Vector3=sample.get("origin",global_position)
-    var height: float=sample.get("height",_pose)
-    var points:=PackedVector3Array([origin+Vector3.UP*height*.28,origin+Vector3.UP*height*.80])
-    var sk:=_anim.get_parent() as Skeleton3D
-    for index in _focus_joints:
-        points.append(sk.to_global(sk.get_bone_global_pose(index).origin))
-    for body in _panels:
-        var fade := _fades.get(body, 0.0) as float
-        # 回显时多留一点边缘容差，避免贴着遮挡边界时闪烁。
-        var box := _panels[body].grow(0.12 if fade > 0.0 else 0.05)
-        var blocked:=false
-        for i in points.size():
-            # Do not hide the support itself merely because the elbow
-            # is close to it. Only consider an intervening section.
-            var point:=points[i]
-            if i>=2:
-                point=point.move_toward(eye,.14)
-            if box.intersects_segment(eye,point)!=null:
-                blocked=true
-                break
-        # The upper edge of a solid wall is also a handhold. Keep it
-        # legible through the fade when the camera is on the other side.
-        var target := (0.77 if body.is_in_group(&"wall") else 0.91) if blocked else 0.0
-        if fade != target:
-            _set_fade(body, move_toward(fade, target, dt * (14.0 if blocked else 6.0)))
-
-
-func _set_fade(body: Node3D, fade: float) -> void:
-    _fades[body] = fade
-    if RenderingServer.get_current_rendering_method() == "forward_plus":
-        for child in body.get_children():
-            if child is GeometryInstance3D:
-                child.transparency = fade
-    else:
-        body.visible = fade < 0.45
+    _camera.fade_panels(self,dt)
 
 
 func _restore_panels() -> void:
-    for body in _fades:
-        if is_instance_valid(body):
-            _set_fade(body, 0.0)
-    _fades.clear()
+    _camera.restore_panels()

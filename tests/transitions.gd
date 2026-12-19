@@ -370,11 +370,11 @@ func _sightline() -> void:
         return
     for i in 10:
         actor._fade_panels(dt)
-    _check(actor._fades.get(panel,0.)>.85,"侧墙挡住匍匐前臂")
+    _check(actor._camera.fades.get(panel,0.)>.85,"侧墙挡住匍匐前臂")
     actor._camera.global_position=actor.position+Vector3(0.,.64,3.9)
     for i in roundi(.3*hz):
         actor._fade_panels(dt)
-    _check(actor._fades.get(panel,0.)==0.,"移开镜头时侧墙未恢复")
+    _check(actor._camera.fades.get(panel,0.)==0.,"移开镜头时侧墙未恢复")
     _reset()
 
 func _airborne_stance() -> void:
