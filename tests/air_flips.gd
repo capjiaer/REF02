@@ -1,4 +1,4 @@
-extends "office.gd"
+extends "course_driver.gd"
 ## Compare matched launches through the contact tick. An airborne front
 ## flip can change horizontal reach, never the initial jump or its gravity.
 const LANES:={"open":1,"last":10,"top":18,"close":18,"tread":14,"side":12,"bar":2,"low":2,"ramp":6}

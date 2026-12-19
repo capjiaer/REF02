@@ -1,4 +1,4 @@
-extends "office.gd"
+extends "course_driver.gd"
 ## Exercise ordinary Space and W separately from F traversal. Include
 ## input on the transfer tick before a physical floor contact is reported.
 var toes:=0

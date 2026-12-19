@@ -1,4 +1,4 @@
-extends "office.gd"
+extends "course_driver.gd"
 ## Exercise named cell joins through the actual input path. Do not create
 ## poses here. Check playback, physical flight, interruption and fallback.
 const COMMANDS:={"jump":KEY_SPACE,"frontflip":KEY_Q,"backflip":KEY_E,"sideflip":KEY_X}

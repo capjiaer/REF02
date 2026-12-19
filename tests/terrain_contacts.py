@@ -123,7 +123,7 @@ def hills(model, terrain):
             gap = mm.max() if key == "standing" else mm.min(axis=1).max()
             details[key + "_mm"] = round(float(gap), 2)
             details[key + "_frames"] = len(mm)
-        yield row(model, name, 0, info, minimum, turn, **details)
+        yield row(model, name, 0, info, minimum, turn, suite_id=info["suite_id"], **details)
 
 
 def failed(item):

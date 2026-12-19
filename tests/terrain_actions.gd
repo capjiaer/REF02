@@ -114,7 +114,14 @@ const CAPTURES:={
 # Seed, station, inputs. Include grazing the end of a wall, turning
 # diagonally into a corner and jumping with one's back to both walls.
 const AIR_INPUTS:=["air_q","air_e","leap_q","leap_e"]
-const AIR_AND_SIDE:=AIR_INPUTS+["left","right","sprint_x","sprint_xl"]
+const SIDE_INPUTS:=["left","right","sprint_x","sprint_xl"]
+const AIR_AND_SIDE:=AIR_INPUTS+SIDE_INPUTS
+# A small reproducible cross-section. Kept separate from the published grid.
+const PILOT:={
+    10:SIDE_INPUTS,21:["front","left","right"],23:["back"],
+    25:["left","right"],27:["left","right","slide"],28:["left","right","slide"],
+    31:["sprint_x"],32:["idle","jog","backstep","crawl_back","crawl_r","right","sprint_x","front_roll","air_q"]
+}
 const NEARBY_CAPTURES:=[
     [42013,6,AIR_AND_SIDE],[42013,18,AIR_INPUTS],[42013,21,AIR_INPUTS],
     [42013,26,AIR_INPUTS],[42013,27,AIR_INPUTS],[42013,28,AIR_INPUTS],
@@ -146,7 +153,7 @@ const SETTINGS:={
     "run":["run","leap"], "starts":["run","brake"], "jog":["jog"],
     "walk":["walk"], "strafe":["strafe_l","strafe_r","backstep"], "idle":["idle"],
     "front":["front","sprint_q"], "back":["back","sprint_e"],
-    "side":["left","right","sprint_x","sprint_xl"], "roll":["roll","sprint_v"],
+    "side":SIDE_INPUTS, "roll":["roll","sprint_v"],
     "dodge":["step_l","step_r"], "jump":["jump"], "air":["air_q","air_e"],
     "links":["sprint_q","sprint_x"], "duck":["rise_duck"], "sneak":["duck","duck_l"],
     "prone":["rise_crawl"], "crawl":["crawl","crawl_back"], "turn":["reverse"]

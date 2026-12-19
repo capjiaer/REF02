@@ -1,4 +1,4 @@
-extends "office.gd"
+extends "course_driver.gd"
 ## Check a real rim with the motor still running, then turn and step off.
 ## A level pair of tiles is the negative control. A narrow pedestal must
 ## report one real supporting foot, never an invented second floor.
@@ -57,7 +57,8 @@ func _record(suffix:String) -> void:
     label="rim%d_%s"%[height,suffix]
     if not save:return
     capture(label)
-    info.top=[[shelf.position.x,shelf.position.y,shelf.position.z],[shelf.end.x,shelf.end.y,shelf.end.z]]
+    recorder.info.suite_id=suite_id
+    recorder.info.top=[[shelf.position.x,shelf.position.y,shelf.position.z],[shelf.end.x,shelf.end.y,shelf.end.z]]
 
 func _stand(index:int,corner:bool) -> void:
     var origin:Vector3=a.mountain.spawn(a.mountain.edge_station)
@@ -180,6 +181,8 @@ func _leave(which:String) -> void:
     expect(max_turn*hz<(1850. if which=="out" else 1350.),"起步或跨出台沿时腿部突转 "+str(max_turn))
     departures+=1
 
+var suite_id:String
+
 func run():
     scene=load("res://main.tscn").instantiate()
     root.add_child(scene)
@@ -194,6 +197,7 @@ func run():
     _pad(Vector3(4.,.25,4.),Vector3(-5.,13.,-5.),yaw)
     await physics_frame
     await physics_frame
+    if save:suite_id=preload("terrain_version.gd").describe(a).id
     var hit:Dictionary=a.perception.ground(Vector3(5.,10.,-19.2),.1,4.)
     shelf=a._panels[hit.collider]
     for actor in 3:

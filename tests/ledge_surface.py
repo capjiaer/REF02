@@ -45,7 +45,7 @@ def measure(model, feet, cm, case):
     clearance = np.minimum(xyz - lo, hi - xyz)[:, :, (0, 2)].min(axis=2)
     height = xyz[:, :, 1] - hi[1]
     contact = np.where(clearance >= 0, height, np.inf)
-    row = {"actor": model.id, "cm": cm, "case": case, "frames": len(frames),
+    row = {"actor": model.id, "suite_id": info["suite_id"], "cm": cm, "case": case, "frames": len(frames),
            "minimum_mm": round(1000 * minimum, 3)}
     if case in STANDS:
         # Let the weight transfer finish. During the look-around include

@@ -48,7 +48,7 @@ def require(test, message):
 def outcome_detail(r):
     # A two-part input can finish its first clip before the next is refused.
     if (r["result"] == "blocked" and r["move"] == "front_roll"
-            and r["inverted"] and "landing_roll" not in r["seen"]):
+            and r["inverted"] and r["follow_up"] == "blocked"):
         return "前翻已转过，接滚翻时" + (r["reason"] or "受阻")
     return r["reason"]
 
@@ -83,6 +83,9 @@ class Survey:
         self.folder = folder
         meta = json.loads((folder / "mountain.json").read_bytes())
         self.spec = spec = meta["suite"]
+        self.version = spec.get("version", {})
+        self.suite_id = self.version.get("id")
+        require(self.suite_id and len(self.suite_id) == 64, "缺少版本标识，请重跑 120 Hz skin")
         self.names = spec["commands"]
         require(self.names.keys() == KEY.keys(), "按键表变化，请同步 terrain_actions.gd 与 terrain_report.py 的 KEY")
         require(spec["results"] == LABEL, "地形结果名称改变，需同步统计范围和完成条件")
@@ -153,6 +156,7 @@ class Survey:
         by_actor = {body: {} for body in BODIES}
         samples = defaultdict(dict)
         for r in rows:
+            require(r.get("suite_id") == self.suite_id, "台沿蒙皮与地形目录版本不符")
             key = r["actor"], r["cm"]
             require(r["case"] not in samples[key], f"重复的台沿数据 {key}")
             samples[key][r["case"]] = r
@@ -218,6 +222,7 @@ class Survey:
         with path.open(encoding="utf8") as stream:
             for index, line in enumerate(stream, 1):
                 r = json.loads(line)
+                require(r.get("suite_id") == self.suite_id, f"{path.name} 第 {index} 行与地形目录版本不符")
                 uid = r["body"], r["cm"], r["station"], r["variant"], r["move"]
                 require(uid in remaining and r["hz"] == hz, f"{path.name} 第 {index} 行重复或未登记 {uid}")
                 remaining.remove(uid)
@@ -307,6 +312,7 @@ class Survey:
 
     def skin(self):
         items = json.loads((self.folder / "mountain_skin.json").read_bytes())
+        require(all(i.get("suite_id") == self.suite_id for i in items), "山地蒙皮与地形目录版本不符")
         expected = set(product(BODIES, self.episodes))
         require({ep.split("_", 3)[-1] for ep in self.episodes} == set(self.names), "有操作未做蒙皮复核")
         require(len(items) == len(expected) and {(i["actor"], i["episode"]) for i in items} == expected,
@@ -341,7 +347,8 @@ class Survey:
         out = [
             "# 山地、墙边和转角实测", "",
             "[按角色和动作筛选](山地动作查询.html)　[打开训练场](../山地训练场.cmd)　[试玩路线](明早试玩.md)　[运动框架](运动框架.md)　[操作登记表](../tests/terrain_actions.gd)", "",
-            f"公司默认搭配共 **{full:,} 次**，另有 **{q['variants']:,} 次** 单项替换。"
+            f"Godot {self.version['engine']} · {self.version['space']} · 测试版本 `{self.suite_id[:12]}`。", "",
+            f"公司默认搭配共 **{full:,} 次**，另有 **{q['variants']:,} 次** 备选搭配。"
             f"每种站位与输入组合都测 {n} 次，覆盖白龙娘、女灰模、男灰模，原身高与 "
             + "、".join(str(cm) for cm in s["cm"] if cm) + " 厘米，30、60、120 Hz。", "",
             f"- {lengths[0]} 处开阔地的 {len(self.moves)} 种非抓取操作完成 {share(open_count)}。"
@@ -352,8 +359,9 @@ class Survey:
             f"- X 左右侧翻和冲刺侧翻完成 {share(by_side)}，其中正常横移 {by_side['done']:,} 次，"
             f"短翻 {by_side['short']:,} 次，原地翻 {by_side['stationary']:,} 次。"
             f"跳接前后翻完成 {share(chains)}。",
-            f"- F4 每次替换一个选项，侧翻完成 {share(self.side_choices)}，"
+            f"- F4 备选搭配中，侧翻完成 {share(self.side_choices)}，"
             f"跳接翻完成 {share(self.air_choices)}。这两组都要求头部翻过骨盆且动作正常结束。",
+            "- 折返备选 turn=local 同时启用了自由朝向。比较两种折返时可加 `-TerrainSet variants -Setting turn`，让两组都用自由朝向。",
             "- 另测 F 和跳接 F。矮台、高沿有可用目标。空地和过高的墙保留为对照。", "",
             "**怎么看数字**　每格是按这组输入做完动作的次数。侧翻缩短或回到原点也算完成。"
             "冲刺输入先持续半秒。撞墙后已经停住的试次，按实际做出的动作统计，单列在助跑栏。"

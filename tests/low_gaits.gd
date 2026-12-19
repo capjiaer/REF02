@@ -1,4 +1,4 @@
-extends "office.gd"
+extends "course_driver.gd"
 ## Measure flat-ground displacement and the actual animation clock. All
 ## directions share a walk reference, including diagonal and camera strafes.
 var samples:=0

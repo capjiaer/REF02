@@ -1,4 +1,4 @@
-extends "office.gd"
+extends "course_driver.gd"
 ## Property tests on procedural physics shapes. Same seed means the same
 ## geometry on every rig at all three rates. No editor scene is modified.
 const BASE:=7.

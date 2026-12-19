@@ -1,9 +1,15 @@
-extends "office.gd"
-## Feed normal controller inputs. No target locations or forced clip seeks
-## are used during the actions. Each row describes one real attempt.
+extends "course_driver.gd"
+## One exercise at a time. The driver owns timing and runs the same input
+## and observation pipeline in filtered, full and captured trials.
+const Command=preload("terrain_input.gd")
+const Observation=preload("terrain_observation.gd")
+const Verdict=preload("terrain_verdict.gd")
+const Row=preload("terrain_row.gd")
+const Version=preload("terrain_version.gd")
+const RECOVERY_SECONDS:=3.
+var version:Dictionary
 const Routes=preload("terrain_actions.gd")
 const CM:=[0,120,135,150,165,180]
-const RUN_UP:=["run","brake","turn_back","run_link"]
 var hills
 var selected:={}
 var report:FileAccess
@@ -21,286 +27,44 @@ var start_ms:=0
 var variant:="company"
 var approach_wall:={}
 
-func active() -> bool:
-    return a._action!=&"" or a._takeoff>0. or not a.is_on_floor() or a._carry_fall or a.air_link.active or a.surfaces.grip.pending()
-
-func _hand_pose(bone:int) -> Quaternion:
-    return (sk.global_basis*sk.get_bone_global_pose(bone).basis).get_rotation_quaternion().normalized()
+func _exercise(cmd:Command) -> Observation:
+    var o:=Observation.new(cmd,cmd.prepare(self))
+    o.begin(self)
+    seen.clear()
+    if save and group=="skin":capture(label)
+    if recorder.stream:
+        recorder.info.suite_id=version.id
+        recorder.info.loaded={"push":[],"land":[],"step":[]}
+    for i in cmd.window:
+        var code:=cmd.step(self,i)
+        o.sample(self,i,code)
+        if not cmd.staying and o.discrete_finished():break
+    # Never extend a held input to get a better outcome. If the command
+    # expires in flight, release it and wait for evidence of a real exit.
+    if cmd.staying and not o.done and not o.hanging:
+        o.release()
+        for j in ceili(hz*RECOVERY_SECONDS):
+            tick()
+            o.sample(self,cmd.window+j,0,false)
+            if o.hanging or o.finish_time>.20:break
+    stop()
+    o.finish(self)
+    return o
 
 func _probe(lane:int,name:String,edition:="mountain") -> Dictionary:
-    var test:Array=Routes.COMMANDS[name]
-    var keycode:int=test[1]
-    var x:int=test[2]
-    var mode:String=test[3]
     label="%s_%d_%d_%s"%[edition,height,lane,name]
     start(lane,label,false)
     hold(.42 if lane==hills.edge_station else .13)
     expect(a.is_on_floor(),"起点不稳")
-    var sprint:=mode in ["run","sprint","run_link","turn_back"]
-    var running_entry:=mode in RUN_UP
-    var lead:=roundi(.001*int(selected.get("runup","500"))*hz) if running_entry else 0
-    for frame in lead:tick(0,-1,true)
-    if mode in ["low","prone"]:
-        tick(KEY_C if mode=="low" else KEY_Z)
-        hold(.78 if mode=="low" else 1.4)
-        # Alternate mocap clips have different lengths. Wait for the real
-        # posture change before testing the reverse transition.
-        for j in hz:
-            if a._action==&"":break
-            tick()
-    var ready:bool=mode!="low" or a._pose==a.DUCK
-    if mode=="prone":ready=a._pose==a.PRONE
-    var speed_before:float=a.speed_mps
-    var had_run:bool=running_entry and a._is_running() and speed_before>.1
-    var moving_jump:=false
-    var staying:bool=name in Routes.FEET
-    var inverted:=false
-    var airborne:=false
-    var shortened:=false
-    var brake_trim:=0.
-    var fixed:=false
-    var catch_edge:=false
-    var seeking:=false
-    var chain:=false
-    var promised:=Vector3.INF
-    var rolling:=false
-    var grip_hint:=""
-    var roll_sent:=false
-    var max_shift:=0.
-    var skin_contact:=INF
-    var feet_frames:=0
-    var rejected:=""
-    var linked:=""
-    var contact:=""
-    var entry:=""
-    var home:Vector3=a.global_position
-    var tilt:=rad_to_deg(acos(clampf(a.get_floor_normal().y,-1.,1.)))
-    var upright:Quaternion=(sk.global_basis*sk.get_bone_global_pose(pelvis).basis).get_rotation_quaternion().normalized()
-    var gap:float=INF
-    var standing:=0.
-    var planted:=0.
-    var overhead:=0.
-    var turn:=0.
-    var slip:=0.
-    var last_toe:=[Vector3.ZERO,Vector3.ZERO]
-    var last_contact:=[false,false]
-    var contact_tick:=-2
-    var count_feet:=0
-    var launch:=0.
-    var recovery:=0.
-    var launch_ticks:=0
-    var recovery_ticks:=0
-    var wrist_turn:=0.
-    var last_hand:Array[Quaternion]=[]
-    if keycode==KEY_E:
-        for bone in hands:last_hand.append(_hand_pose(bone))
-    var stamp:=0.
-    var worst_time:=-1.
-    var finish_time:=0.
-    var moved:=false
-    var open:=lane in Routes.OPEN and not approach_wall.has(lane)
-    var intent:bool=Routes.uses_hands(name)
-    var keep:=1.4 if staying else 5.6
-    if name=="idle":keep=.68
-    if name=="brake":keep=.82
-    var link_frame:=roundi(.14*hz)
-    seen.clear()
-    if save and group=="skin":capture(label)
-    if out:info.loaded={"push":[],"land":[],"step":[]}
-    for i in ceili(hz*keep):
-        stamp=i*dt
-        var code:=keycode if i==0 else 0
-        if mode in ["link","run_link"] and i==link_frame:code=KEY_Q if name.ends_with("_q") else KEY_E
-        if mode=="roll_link" and not roll_sent and a._roll_window.y>0. and a._elapsed>=a._roll_window.x:
-            code=KEY_V
-            roll_sent=true
-        if mode=="grab_jump" and i==roundi(.28*hz):code=KEY_F
-        var walk:=mode in ["walk","jog","sprint"] or (mode in ["run","run_link"] and (i==0 or (keycode==KEY_SPACE and stamp<.80)))
-        var dir_z:=1 if mode in ["reverse","turn_back"] else (-1 if walk else 0)
-        var dir_x:=x if staying or i==0 else 0
-        tick(code,dir_z,(sprint and dir_z!=0) or mode=="shift",dir_x,mode=="grab_jump" and stamp>=.28,mode=="jog")
-        if keycode==KEY_SPACE and a.air_link.armed and a._jump!=a.JUMP:moving_jump=true
-        rolling=rolling or a._action==&"landing_roll"
-        if intent and not a.surfaces.terrain.reason.is_empty():grip_hint=a.surfaces.terrain.reason
-        max_shift=maxf(max_shift,a.practice._retreat.length())
-        if not a.recent._pending.is_empty() or a.recent._exit!="":
-            a.recent.record(a,dt)
-            var note:Dictionary=a.recent.last_flip()
-            brake_trim=note.get("brake_trim_m",brake_trim)
-            contact=note.get("exit",contact)
-            fixed=note.get("in_place",fixed)
-            if note.has("matched_turn"):shortened=not note.matched_turn
-        airborne=airborne or not a.is_on_floor()
-        moved=moved or active()
-        if entry.is_empty() and a._action!=&"":entry=a._action
-        # The motor can come to a stop against a panel a tick before E.
-        # Check the wrist in world space across the actual handoff.
-        if stamp<.24 and not last_hand.is_empty() and entry in ["backflip","run_backflip"]:
-            for hand in 2:
-                var rot:=_hand_pose(hands[hand])
-                wrist_turn=maxf(wrist_turn,rad_to_deg(rot.angle_to(last_hand[hand])))
-                last_hand[hand]=rot
-        if a._blocked>0.:rejected=a._obstruction if not a._obstruction.is_empty() else "动作空间不足"
-        catch_edge=catch_edge or a.practice.active or a.surfaces.active
-        seeking=seeking or a.surfaces.grip.pending()
-        if name=="air_e" and a.air_link.active and not chain:promised=a.air_link.landing
-        chain=chain or a.air_link.active
-        if a.air_link.reason!="":linked=a.air_link.reason
-        overhead=maxf(overhead,a.position.y-home.y)
-        var hip:=sk.get_bone_global_pose(pelvis)
-        inverted=inverted or sk.get_bone_global_pose(head).origin.y<hip.origin.y-.09*a.fit.ratio
-        var now:Quaternion=(sk.global_basis*hip.basis).get_rotation_quaternion().normalized()
-        turn=maxf(turn,rad_to_deg(upright.angle_to(now)))
-        upright=now
-        var below:Vector2=a.footing.gap
-        if is_finite(below.x):
-            feet_frames+=1
-            skin_contact=minf(skin_contact,a.footing.body_gap)
-            gap=minf(gap,minf(below.x,below.y))
-            if stamp>.18 and name=="idle":standing=maxf(standing,maxf(below.x,below.y))
-            # Use the recorded contact markers, leaving the immediate
-            # toe-off and first touch to the capture. Never pin a swing.
-            if name in Routes.PLANTED and a._flight and not a._flight.grounded:
-                var low:=minf(below.x,below.y)
-                if a._elapsed<=a._flight.push-.025 and not running_entry:
-                    launch=maxf(launch,low)
-                    launch_ticks+=1
-                    if out:info.loaded.push.append(info.frames-1)
-                elif a._elapsed>=a._flight.touch+.025:
-                    recovery=maxf(recovery,low)
-                    recovery_ticks+=1
-                    if out:info.loaded.land.append(info.frames-1)
-            if name in Routes.STEPS and stamp>.20 and a.is_on_floor() and a.speed_mps>.15:
-                var low:=minf(below.x,below.y)
-                if low>planted:
-                    planted=low
-                    worst_time=stamp
-                count_feet+=1
-                if out:info.loaded.step.append(info.frames-1)
-                for leg in 2:
-                    var pressed:bool=a.footing.contact[leg]>.92 and below[leg]<.016
-                    var toe:=sk.to_global(sk.get_bone_global_pose(toes[leg]).origin)
-                    if pressed and last_contact[leg] and contact_tick==i-1:
-                        var prior:Vector3=last_toe[leg]
-                        slip=maxf(slip,(toe-prior).slide(Vector3.UP).length()*hz)
-                    last_contact[leg]=pressed
-                    last_toe[leg]=toe
-                contact_tick=i
-        if staying:continue
-        if a.surfaces.grip.holding or (a.practice.active and a._action==a.practice.CLING):break
-        if active():finish_time=0.
-        else:finish_time+=dt
-        if finish_time>.20 and (moved or rejected!=""):break
-        if not moved and stamp>.6:break
-    stop()
-    var travel:Vector3=a.global_position-home
-    var dist:=travel.slide(Vector3.UP).length()
-    var outcome:="done"
-    var reason:=rejected
-    var done:bool=not active()
-    var hanging:bool=a.surfaces.grip.holding or a.practice.active
-    if not ready:
-        outcome="missed"
-        reason="预备姿态没有完成"
-    elif catch_edge:
-        outcome="grip" if hanging else ("mount" if done and travel.y>.12 else "unfinished")
-    elif seeking:
-        outcome="seek"
-    elif contact!="" and contact!="落地收步":
-        outcome="fall" if contact=="转入自由下落" else "impact"
-        reason=contact
-    elif not rejected.is_empty():
-        outcome="blocked"
-    elif intent:
-        outcome="no_target" if grip_hint.is_empty() else "unreachable"
-        reason=grip_hint
-    elif not done:
-        outcome="unfinished"
-    elif mode=="roll_link" and not rolling:
-        outcome="link_missed"
-        reason="未接入落地滚翻"
-    elif mode in ["link","run_link"] and not chain:
-        outcome="link_missed"
-        reason=linked
-    elif name in ["leap","jump"] and not airborne:
-        outcome="missed"
-    elif name in Routes.CROUCH+Routes.PRONE and a._pose!=(a.DUCK if name in Routes.CROUCH else a.PRONE):
-        outcome="missed"
-    elif name in ["rise_duck","rise_crawl"] and a._pose!=a.HEIGHT:
-        outcome="missed"
-    elif name=="dance" and not seen.has("ref_055"):
-        outcome="missed"
-    elif name=="brake" and a.speed_mps>.04:
-        outcome="unfinished"
-    elif staying and name not in ["idle","brake"] and (dist<.20 or a.speed_mps<.04):
-        outcome="stopped"
-    elif not staying and not moved:
-        outcome="missed"
-    elif (keycode in [KEY_Q,KEY_E,KEY_X,KEY_Y,KEY_I,KEY_U] or chain) and not inverted:
-        outcome="no_turn"
-    elif contact=="落地收步":outcome="braked"
-    elif fixed:outcome="stationary"
-    elif shortened:outcome="short"
+    var cmd:=Command.new(name,hz,int(selected.get("runup",Command.DEFAULT_RUNUP_MS)))
+    var observed:=_exercise(cmd)
+    var row:=Row.make(self,lane,observed,Verdict.decide(observed))
     count+=1
-    counts[outcome]=counts.get(outcome,0)+1
-    var row:={"body":id,"hz":hz,"variant":variant,"slope_deg":snappedf(tilt,.1),"title":test[0],"land":hills.names[lane-1],"open":open,
-        "brake_trim_m":snappedf(brake_trim,.001),"entry_mps":snappedf(speed_before,.01),"pre_run":running_entry,"run_entry":had_run,"runup_ticks":lead,
-        "jump_from_run":moving_jump if keycode==KEY_SPACE else null,"peak_offset_mm":snappedf(max_shift*1000.,.1),
-        "foot_frames":feet_frames,"sample_mm":snappedf(skin_contact*1000.,.1) if is_finite(skin_contact) else null,"cm":height,"station":lane,"move":name,"result":outcome,"reason":reason,
-        "clip":entry,"seen":seen.keys(),"horizontal_m":snappedf(dist,.001),"rise_m":snappedf(travel.y,.001),
-        "peak_m":snappedf(overhead,.001),"time":snappedf(stamp,.001),"inverted":inverted,"settled":done,
-        "min_mm":snappedf(gap*1000.,.1) if is_finite(gap) else null,"standing_mm":snappedf(standing*1000.,.1),
-        "push_mm":snappedf(launch*1000.,.1),"push_ticks":launch_ticks,
-        "land_mm":snappedf(recovery*1000.,.1),"land_ticks":recovery_ticks,
-        "support_mm":snappedf(planted*1000.,.1),"support_frames":count_feet,"worst_s":snappedf(worst_time,.001),
-        "toe_max_mps":snappedf(slip,.01),"joint_deg":snappedf(turn,.1)}
-    if entry in ["backflip","run_backflip"]:
-        row.wrist_deg=snappedf(wrist_turn,.01)
-        expect(wrist_turn<maxf(50.,3000./hz),"后翻切入时手腕突转 "+str(row))
-    if selected.has("seed"):
-        var spawn:Vector3=hills.starts[lane-1]
-        row.station_seed=int(selected.seed)
-        if approach_wall.has(lane):row.wall_ahead_m=snappedf(approach_wall[lane],.001)
-        row.start_xz_yaw=[spawn.x,spawn.z,rad_to_deg(spawn.y)]
+    counts[row.result]=counts.get(row.result,0)+1
     report.store_line(JSON.stringify(row))
-    if selected.has("move"):
-        var profile:="原身高" if not height else "%d cm"%height
-        var choice:="" if variant=="company" else "  "+variant
-        var note:="刹步缩短 %.2f m"%brake_trim if brake_trim>0. and not reason else reason
-        if running_entry:
-            var pace:="助跑" if had_run else "未到冲刺速度"
-            note="%s · %d 帧 · %.2f m/s  %s"%[pace,lead,speed_before,note]
-        print("TRIAL %s %s  %02d %s  %s%s  %s  %.2f m  %s"%[id,profile,lane,row.land,test[0],choice,
-            Routes.RESULT_NAMES.get(outcome,outcome),dist,note])
-    expect(outcome in Routes.RESULT_NAMES,"异常结束 "+str(row))
-    if open and not intent:
-        expect(outcome in ["done","short"],"开阔区域未完成 "+str(row))
-        if running_entry:expect(had_run,"开阔区域没有助跑 "+str(row))
-        if running_entry and keycode==KEY_SPACE:expect(moving_jump,"开阔区域跑跳退回原地 "+str(row))
-    if fixed:expect(dist<.035 and inverted,"原地翻漂移")
-    if lane in Routes.LEDGES and (name=="jump_f" or lane==16):expect(outcome in ["mount","grip"],"可达台沿未响应")
-    if name=="idle":expect(standing<.015 and is_finite(gap),"静止脚底离地")
-    expect(gap>-.003,"脚底穿模")
-    if name in Routes.PLANTED and outcome in ["done","short","stationary","braked"]:
-        if launch_ticks:expect(launch<.024,"起跳支撑脚离地 "+str(row))
-        if recovery_ticks:expect(recovery<.024,"落地支撑脚离地 "+str(row))
-    if name in Routes.STEPS:
-        if open:expect(count_feet>0,"支撑脚没有采样")
-        if count_feet:expect(planted<.024,"支撑脚浮空 "+str(row))
-    if name=="air_e" and outcome=="done":
-        var drift:float=(promised-a.global_position).slide(Vector3.UP).length()
-        expect(drift<.003,"垂直跳接后翻的落脚预测偏差 %.1f 毫米"%[drift*1000.])
-    # The measured launch sites leave room to invert. Arbitrary nearby
-    # poses and custom run-ups can encounter a genuinely different obstacle.
-    if name=="slide" and not selected.has("seed"):
-        if lane==28:expect(outcome=="done" and dist>3.4,"背向内角未能滑出 "+str(row))
-        if lane in [12,27]:expect(outcome=="blocked" and dist<.05,"滑铲穿过正前方高墙 "+str(row))
-    if name in Routes.AIR_AND_SIDE and lane!=hills.edge_station and not selected.has("seed") and not selected.has("runup"):
-        if name in Routes.AIR_INPUTS:
-            expect(outcome=="done" and inverted and done,"跳接失败 "+str(row))
-        else:
-            expect(outcome in ["done","short","stationary"] and inverted and done,"侧翻没有完成 "+str(row))
-    expect(turn<maxf(50.,3000./hz),"收势瞬间扭转")
+    if selected.has("move"):print(Row.describe(row))
+    var standard:=not selected.has("seed") and not selected.has("runup")
+    Verdict.check(observed,row,standard,hills.edge_station,expect)
     return row
 
 func _choice(preset:Array,edition:String):
@@ -319,14 +83,16 @@ func _variants(lane:int):
             if selected.has("setting") and selected.setting!=k:continue
             for i in range(3,control.size()):
                 var value:String=control[i][0]
-                if value==a.choices.COMPANY[k]:continue
+                # A paired turn control uses the same free-facing setting as
+                # the alternative. Keep the existing publication grid intact.
+                if value==a.choices.COMPANY[k] and not (k=="turn" and selected.get("setting")=="turn"):continue
                 a.choices.company()
                 if k=="turn":a.choices.set_one("direction","free")
                 a.choices.set_one(k,value)
                 a.footwork.enabled=a.choices.camera_walk
                 variant=k+"="+value
                 for move in Routes.SETTINGS[k]:
-                    if selected.has("move") and selected.move!=move:continue
+                    if move not in commands:continue
                     _probe(lane,move)
     a.choices.company()
     a.footwork.enabled=true
@@ -489,7 +255,7 @@ func _write_course():
     shortcuts[hills.edge_station]="Shift + ]"
     var moves:={}
     for move in Routes.COMMANDS:moves[move]=Routes.COMMANDS[move][0]
-    var suite:={"cm":CM,"commands":moves,"options":options,"names":hills.names,"keys":shortcuts,
+    var suite:={"version":version,"cm":CM,"commands":moves,"options":options,"names":hills.names,"keys":shortcuts,
         "results":Routes.RESULT_NAMES,
         "open":Routes.OPEN,"confined":Routes.CONFINED,"angles":hills.shifted.values(),
         "ledges":Routes.LEDGES,"steps":Routes.STEPS}
@@ -501,13 +267,13 @@ func run():
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--") and "=" in arg:selected[arg.get_slice("=",0).trim_prefix("--")]=arg.get_slice("=",1)
     group=selected.get("group","core")
-    if group not in ["all","smoke","core","daily","ledges","skin","variants","angles"]:
+    if group not in ["all","smoke","core","daily","ledges","skin","variants","angles","rim","pilot"]:
         push_error("未知的地形测试组 "+group)
         quit(1)
         return
     if selected.has("runup"):
         var move:String=selected.get("move","")
-        if not move in Routes.COMMANDS or Routes.COMMANDS[move][3] not in RUN_UP or int(selected.runup)<0:
+        if not move in Routes.COMMANDS or Routes.COMMANDS[move][3] not in Command.RUN_UP or int(selected.runup)<0:
             push_error("助跑时间需配合带助跑的操作，如 sprint_e")
             quit(1)
             return
@@ -526,6 +292,11 @@ func run():
     a.footwork.enabled=true
     folder=ProjectSettings.globalize_path("res://../build/validation").simplify_path()
     DirAccess.make_dir_recursive_absolute(folder)
+    version=Version.describe(a)
+    if version.is_empty():
+        quit(1)
+        return
+    print("TERRAIN_VERSION ",version.id)
     var suffix:String=selected.get("tag",group)
     if selected.has("seed"):
         if save or not String(selected.seed).is_valid_int():
@@ -544,6 +315,8 @@ func run():
     report=FileAccess.open(folder+"/mountain-%s-%d.jsonl"%[suffix,hz],FileAccess.WRITE)
     if save:_write_course()
     match group:
+        "pilot":lanes=Routes.PILOT.keys()
+        "rim":lanes=[hills.edge_station]
         "all":lanes=Routes.OPEN+Routes.CONFINED+Routes.LEDGES
         "angles":lanes=hills.shifted.values()
         "variants":lanes=Routes.OPEN+Routes.CONFINED+hills.shifted.values()
@@ -552,9 +325,10 @@ func run():
         _:lanes=Routes.CORE+Routes.LEDGES
     # A developer checking a single new move gets all the wall angles
     # as well, with no second command and without rewriting the full runs.
-    if selected.has("move") and group=="all":lanes.append_array(hills.shifted.values())
-    if selected.has("lane") and group not in ["skin","ledges"]:lanes=[int(selected.lane)]
-    commands=Routes.COMMANDS.keys()
+    if (selected.has("move") or selected.has("side")) and group=="all":lanes.append_array(hills.shifted.values())
+    if selected.has("lane") and group not in ["skin","ledges","rim"]:lanes=[int(selected.lane)]
+    commands=Routes.SIDE_INPUTS if selected.has("side") else Routes.COMMANDS.keys()
+    if selected.has("move"):commands=[selected.move] if selected.move in commands else []
     _stations()
     if selected.has("seed"):_nearby(int(selected.seed),lanes)
     for actor in 3:
@@ -586,14 +360,16 @@ func run():
                     report.flush()
                     continue
                 for name in commands:
-                    if selected.has("move") and selected.move!=name:continue
+                    if group=="pilot" and name not in Routes.PILOT.get(lane,[]):continue
                     if lane in Routes.LEDGES and not Routes.uses_hands(name):continue
                     if group=="smoke" and lane not in Routes.LEDGES and name not in Routes.SMOKE:continue
                     if group=="daily" and lane not in Routes.LEDGES and height!=0 and name not in Routes.SMOKE:continue
                     if group=="skin" and (height!=0 or name not in Routes.CAPTURES.get(lane,[])):continue
                     _probe(lane,name)
                 report.flush()
-            var complete:=not selected.has("lane") and not selected.has("move")
+            var complete:=not selected.has("lane") and not selected.has("move") and not selected.has("side")
+            if group=="pilot" and complete and not selected.has("seed"):
+                _choice(Routes.DIAGONAL_ENTRY,"pilot")
             if group=="daily" and complete and not selected.has("seed"):
                 _choice(Routes.DIAGONAL_ENTRY,"diagonal")
             if group=="skin" and complete:

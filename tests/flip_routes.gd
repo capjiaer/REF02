@@ -1,4 +1,4 @@
-extends "office.gd"
+extends "course_driver.gd"
 ## Measured office regressions. Also exercise template selection and both
 ## directions without relying on camera look during the contact window.
 var attempted:=0
@@ -78,9 +78,9 @@ func catch_edge(name:String,p:Vector3,back:bool,climb:bool,record:=true):
         if g.holding:break
     var pos:Vector3=a.position
     var t:float=a._elapsed
-    if out:info.hold=[info.frames-1]
+    if recorder.stream:recorder.info.hold=[recorder.info.frames-1]
     hold(.4,-1)
-    if out:info.hold.append(info.frames)
+    if recorder.stream:recorder.info.hold.append(recorder.info.frames)
     expect(airborne and g.holding and a._action==&"ref_064" and absf(a._elapsed-t)<.0001 and pos.distance_to(a.position)<.002 and a.hint.contains("F"),"未抓沿停留")
     expect((a._model.global_basis.z.normalized().dot(Vector3.BACK)>.985),"没有转向台沿")
     tick(KEY_F if climb else KEY_SPACE)

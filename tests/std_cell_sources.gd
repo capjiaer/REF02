@@ -1,4 +1,4 @@
-extends "office.gd"
+extends "course_driver.gd"
 ## Every registered take must actually reach the player. Let the current
 ## stride produce the requested leading foot, never select a mirror by hand.
 const MODES:={
