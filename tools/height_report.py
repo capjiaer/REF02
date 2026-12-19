@@ -543,10 +543,14 @@ def summarize(build):
     logs = build / 'logs'
     report = build / 'validation'
     expected = {(name, size) for name in BODIES for size in SIZES}
-    previews = read_log(logs, 'preview-sizes', None, 'PREVIEW_SIZES_OK episodes=1440 ')
+    previews = read_log(logs, 'preview-sizes', None, 'PREVIEW_SIZES_OK ')
+    summaries = re.findall(r'^PREVIEW_SIZES_OK episodes=(\d+) per_profile=(\d+) checks=\d+$', previews, re.M)
+    require(len(summaries) == 1, 'missing preview counts')
+    total, per_profile = map(int, summaries[0])
+    require(per_profile > 0 and total == per_profile * len(expected), 'preview total')
     batches = re.findall(r'^PREVIEW_SIZE (\w+) (\d+) total=(\d+) errors=0$', previews, re.M)
     require(Counter((name, int(size)) for name, size, _ in batches) == Counter(expected), 'preview sizes')
-    require([int(row[2]) for row in batches] == list(range(96, 1441, 96)), 'preview count')
+    require([int(row[2]) for row in batches] == list(range(per_profile, total + 1, per_profile)), 'preview count')
     peaks = defaultdict(list)
     lines = [
         '# 公司庭院 · 五档身高回归',
@@ -583,7 +587,7 @@ def summarize(build):
         '',
         '另测同一面墙上方距地 2.45 米的临时顶板。每档物理频率下，三套角色共 6 次可跳（120、135 厘米），9 次被拦住（150、165、180 厘米）。移开顶板后，9 次都等到再次按键才起跳。这些用例单独计数。',
         '',
-        'F4 预览另测 3 个角色 × 5 档身高 × 96 组动作与衔接，共 1,440 组。',
+        f'F4 预览另测 {len(BODIES)} 个角色 × {len(SIZES)} 档身高 × {per_profile} 组动作与衔接，共 {total:,} 组。',
         '',
         '## 各角色的实测结果',
         '',

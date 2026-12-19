@@ -14,6 +14,10 @@ const CORE:={
     "sneak":["crouch_walk","ref_023"],"prone":["crawl_exit","ref_033"],
     "crawl":["crawl","ref_028"],"turn":["walk_turn","ref_013"]
 }
+# These are the independently required sub-modes, including both sprint
+# directions. Check the actual selector IDs, not a historical grand total.
+const REQUIRED_MODES:={"links":5,"response":2,"direction":2,"strafe":3,"front":2,
+    "back":2,"side":5,"roll":2,"dodge":2,"air":2,"sneak":4,"crawl":2,"turn":2}
 var scene
 var a
 var menu
@@ -127,12 +131,28 @@ func test_episode(line:Array,n:int,variant:int) -> void:
         expect(("pivot_left" if n==3 else "ref_015") in seen,label+" 未原地转身")
     pr.advance(dt)
 
+func required_episodes() -> int:
+    var expected:=0
+    for family in CORE:expected+=CORE[family].size()*REQUIRED_MODES.get(family,1)
+    return expected
+
 func all_options():
+    var visited:={}
+    var families:={}
     for page in Choices.PAGES:
         for line in page:
+            var family:String=line[0]
+            var modes:=maxi(1,pr.OPTIONS.get(family,[]).size())
+            expect(not families.has(family) and CORE.has(family),"重复或未知预览组 "+family)
+            families[family]=true
+            expect(line.size()-3==CORE.get(family,[]).size() and modes==REQUIRED_MODES.get(family,1),"选项或模式缺失 "+family)
             for n in range(3,line.size()):
-                for mode in maxi(1,pr.OPTIONS.get(line[0],[]).size()):
+                for mode in modes:
                     test_episode(line,n,mode)
+                    var entry:=[pr.family,pr.runner.choices.selected[family],pr.mode]
+                    expect(entry==[family,line[n][0],mode] and not visited.has(entry),"预览重复或错位 "+str(entry))
+                    visited[entry]=true
+    expect(families.size()==CORE.size() and visited.size()==required_episodes(),"预览没有覆盖全部选项")
 
 func compare_heights(saved:Dictionary):
     menu.set_physics_process(false)
@@ -155,8 +175,9 @@ func compare_heights(saved:Dictionary):
             expect(not paused and not pr.live and a.choices.selected==saved and not FileAccess.file_exists(path),"取消预览改写了设置")
             expect(before_pos.is_equal_approx(a.global_position) and is_equal_approx(size,a.fit.height),"场内位置或身高变化")
             print("PREVIEW_SIZE ",pr.profile," ",roundi(size*100.)," total=",runs," errors=",bad)
-    expect(runs==1440,"预览组合不完整")
-    if not bad:print("PREVIEW_SIZES_OK episodes=",runs," checks=",cases)
+    var each:=required_episodes()
+    expect(runs==each*3*a.fit.sizing.heights.size(),"预览组合不完整")
+    if not bad:print("PREVIEW_SIZES_OK episodes=",runs," per_profile=",each," checks=",cases)
     quit(int(bad>0))
 
 func run():
