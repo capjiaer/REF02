@@ -2,7 +2,7 @@
 
 用同一套按键，把同一个动作交给不同身体，直接在 Godot 里试手感。主工程沿用公司版庭院、中文编号和衔接规则，演员换成三套独立绑定的成人灰模。默认白龙娘保留角和小翼，隐藏尾巴、头发和眼部装饰。
 
-**[山地训练场](山地训练场.cmd)　[山地双视角录像](docs/预览/山地动作.mp4)　[按动作查询](docs/山地动作查询.html)　[逐项实测](docs/山地实测.md)　[公司庭院](公司庭院.cmd)　[绿顶复测](绿顶复测.cmd)　[跳接对照](docs/预览/跳接对照.mp4)　[动作搭配](动作搭配.cmd)　[动作单元](动作单元.cmd)　[试玩路线](docs/明早试玩.md)　[运动框架](docs/运动框架.md)　[五档地形实录](docs/预览/地形翻越.mp4)　[身高实测表](docs/身高实测.md)　[中文动作目录](动作目录.md)　[整合与验证](docs/REF02整合.md)**
+**[山地训练场](山地训练场.cmd)　[山地双视角录像](docs/预览/山地动作.mp4)　[按动作查询](docs/山地动作查询.html)　[逐项实测](docs/山地实测.md)　[动作回归指南](docs/动作回归指南.md)　[公司庭院](公司庭院.cmd)　[绿顶复测](绿顶复测.cmd)　[跳接对照](docs/预览/跳接对照.mp4)　[动作搭配](动作搭配.cmd)　[动作单元](动作单元.cmd)　[试玩路线](docs/明早试玩.md)　[运动框架](docs/运动框架.md)　[五档地形实录](docs/预览/地形翻越.mp4)　[身高实测表](docs/身高实测.md)　[中文动作目录](动作目录.md)　[整合与验证](docs/REF02整合.md)**
 
 ![公司庭院实机画面](docs/预览/公司庭院.png)
 
@@ -57,6 +57,7 @@ godot --path godot -- --office
 ![动作搭配的前空翻预览](docs/预览/动作搭配.png)
 
 - **奔跑** 可选公司冲刺、跑酷、常规。F2 也能直接轮换。**前空翻** 可选公司团身、公司剪式和本地版。
+- **侧空翻** 用 V 依次查看向右、向左、助跑向右、保持朝向、助跑向左。选择公司版时沿用当前快速响应设置。
 - **动作衔接** 在第 2 页。公司衔接会等支撑脚进入合适的时间段，偏好按键立即响应时选即时衔接。按片段播放可看完整收势。
 - **[标准动作单元](docs/标准动作单元.md)** 在第 4 页。E 切换一个用途，G 切换整行。可以只关闭前翻起跳，保留普通跳和空中接翻。看 [有向衔接实测](docs/身高实测.md#标准单元与有向衔接) 了解哪些单元已经接通。
 - 想逐个比较时，按 M 进检视台，按 / 搜中文或编号。例如 `043` 对应公司团身前空翻。详见 [目录](动作目录.md) 和 [机器可读索引](动作索引.json)。
@@ -77,6 +78,8 @@ godot --path godot -- --office
 已在 Windows、Steam Godot 4.8、Blender 5.3.1 环境使用。单独测试动作单元只需要 Godot。完整验证与构建使用 Blender 自带的 Python，可用 `BLENDER_EXE` 指定安装位置。试玩资源已放进仓库。`build/` 与 `feedback/` 只在本机生成。
 
 ```powershell
+.\tools\motion.ps1 test-regression -Rate 60
+.\tools\motion.ps1 test-mountain -Family side -Body man -Cm 165 -Rate 60
 .\tools\motion.ps1 test-cells
 .\tools\motion.ps1 test-contacts -Rate 60
 .\tools\motion.ps1 test-mountain -Station 32 -Action idle -Rate 60
@@ -95,10 +98,11 @@ godot --path godot -- --office
 .\tools\motion.ps1 terrain
 ```
 
+- `test-regression` 检查侧翻选片、滚翻窗口、真实按键、镜头和转角遮挡，并跑 486 条试点输入。要对照两个版本，用 `-RunName` 分别留档，再用 [terrain_compare.py](tools/terrain_compare.py) 找第一处分歧。命令见[动作回归指南](docs/动作回归指南.md)。
 - `test-cells` 检查单元属性、片段区间、F4 菜单、各个版本的实际播放和角色走过的衔接。默认 60 Hz，可用 `-Rate 30` 或 `-Rate 120` 单独复测。
 - `test-contacts` 检查步速、贴墙跳接、夹缝后翻、坡侧攀爬、松手再抓，以及[台沿站稳和离台](docs/身高实测.md#站在台沿)。默认 60 Hz。选 `-Rate 120` 还会用 Blender 自带的 Python 检查实际蒙皮。
 - `test-flights` 逐帧对照普通跳和接翻，测左右选择、侧翻离地时间、沿墙前后翻、平地增程、窄台和低顶。选 `-Rate 120` 时额外核对蒙皮。用 `jumps` 录制[六组同屏对照](docs/预览/跳接对照.mp4)。
-- `test-mountain` 用实机控制器按键测试。给 `-Action` 单测一个输入时，默认覆盖 28 个站位并逐点打印结果。抓取动作还会测两个台沿。加 `-Station` 只测一个起点。加 `-Seed 42013` 在起点附近换一步、转个角度，换种子可再测一组。两个抓取台沿保留固定站位。`-TerrainSet angles` 对照贴紧、斜对和背对墙角，`-TerrainSet variants` 把每个 F4 备选动作放到同样的 28 个站位复测。完整命令与结果在[山地实测](docs/山地实测.md#重跑)。`mountain-film` 用两个镜头录同一个角色。
+- `test-mountain` 用实机控制器按键测试。`-Family side` 选中四种 X 输入，`-TerrainSet rim` 单列 32 号台沿所有操作。给 `-Action` 单测一个输入时，默认覆盖 28 个站位并逐点打印结果。抓取动作还会测两个台沿。加 `-Station` 只测一个起点。加 `-Seed 42013` 在起点附近换一步、转个角度，换种子可再测一组。两个抓取台沿保留固定站位。`-TerrainSet angles` 对照贴紧、斜对和背对墙角，`-TerrainSet variants` 把每个 F4 备选动作放到同样的 28 个站位复测。完整命令与结果在[山地实测](docs/山地实测.md#重跑)。`mountain-film` 用两个镜头录同一个角色。
 - `gaits` 同步录制三条 6 秒的移动轨迹，输出到 `build/preview/gaits/motion-lab.mp4`。需要支持 libx264 的 FFmpeg。
 - `test` 核验 [165 项输入摘要](assets/inputs.sha256) 和动作索引，运行控制器与蒙皮检查。日志在 `build/logs/`，逐帧结果在 `build/validation/`。结束后可在 `build/validation/height_summary.md` 查看本机的身高实测表。
 - `motions` 保留现有体型，重新烘焙、验证并发布动作。改了骨架、身体部件或蒙皮时用 `build` 全量构建。两种流程都在 `build/staging/` 隔离生成，发布前检查源文件。手工雕改请另存副本。
