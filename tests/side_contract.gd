@@ -1,6 +1,7 @@
 extends SceneTree
 ## Stable public IDs and independent expected motion, not just a count of X clips.
 const Side=preload("res://library/side_flip.gd")
+const Plan=preload("res://library/links/side_plan.gd")
 const Cells=preload("res://library/std_cells.gd")
 const Choices=preload("res://library/motion_choices.gd")
 const Links=preload("res://library/ref_links.gd")
@@ -64,7 +65,45 @@ func _inputs():
     for key in Routes.COMMANDS:
         check((Routes.COMMANDS[key][1]==KEY_X)==(key in Side.INPUTS),"侧翻试验未按键归类 "+key)
 
+func _plan():
+    for slot in [-1,0,1]:
+        for version in ["company","auto","local"]:
+            for running in [false,true]:
+                for keep in [false,true]:
+                    for available in [false,true]:
+                        var company:bool=version=="company" or (version=="auto" and keep and not running and available)
+                        var pair:Array=["ref_058","ref_059"] if company else (["run_sideflip_left","run_sideflip"] if running else ["sideflip_left","sideflip"])
+                        var take:=Plan.take(slot,version,running,keep,available)
+                        check(take==pair[0 if slot<0 else 1],"选片分歧 "+take)
+                        check(Plan.lead(take,false,6.)==0,"慢速设置仍缩短准备")
+                        check(Plan.lead(take,true,.6)==(11 if company else 0) and Plan.lead(take,true,.601)==(9 if company else 0),"起跳支撑边界")
+    for reference in [false,true]:
+        for precise in [false,true]:
+            var order:=["extended","source"] if reference else ["source"]
+            if precise:order.append_array(["hold_extended","hold_source"] if reference else ["hold_source"])
+            # A rejection can occur at any stage, including after a shortened
+            # attempt. Also exercise rejecting every route with a real reason.
+            for success in order.size()+1:
+                var plan:=Plan.new(reference,precise)
+                for i in order.size():
+                    check(plan.pending() and plan.current().arc==order[i],"候选顺序")
+                    var entry:=.70 if not reference and i==1 else 0.
+                    check(is_equal_approx(plan.retry_entry(56./60.,60.),entry),"原地跑酷保留支撑帧")
+                    plan.observe("clear" if i==success else "","遮挡"+str(i))
+                    if i==success:break
+                check(not plan.pending() and plan.rejected.size()==success,"选中后还在尝试其他轨迹")
+                if success:
+                    check(plan.rejected[0].reason=="遮挡0","首个受阻原因丢失")
+                if success==order.size():
+                    check(plan.selected.is_empty() and plan.reason=="遮挡"+str(success-1),"真实受阻")
+                else:
+                    check(plan.selected.arc==order[success] and plan.reason=="","短翻或原地没有清除受阻提示")
+    var cancelled:=Plan.new(false,false)
+    cancelled.observe("","")
+    check(not cancelled.reason.is_empty() and not cancelled.rejected[0].reason.is_empty(),"无净空拒绝缺少说明")
+
 func _initialize():
+    _plan()
     _sources()
     _inputs()
     print("SIDE_CONTRACT checks=",checked," errors=",errors)
