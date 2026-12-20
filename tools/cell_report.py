@@ -8,7 +8,7 @@ from pathlib import Path
 
 from cell_validation import (EXERCISES, MODES, PHASES, SIZES, atlas, meshes, playback, read,
                              selected, sequence, terrain, terrain_meshes)
-from terrain_report import BODIES, HZ, LABEL, ROOT, require, table
+from terrain_report import BODIES, HZ, LABEL, PASS, ROOT, require, table
 
 STATUS = {"played": "播到所选段", "fallback": "回到原片", "not_started": "未进入装配", "interrupted": "未播到所选段"}
 FOLLOW = {"entered": "已接入", "blocked": "后续受阻", "not_sent": "未发后续键", "missed": "未接入"}
@@ -99,6 +99,8 @@ class Field:
         self.sites = sorted(spec["open"] + spec["confined"] + spec["angles"] + [32])
         self.trials = {}
         self.by_site = defaultdict(Counter)
+        self.open = Counter()
+        self.open_done = 0
         self.by_move = defaultdict(Counter)
         self.results = defaultdict(Counter)
         self.reasons = Counter()
@@ -123,6 +125,9 @@ class Field:
             why = "未观察到 " + "、".join(mix["missing"])
         else:
             why = ""
+        if lane in self.spec["open"]:
+            self.open[flag] += 1
+            self.open_done += int(flag == "played" and result in PASS)
         self.by_site[lane][flag] += 1
         self.by_move[move][flag] += 1
         self.results[flag][result] += 1
@@ -139,6 +144,7 @@ class Field:
         return {"sites": {k: self.spec["names"][k - 1] for k in self.sites},
                 "exercise": self.spec["compositions"], "total": len(self.trials),
                 "status": STATUS, "counts": dict(self.counts), "results": dict(self.results),
+                "open_sites": self.spec["open"], "open_counts": dict(self.open), "open_completed": self.open_done,
                 "by_site": dict(self.by_site), "by_move": dict(self.by_move),
                 "fallback": dict(self.reasons)}
 
@@ -290,6 +296,10 @@ def document(data, trials, skins, hills, field):
         "## 地形与接续输入", "",
         f"此表固定公司衔接，共 {len(field.sites)} 个站位、{len(field.trials):,} 次真实按键，含上坡、下坡、横坡、起伏路、贴墙、"
         "正对墙、内外角及台沿。下表按所选区间是否出现统计。前翻接滚翻和跳接前翻还要单看后续输入的结果。", "",
+        f"在 {len(field.spec['open'])} 处开阔地，{field.open_done:,} / {sum(field.open.values()):,} 次播到所选片源并完成。"
+        f"合并受限站位后，{field.counts['played']:,} 次播到所选段，{field.counts['fallback']:,} 次回到原片，"
+        f"{field.counts['not_started']:,} 次未进入装配，{field.counts['interrupted']:,} 次进入后缺少所选段。"
+        "这些数据反映固定站位的覆盖范围，不能作一般地图上的成功率。", "",
     ]
     table(lines, ["操作", "按键", *STATUS.values(), "合计"],
           [[field.spec["commands"][m], dict(field.spec["bindings"])[m], *(field.by_move[m][k] for k in STATUS),

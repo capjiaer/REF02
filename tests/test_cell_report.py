@@ -126,6 +126,10 @@ class Live(unittest.TestCase):
         log.add(item, validate_terrain(item, FIELD, PARTS))
         self.assertEqual(log.results["fallback"]["done"], 1)
         self.assertEqual(log.counts["played"], 0)
+        self.assertEqual(sum(log.open.values()), 0)
+        good = hill()
+        log.add(good, validate_terrain(good, FIELD, PARTS))
+        self.assertEqual(log.open_done, 1)
         item["station"] = 10
         with self.assertRaises(ValueError):
             validate_terrain(item, FIELD, PARTS)
