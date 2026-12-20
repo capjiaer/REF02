@@ -1,4 +1,4 @@
-param([ValidateSet('play','studio','company','office','mountain','test-mountain','test-regression','mix','cells','test-cells','test-contacts','test-flights','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions','terrain','jumps','gaits','mountain-film','sweep')][string] $Mode='play',
+param([ValidateSet('play','studio','company','office','mountain','test-mountain','test-regression','mix','cells','test-cells','test-contacts','test-flights','build','motions','test','editor','film','stunts','compare','sprints','heights','views','actions','terrain','jumps','gaits','mountain-film','cell-film','sweep')][string] $Mode='play',
       [int]$Seed=42013, [ValidateRange(1,10000)][int]$Rounds=6,
       [ValidateSet(30,60,120)][int]$Rate=60, [ValidateSet('all','dragonkin','woman','man')][string]$Body='all',
       [ValidateSet(0,120,135,150,165,180)][int]$Cm=0,
@@ -51,7 +51,7 @@ if ($Mode -ne 'actions') {
     $godot = Find-MotionTool 'godot.exe' 'Godot Engine\godot.windows.opt.tools.64.exe' $env:GODOT_EXE
 }
 $verify = $Mode -in @('test','build','motions')
-if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits','mountain-film','sweep','test-cells','test-contacts','test-flights','test-mountain','test-regression','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
+if ($verify -or $Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits','mountain-film','cell-film','sweep','test-cells','test-contacts','test-flights','test-mountain','test-regression','views') -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))) {
     New-Item -ItemType Directory -Path $logs -Force | Out-Null
 }
 $nearby = $Mode -eq 'test-mountain' -and $PSBoundParameters.ContainsKey('Seed')
@@ -87,6 +87,7 @@ if ($verify -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))
 function Invoke-CellConfigurationChecks {
     Invoke-LabGodot 'cell-atlas' @('--script','../tests/cell_atlas.gd','--quit-after','900','--','60','--office') '(?s)CELL_MATRIX_OK .*OFFICE_OK'
     Invoke-LabGodot 'cell-parts-menu' @('--script','../tests/cell_parts_menu.gd','--quit-after','900','--','--office') 'PART_MENU .*errors=0'
+    Invoke-LabGodot 'cell-sizes' @('--script','../tests/cell_sizes.gd','--quit-after','1800','--','--office') 'PART_SIZE_OK solo=1458 chains=576'
     Invoke-LabGodot 'cell-spec' @('--script','../tests/std_cell_spec.gd','--quit-after','180') 'STD_CELL .*errors=0'
     Invoke-LabGodot 'cell-menu' @('--script','../tests/std_cell_menu.gd','--quit-after','600','--','--office') 'CELL_MENU .*errors=0'
 }
@@ -94,7 +95,9 @@ function Invoke-CellConnections([string]$hz) {
     Invoke-LabGodot "cell-safety-$hz" @('--script','../tests/cell_safety.gd','--quit-after','900','--',$hz,'--office') '(?s)PART_SAFETY .*errors=0.*OFFICE_OK'
     $playback = @('--script','../tests/cell_playback.gd','--quit-after','1800','--',$hz,'--office')
     if ($hz -eq '120' -and $verify) { $playback += 'skin' }
-    Invoke-LabGodot "cell-playback-$hz" $playback '(?s)CELL_LIVE_OK .*errors=0.*OFFICE_OK'
+    foreach ($link in 'company','instant','direct') {
+        Invoke-LabGodot "cell-playback-$link-$hz" ($playback + @("--links=$link")) "(?s)CELL_LIVE_OK .*mode=$link n=1152 errors=0.*OFFICE_OK"
+    }
     Invoke-LabGodot "cells-$hz" @('--script','../tests/std_cells.gd','--quit-after','900','--',$hz,'--office') '(?s)CELL_ABUT .*errors=0.*OFFICE_OK'
     Invoke-LabGodot "cell-sources-$hz" @('--script','../tests/std_cell_sources.gd','--quit-after','900','--',$hz,'--office') '(?s)CELL_SOURCES .*errors=0.*OFFICE_OK'
 }
@@ -308,8 +311,8 @@ if ($verify) {
 } elseif ($Mode -eq 'views') {
     & (Join-Path $PSScriptRoot 'views.ps1') -Godot $godot -Project $project
     Invoke-LabBlender 'tools\references.py'
-} elseif ($Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits','mountain-film')) {
-    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights') -Terrain:($Mode -eq 'terrain') -Jumps:($Mode -eq 'jumps') -Gaits:($Mode -eq 'gaits') -Mountain:($Mode -eq 'mountain-film')
+} elseif ($Mode -in @('film','stunts','compare','sprints','heights','terrain','jumps','gaits','mountain-film','cell-film')) {
+    & (Join-Path $PSScriptRoot 'record.ps1') -Godot $godot -Project $project -Stunts:($Mode -eq 'stunts') -Compare:($Mode -eq 'compare') -Sprints:($Mode -eq 'sprints') -Heights:($Mode -eq 'heights') -Terrain:($Mode -eq 'terrain') -Jumps:($Mode -eq 'jumps') -Gaits:($Mode -eq 'gaits') -Cells:($Mode -eq 'cell-film') -Mountain:($Mode -eq 'mountain-film')
 } elseif ($Mode -eq 'editor') {
     Start-Process -FilePath $godot -WorkingDirectory $project -ArgumentList '--editor --path .' -WindowStyle Normal
 } elseif ($Mode -eq 'company') {

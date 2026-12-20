@@ -14,9 +14,13 @@ from office_surface import visible_surface, LOW, HIGH, BAR, WALL
 
 
 def verify():
-    data = DIRECTORY / "cell-play-full-120.jsonl"
-    trials = [json.loads(s) for s in data.read_text("utf8").splitlines()]
-    assert len(trials) == 1152 and all(row["hz"] == 120 for row in trials)
+    trials = []
+    modes = ("company", "instant", "direct")
+    for mode in modes:
+        data = DIRECTORY / f"cell-play-{mode}-full-120.jsonl"
+        batch = [json.loads(s) for s in data.read_text("utf8").splitlines()]
+        assert len(batch) == 1152 and all(row["hz"] == 120 and row["mode"] == mode for row in batch)
+        trials.extend(batch)
     assert all(row["stamp"] == trials[0]["stamp"] for row in trials)
     result = []
     for body in ("dragonkin", "woman", "man"):
@@ -28,10 +32,10 @@ def verify():
         for row in trials:
             if row["site"] != "office" or row["profile"] != body or row["owner"] != 0:
                 continue
-            key = (row["action"], row["cm"], row["mask"])
+            key = (row["mode"], row["action"], row["cm"], row["mask"])
             assert key not in runs
             runs.add(key)
-            name = "court_mix_office_{}_{}_0_{}".format(*key)
+            name = "court_mix_office_{}_{}_{}_0_{}".format(*key)
             info, frames = model.capture(name)
             assert info["name"] == name and info["hz"] == 120 and len(frames) == row["intervals"]
             assert info["cell_stamp"] == row["stamp"], (name, "mismatched capture")
@@ -61,10 +65,11 @@ def verify():
             worst, rotation = visible_surface(model, info, frames, HIGH + LOW + [BAR, WALL],
                                               primary=True, knees=True, sample=sample)
             assert np.isfinite(worst[0]) and np.isfinite(rotation[0])
-            result.append(dict(profile=body, action=key[0], cm=key[1], mask=key[2], stamp=row["stamp"], minimum=worst,
+            result.append(dict(profile=body, mode=key[0], action=key[1], cm=key[2], mask=key[3],
+                               stamp=row["stamp"], minimum=worst,
                                turn=rotation, frames=len(frames), close_pairs=len(motion),
                                step_mm=max(motion, default=None), near_cut_mm=max(seam_motion, default=None)))
-        assert runs == {(action, cm, mask) for action in ("jump", "frontflip")
+        assert runs == {(mode, action, cm, mask) for mode in modes for action in ("jump", "frontflip")
                         for cm in (0, 120, 135, 150, 165, 180) for mask in range(8)}, body
         print("PART_SKIN", body, len(runs), flush=True)
     target = DIRECTORY / "cell_skin.json"

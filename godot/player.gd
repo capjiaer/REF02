@@ -483,7 +483,10 @@ func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := fa
             # Limit only its source-clock jump. The launch and fall clocks
             # and the following cell's time of entry stay with the motor.
             tick=minf(tick,3.*delta/_anim.speed_scale)
-    var hold_last:=choices.chained and not _anim.current_animation.is_empty() and _anim.get_animation(_anim.current_animation).loop_mode==Animation.LOOP_NONE
+    # AnimationPlayer clears current_animation when a non-looping take
+    # reaches its exact end. Keep the last authored pose through this tick
+    # for an assembled landing, even in the full-clip playback mode.
+    var hold_last:=(choices.chained or not assembly.queue.is_empty()) and not _anim.current_animation.is_empty() and _anim.get_animation(_anim.current_animation).loop_mode==Animation.LOOP_NONE
     if hold_last or transfer_tick or choices.original(_anim.current_animation) in _jump or _links.clip!=&"":
         # A jump stage or step link may last one physics tick longer than the
         # imported take. Hold its last sample instead of starting it again.
@@ -1111,7 +1114,10 @@ func _play(clip: StringName, label: String, blend := 0.13, rate := 1.0) -> void:
         # Mixing the previous take again would change the offset on frame two.
         if choices.quick and (canonical in gaits or canonical==&"idle") and _pose==HEIGHT and _landing<=0. and not _bridge.busy():
             blend=minf(blend,.085 if sync else .07)
-        if choices.chained and not _bridge.starting() and not _anim.current_animation.is_empty():
+        # Native clip blending can only recover from the carrier. When
+        # landing was replaced, start recovery from the displayed bones.
+        var custom_landing:bool=assembly.current.get("cell","")=="land" and assembly.current.clip!=assembly.current.carrier
+        if (choices.chained or custom_landing) and not _bridge.starting() and not _anim.current_animation.is_empty():
             var outgoing:=_anim.current_animation
             if _action==&"" and (_anim.get_animation(outgoing).loop_mode==Animation.LOOP_NONE or outgoing in [&"ref_060",&"ref_060_old"]):
                 if canonical in gaits or canonical in [&"idle",&"crawl",&"crawl_back",&"ref_027",&"crouch_idle"]:

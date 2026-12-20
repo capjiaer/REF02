@@ -251,7 +251,10 @@ func _preview(info:Array) -> void:
     _text(852,58,title,22,WHITE,true,359)
     _text(1212,56,preview.Avatar.title(preview.profile),15,SOFT,false,111,true)
     screen.draw_texture_rect(preview.get_texture(),VIEW,false)
-    var meta:Dictionary=studio.records.get(preview.runner._anim.current_animation,{})
+    # The player can hold the last pose with an empty current_animation.
+    # Keep the source title visible for the entire isolated interval.
+    var shown:String=preview.isolated.get("clip",preview.runner._anim.current_animation)
+    var meta:Dictionary=studio.records.get(shown,{})
     var label:String=meta.get("code","")+"   "+meta.get("title","")
     if meta.is_empty():label="过渡   /   "+preview.runner.action_label
     elif meta.code=="R010":label="R010   公司冲刺"

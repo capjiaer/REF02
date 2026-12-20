@@ -13,10 +13,13 @@ var data:FileAccess
 var checked:=0
 var cm:=0
 var quick:=false
+var mode:="company"
 
 func _combo(action:String,owner:int,mask:int) -> Dictionary:
     var c=a.choices
     c.company()
+    c.set_one("links",mode)
+    expect(c.selected.links==mode,"未应用指定的衔接方式")
     var group:String=c.cells.actions[action].preview
     c.set_one(group,OPTIONS[action][owner])
     var expected:=[]
@@ -29,7 +32,7 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
         if mask&(1<<i):
             expect(c.cells.set_source(action,c.cells.actions[action].chain[i],OPTIONS[action][1-owner]),"无法选择试验片源")
     var site:="office" if a.office else "local"
-    var tag:="mix_%s_%s_%d_%d_%d"%[site,action,cm,owner,mask]
+    var tag:="mix_%s_%s_%s_%d_%d_%d"%[site,mode,action,cm,owner,mask]
     start(1 if a.office else 2,tag,false)
     hold(.16)
     var origin:Vector3=a.global_position
@@ -41,6 +44,8 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
     var seams:=[]
     var bindings:={}
     var actual:=[]
+    var previous_tick:=-1
+    var intervals:=[]
     var planned:=[]
     var fallback:=""
     var turned:=false
@@ -54,6 +59,9 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
         tick(target if j==0 else 0)
         var now:=probe.read(sk.global_transform)
         var source:String=a._anim.current_animation
+        if source.is_empty() and not a._anim.assigned_animation.is_empty():
+            var assigned:String=a._anim.assigned_animation
+            if absf(a._anim.get_animation(assigned).length-a._anim.current_animation_position)<.00001:source=assigned
         var sample:Dictionary=a.choices.cells.at(source,a._anim.current_animation_position)
         var at_ground:bool=a.is_on_floor() and a.position.y-origin.y<.025 and sample.get("cell","")!="turn_front"
         var reading:=probe.observe(now,at_ground)
@@ -83,11 +91,15 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
             fallback=a.assembly.decision.get("fallback","")
         if not sample.is_empty() and sample.cell!="whole":
             var active_id:String=q.id if q.get("weight",0.)>=.5 else a.choices.cells.library.per_clip[source][sample.cell]
+            if previous_tick>=0:expect(j==previous_tick+1,"两个来源区间之间有空帧")
+            previous_tick=j
             if actual.is_empty() or actual.back()!=active_id:
                 if not actual.is_empty():
                     reading.merge({"from":actual.back(),"to":active_id,"frame":j})
                     seams.append(reading)
                 actual.append(active_id)
+                intervals.append([j,j])
+            intervals[-1][1]=j
         peak=maxf(peak,a.position.y-origin.y)
         if first_air<0 and a.position.y-origin.y>.025:first_air=j
         turned=turned or now.pos[2].y<now.pos[0].y-.09*a.fit.ratio
@@ -96,7 +108,7 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
         if settled>roundi(.18*hz):break
     stop()
     var row:=probe.summary()
-    row.merge({"stamp":stamp,"seams":seams,"substituted":bindings.keys(),"confirmed":confirmed.keys(),"profile":id,"cm":cm,"hz":hz,"site":site,"action":action,"owner":owner,"mask":mask,
+    row.merge({"stamp":stamp,"mode":mode,"spans":intervals,"seams":seams,"substituted":bindings.keys(),"confirmed":confirmed.keys(),"profile":id,"cm":cm,"hz":hz,"site":site,"action":action,"owner":owner,"mask":mask,
         "parts":planned,"actual":actual,"weights":high,"fallback":fallback,"inverted":turned,"first_air":first_air,
         "peak_m":peak,"end_m":(a.global_position-origin).slide(Vector3.UP).length(),"recovered":settled>0})
     expect(fallback=="" and (not mask or actual==planned) and actual.size()==3 and seams.size()==2,"装配序列错误 "+str(actual)+" "+fallback)
@@ -112,9 +124,14 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
 func real_course():
     quick="fast" in OS.get_cmdline_user_args()
     if not data:
+        for arg in OS.get_cmdline_user_args():
+            if arg.begins_with("--links="):mode=arg.get_slice("=",1)
+        if mode not in ["company","instant","direct"]:
+            expect(false,"未知的衔接方式 "+mode)
+            return
         stamp=Stamp.describe(a)
         DirAccess.make_dir_recursive_absolute(folder)
-        data=FileAccess.open(folder+"/cell-play-%s-%d.jsonl"%["quick" if quick else "full",hz],FileAccess.WRITE)
+        data=FileAccess.open(folder+"/cell-play-%s-%s-%d.jsonl"%[mode,"quick" if quick else "full",hz],FileAccess.WRITE)
     for site in 2:
         if site and quick:break
         if site:scene.switch_course()
@@ -137,4 +154,4 @@ func real_course():
     if id=="man":
         data.close()
         expect(checked==(96 if quick else 1152),"装配数量不完整")
-        if not errors:print("CELL_LIVE_OK hz=",hz," n=",checked," errors=",errors)
+        if not errors:print("CELL_LIVE_OK hz=",hz," mode=",mode," n=",checked," errors=",errors)

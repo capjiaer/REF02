@@ -307,7 +307,10 @@ func _frame(dt:float) -> void:
     var height:=runner.body_scale
     var long_tail:=Avatar.with_tail and profile=="dragonkin"
     var h:=1.46 if family in ["front","links"] and long_tail else 1.22 if air else .82 if low else .94
-    var jumping:bool=runner.choices.chained and runner.choices.selected.jump=="company" and (family in ["jump","air"] or family=="links" and mode>=3)
+    # The selected launch may replace a lower base take. Frame the higher
+    # of the two before the first tick, also covering a clearance fallback.
+    var high_launch:bool=runner.choices.selected.jump=="company" or runner.choices.cells.sources.get("jump/takeoff")=="company"
+    var jumping:bool=runner.choices.chained and high_launch and (family in ["jump","air"] or family=="links" and mode>=3)
     if jumping:h=1.51
     var anchor:=runner.position
     var hips:=_sk.to_global(_sk.get_bone_global_pose(_hips).origin)
