@@ -78,7 +78,7 @@ static func check(o:Observation,row:Dictionary,standard:bool,edge:int,expect:Cal
         expect.call(outcome in ["mount","grip"],"可达台沿未响应")
     if name=="idle":expect.call(o.standing<.015 and is_finite(o.gap),"静止脚底离地")
     expect.call(o.gap>-.003,"脚底穿模 "+str(o.gap))
-    if name in Routes.PLANTED and outcome in ["done","short","stationary","braked"]:
+    if (name in Routes.PLANTED or row.has("mix")) and outcome in ["done","short","stationary","braked"]:
         if o.launch_ticks:expect.call(o.launch<.024,"起跳支撑脚离地 "+str(o.launch))
         if o.recovery_ticks:expect.call(o.recovery<.024,"落地支撑脚离地 "+str(o.recovery))
     if name in Routes.STEPS:

@@ -180,7 +180,7 @@ func consider(a,air:=false) -> bool:
             a.hint="F  攀上台面或翻越     空格后按 F  空中接入"
             if a.mountain:
                 var top_y:float=Terrain.face_top(a,hit,a.position.y)
-                var court:bool=a.choices.chained and a.choices.selected.jump=="company"
+                var court:bool=a.choices.selected.jump=="company"
                 var ceiling:float=Terrain.air_reach(a)+a.jump_apex(a.JUMP,court)
                 if is_finite(top_y) and top_y-a.position.y>ceiling+.01:
                     a.hint="前方墙沿超出跳抓高度     A / D + X  试侧翻"

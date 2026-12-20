@@ -145,13 +145,15 @@ func _skeleton(driver,i:int,measuring:bool):
         if stamp>.18 and name=="idle":standing=maxf(standing,maxf(below.x,below.y))
         # Use the recorded contact markers, leaving the immediate
         # toe-off and first touch to the capture. Never pin a swing.
-        if name in Routes.PLANTED and a._flight and not a._flight.grounded:
+        var jump:bool=not a.choices.cells.sources.is_empty() and name in ["jump","air_q"] and a.is_on_floor()
+        var flip:bool=name in Routes.PLANTED and a._flight and not a._flight.grounded
+        if jump or flip:
             var low:=minf(below.x,below.y)
-            if a._elapsed<=a._flight.push-.025 and not cmd.running_entry:
+            if (flip and a._elapsed<=a._flight.push-.025 and not cmd.running_entry) or (jump and a._takeoff>0.):
                 launch=maxf(launch,low)
                 launch_ticks+=1
                 if recorder.stream:recorder.info.loaded.push.append(recorder.info.frames-1)
-            elif a._elapsed>=a._flight.touch+.025:
+            elif (flip and a._elapsed>=a._flight.touch+.025) or (jump and a._landing>0.):
                 recovery=maxf(recovery,low)
                 recovery_ticks+=1
                 if recorder.stream:recorder.info.loaded.land.append(recorder.info.frames-1)

@@ -735,7 +735,10 @@ func start_jump(stair_jump:=false) -> void:
         var drive:Array=assembly.begin(self,"jump",take)
         if _jump==JUMP:_selected_jump=drive[0]==&"ref_017"
     else:assembly.clear()
-    _court_jump=choices.chained and _selected_jump
+    # R017 already tucks during its takeoff clip. Even in full-clip
+    # mode the body must leave the floor with that source's impulse.
+    # Running and walking leaps still own their original approach.
+    _court_jump=_selected_jump and (_jump==JUMP or choices.chained)
     var apex:=jump_apex(_jump,_court_jump)
     if not perception.headroom(apex+.014):
         _obstruction="起跳上方净空不足"

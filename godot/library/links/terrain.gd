@@ -262,7 +262,7 @@ static func top_depth(a:CharacterBody3D,edge:Vector3,direction:Vector3,limit:flo
     return low
 
 static func jump_hint(a:CharacterBody3D,hit:Dictionary) -> String:
-    var court:bool=a.choices.chained and a.choices.selected.jump=="company"
+    var court:bool=a.choices.selected.jump=="company"
     var ceiling:float=air_reach(a)+a.jump_apex(a.JUMP,court)
     var p:Vector3=hit.position-hit.normal*.055
     p.y=a.position.y

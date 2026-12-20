@@ -238,17 +238,55 @@ func _align(a,dt:float,scale:float,full:bool) -> void:
             plant.offset_feet(a,Vector2.ONE*up,Vector3.DOWN,dt)
             _measure(b,a.global_position.y,true)
         _free_hands(a,b,dt)
-    var limit:float=SOLE if landing else plant.support_limit
+    var limit:float=SOLE if landing or _jump_contact(a) else plant.support_limit
     if is_finite(limit):
         # On a cross-slope the lower ankle may already be at maximum
         # extension. Close that final gap with the pelvis only if there
         # is room below the entire visible body. Keep the motor's arc.
-        var settle:=clampf(body_gap-limit,0.,.08*scale)
-        if landing:settle*=smoothstep(0.,.025,a._elapsed-a._flight.touch)
-        a._model.position.y-=settle
+        var settle:=_close_gap(a,body_gap,limit,scale,landing)
         gap-=Vector2.ONE*settle
         body_gap-=settle
         if not landing and minf(gap.x,gap.y)<.018:contact[0 if gap.x<gap.y else 1]=1.
+
+func _jump_contact(a:CharacterBody3D) -> bool:
+    # The animation may enter its landing range before physical contact.
+    return a._landing>0. and a._action==&"" and a._air_time<=.001 and a.is_on_floor() and a.assembly.current.get("cell","")=="land"
+
+func _close_gap(a:CharacterBody3D,clearance:float,limit:float,scale:float,turn:bool) -> float:
+    var settle:=clampf(clearance-limit,0.,.08*scale)
+    if turn:settle*=smoothstep(0.,.025,a._elapsed-a._flight.touch)
+    a._model.position.y-=settle
+    return settle
+
+# The flat courts use a cylinder and a box. On either, blending two
+# supported poses can lift both soles during push or recovery. Only
+# close the remaining vertical gap on a broad, level, confirmed support.
+# Movement, air time, single-foot swing and finite edges stay independent.
+func _flat_load(a:CharacterBody3D,hit:Dictionary) -> void:
+    var turn:bool=a._flight and not a._flight.grounded and not a._action_running
+    var landing:bool=turn and not a._flight.open_end and a._elapsed>=a._flight.touch
+    var push:bool=turn and a._elapsed<=a._flight.push-.025
+    var standing_jump:bool=a._takeoff>0. and a._jump==a.JUMP and a._court_jump
+    if not (push or landing or standing_jump or _jump_contact(a)):return
+    if hit.is_empty() or hit.normal.y<.99999 or not a.is_on_floor() or a.air_link.active or a.surfaces.stairs.supported:return
+    var scale:float=a.fit.ratio
+    var rise:float=a.global_position.y-hit.position.y
+    if absf(rise)>.015*scale or not a.GroundPatch.safe_surface(hit.collider):return
+    var body:StaticBody3D=hit.collider
+    var part:=body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape3D
+    if not part or part.global_basis.y.normalized().y<.99999:return
+    var p:=part.to_local(hit.position)
+    var s:=part.global_basis.get_scale().abs()
+    var edge:float
+    if part.shape is BoxShape3D:
+        var room:Vector3=(.5*part.shape.size-p.abs())*s
+        edge=minf(room.x,room.z)
+    elif part.shape is CylinderShape3D:
+        edge=(part.shape.radius-Vector2(p.x,p.z).length())*minf(s.x,s.z)
+    else:return
+    if edge<.68*scale:return
+    var clearance:float=a._sole.lowest(true)*scale+a._model.position.y+rise
+    _close_gap(a,clearance,SOLE,scale,landing)
 
 # For an ordinary ramp only use a common plane while the whole stance
 # fits it. A seam, a tread or a ledge retains its own contact solver.
@@ -307,6 +345,7 @@ func prepare(a:CharacterBody3D) -> bool:
             _pelvis=0.
             return false
     if not _continuous(a,floor_hit):
+        _flat_load(a,floor_hit)
         _pelvis=0.
         return false
     var scale:float=a.fit.ratio

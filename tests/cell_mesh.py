@@ -42,6 +42,8 @@ def verify():
             assert not row["cm"] or abs(info["height"] * 100 - row["cm"]) < .01
             assert row["recovered"] and not row["fallback"] and len(row["seams"]) == 2
             cut = [edge["frame"] for edge in row["seams"]]
+            assert info["loaded"] == row["loaded"] and set(info["loaded"]) == {"push", "land"}
+            ground = np.full(len(frames), np.inf)
             previous = [None, None]
             motion = []
             seam_motion = []
@@ -49,6 +51,7 @@ def verify():
             def sample(i, xyz):
                 for j, ids in enumerate(masks):
                     foot = xyz[ids]
+                    ground[i] = min(ground[i], float(foot[:, 1].min()) * 1000)
                     prior = previous[j]
                     previous[j] = foot
                     if prior is None:
@@ -65,16 +68,23 @@ def verify():
             worst, rotation = visible_surface(model, info, frames, HIGH + LOW + [BAR, WALL],
                                               primary=True, knees=True, sample=sample)
             assert np.isfinite(worst[0]) and np.isfinite(rotation[0])
+            pressure = {}
+            for phase, ids in info["loaded"].items():
+                assert ids and ids == sorted(set(ids)) and 0 <= ids[0] <= ids[-1] < len(frames)
+                pressure[phase + "_mm"] = round(float(ground[ids].max()), 3)
+                pressure[phase + "_frames"] = len(ids)
             result.append(dict(profile=body, mode=key[0], action=key[1], cm=key[2], mask=key[3],
                                stamp=row["stamp"], minimum=worst,
                                turn=rotation, frames=len(frames), close_pairs=len(motion),
-                               step_mm=max(motion, default=None), near_cut_mm=max(seam_motion, default=None)))
+                               step_mm=max(motion, default=None), near_cut_mm=max(seam_motion, default=None),
+                               **pressure))
         assert runs == {(mode, action, cm, mask) for mode in modes for action in ("jump", "frontflip")
                         for cm in (0, 120, 135, 150, 165, 180) for mask in range(8)}, body
         print("PART_SKIN", body, len(runs), flush=True)
     target = DIRECTORY / "cell_skin.json"
     target.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf8")
-    bad = [r for r in result if r["minimum"][0] < -3 or r["turn"][0] > 50]
+    bad = [r for r in result if r["minimum"][0] < -3 or r["turn"][0] > 50
+           or r["push_mm"] > 24 or r["land_mm"] > 24]
     if bad:
         raise AssertionError((len(bad), bad[:3]))
     print("PART_SKIN_OK", len(result), sum(r["frames"] for r in result), flush=True)

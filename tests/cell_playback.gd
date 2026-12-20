@@ -46,6 +46,8 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
     var actual:=[]
     var previous_tick:=-1
     var intervals:=[]
+    var loaded:={"push":[],"land":[]}
+    var gaps:={"push":0.,"land":0.}
     var planned:=[]
     var fallback:=""
     var turned:=false
@@ -65,6 +67,18 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
         var sample:Dictionary=a.choices.cells.at(source,a._anim.current_animation_position)
         var at_ground:bool=a.is_on_floor() and a.position.y-origin.y<.025 and sample.get("cell","")!="turn_front"
         var reading:=probe.observe(now,at_ground)
+        # Contact comes from the motor and the take's push/touch clocks.
+        # Never treat an entire airborne or preparation interval as loaded.
+        var phase:=""
+        if action=="jump" and a.is_on_floor():
+            if a._takeoff>0.:phase="push"
+            elif a._landing>0.:phase="land"
+        elif action=="frontflip" and a._flight and not a._flight.grounded:
+            if a._elapsed<=a._flight.push-.025:phase="push"
+            elif a._elapsed>=a._flight.touch+.025:phase="land"
+        if phase!="":
+            loaded[phase].append(j)
+            gaps[phase]=maxf(gaps[phase],1000.*minf(now.gap.x,now.gap.y))
         var q:Dictionary=a.assembly.current
         if not q.is_empty():
             var prior:float=high.get(q.id,0.)
@@ -106,8 +120,14 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
         if first_air>=0 and a.is_on_floor() and a._action==&"" and a._takeoff<=0. and a._landing<=0.:settled+=1
         else:settled=0
         if settled>roundi(.18*hz):break
+    if recorder.stream:recorder.info.loaded=loaded
     stop()
+    for phase in loaded:
+        expect(loaded[phase].size()>0 and gaps[phase]<24.,"缺少支撑帧或双脚同时离地 "+phase+" "+str(gaps))
+        gaps[phase]=snappedf(gaps[phase],.01)
     var row:=probe.summary()
+    row.loaded=loaded
+    row.gap_mm=gaps
     row.merge({"stamp":stamp,"mode":mode,"spans":intervals,"seams":seams,"substituted":bindings.keys(),"confirmed":confirmed.keys(),"profile":id,"cm":cm,"hz":hz,"site":site,"action":action,"owner":owner,"mask":mask,
         "parts":planned,"actual":actual,"weights":high,"fallback":fallback,"inverted":turned,"first_air":first_air,
         "peak_m":peak,"end_m":(a.global_position-origin).slide(Vector3.UP).length(),"recovered":settled>0})
