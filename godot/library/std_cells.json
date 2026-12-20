@@ -117,6 +117,36 @@
       ]
     }
   },
+  "composition": {
+    "interfaces": {
+      "stride":     {"requires":["ground","pace","direction"], "fallback":"walk"},
+      "takeoff":    {"requires":["ground","plant","headroom"], "fallback":"stay"},
+      "flight":     {"requires":["airborne","time"], "fallback":"fall"},
+      "turn_front": {"requires":["airborne","time","sweep","pitch"], "fallback":"continue_flight"},
+      "turn_back":  {"requires":["airborne","time","sweep","pitch"], "fallback":"continue_flight"},
+      "turn_side":  {"requires":["airborne","time","sweep","side"], "fallback":"continue_flight"},
+      "land":       {"requires":["contact","plant","velocity"], "fallback":"fall"}
+    },
+    "groups": {
+      "frontflip": {
+        "options":{"tuck":"团身 R043","scissor":"剪式 R061"},
+        "matches":[
+          {"tuck":"ref_043","scissor":"ref_061"},
+          {"tuck":"ref_043_r","scissor":"ref_061_r"},
+          {"tuck":"ref_043_flow","scissor":"ref_061_flow"},
+          {"tuck":"ref_043_flow_r","scissor":"ref_061_flow_r"}
+        ]
+      },
+      "jump": {
+        "options":{"company":"公司跳跃","local":"动捕跳跃"},
+        "matches":[
+          {"company":"ref_017","local":"jump_start"},
+          {"company":"ref_018","local":"jump_air"},
+          {"company":"ref_019","local":"jump_land"}
+        ]
+      }
+    }
+  },
   "abut": {
     "stride": ["takeoff"],
     "takeoff": ["flight", "turn_front", "turn_back", "turn_side"],

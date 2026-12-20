@@ -52,6 +52,8 @@ var stamp:=0.
 var worst_time:=-1.
 var finish_time:=0.
 var moved:=false
+var assembly:Dictionary={}
+var parts_played:=[]
 var frames:={}
 var sequence:Array=[]
 var seen:Dictionary
@@ -196,6 +198,15 @@ func _events(a,i:int,code:int):
     if not window_end.is_empty() and grounded and not frames.has("after_release_floor"):
         frames.after_release_floor=i
 
+func _part_event(a,i:int):
+    if not a.assembly.decision.is_empty():assembly=a.assembly.decision
+    var clip:String=a._anim.current_animation
+    var cell:Dictionary=a.choices.cells.at(clip,a._anim.current_animation_position)
+    if cell.is_empty() or cell.cell=="whole":return
+    var id:String=a.choices.cells.library.per_clip[clip][cell.cell]
+    if not a.assembly.current.is_empty():id=a.assembly.current.id
+    if parts_played.is_empty() or parts_played[-1][1]!=id:parts_played.append([i,id])
+
 func sample(driver,i:int,code:int,measuring:=true):
     var a=driver.a
     stamp=i*driver.dt
@@ -224,6 +235,7 @@ func sample(driver,i:int,code:int,measuring:=true):
     overhead=maxf(overhead,a.position.y-home.y)
     _skeleton(driver,i,measuring)
     _events(a,i,code)
+    if not a.choices.cells.sources.is_empty():_part_event(a,i)
     if cmd.move in Routes.CROUCH:pose_ok=a._pose==a.DUCK
     elif cmd.move in Routes.PRONE:pose_ok=a._pose==a.PRONE
     elif cmd.move in ["rise_duck","rise_crawl"]:pose_ok=a._pose==a.HEIGHT

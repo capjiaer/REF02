@@ -245,7 +245,12 @@ func _movement(y:float) -> void:
     _plate(28,y,390,222 if data.has("feet_mm") else 158,INK,9)
     _text(44,y+28,"运动观察",18,LIME,true)
     if not data.cell.is_empty():
-        _text(151,y+27,runner.choices.cells.title(data.cell.cell),15,DIM)
+        var part:String=runner.choices.cells.title(data.cell.cell)
+        if data.has("assembly"):
+            var state:Dictionary=data.assembly
+            if state.has("playing"):part+=" · "+state.playing.id.get_slice("/",0)
+            elif state.has("fallback"):part+=" · 原片"
+        _text(151,y+27,part,15,DIM)
     _text(313,y+27,"F1   收起",15,DIM)
     for i in 3:
         _text(44,y+57+i*28,["物理","感知","动作"][i],16,DIM)

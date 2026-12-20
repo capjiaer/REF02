@@ -76,6 +76,30 @@ func _choice(preset:Array,edition:String):
     a.choices.company()
     variant="company"
 
+func _one_mix(lane:int,name:String,mask:int):
+    var cells=a.choices.cells
+    var spec:Array=Routes.COMPOSITIONS[name]
+    expect(mask in spec[2],"未登记装配掩码")
+    a.choices.company()
+    for i in 3:
+        if mask&(1<<i):
+            var role:String=cells.actions[spec[0]].chain[i]
+            expect(cells.set_source(spec[0],role,spec[1]),"阶段替换未生效")
+    variant="cells=%s"%mask
+    var row:=_probe(lane,name,"mix%d"%mask)
+    if lane==10 and not selected.has("seed"):
+        expect(row.mix.status=="played","空地未实播所选来源 "+str(row.mix))
+    a.choices.company()
+    variant="company"
+
+func _compositions(lane:int):
+    for name in Routes.COMPOSITIONS:
+        if name not in commands:continue
+        var spec:Array=Routes.COMPOSITIONS[name]
+        for mask in spec[2]:
+            if selected.has("mask") and int(selected.mask)!=mask:continue
+            _one_mix(lane,name,mask)
+
 func _variants(lane:int):
     for page in a.choices.PAGES:
         for control in page:
@@ -233,6 +257,7 @@ func _write_course():
                 expect(child.shape is BoxShape3D and child.global_basis==Basis.IDENTITY,"训练墙不再是正交箱体，需同步网格测试")
         solids.append([[low.x,low.y,low.z],[high.x,high.y,high.z]])
     var episodes:=[]
+    for trial in Routes.PART_CAPTURES:episodes.append("mix%d_0_%d_%s"%[trial[2],trial[0],trial[1]])
     for lane in Routes.CAPTURES:
         for key in Routes.CAPTURES[lane]:episodes.append("mountain_0_%d_%s"%[lane,key])
     for sample in Routes.NEARBY_CAPTURES:
@@ -261,7 +286,7 @@ func _write_course():
     for move in Routes.COMMANDS:
         moves[move]=Routes.COMMANDS[move][0]
         bindings.append([move,Routes.COMMANDS[move][4]])
-    var suite:={"version":version,"cm":CM,"bindings":bindings,"commands":moves,"options":options,"names":hills.names,"keys":shortcuts,
+    var suite:={"version":version,"compositions":Routes.COMPOSITIONS,"cm":CM,"bindings":bindings,"commands":moves,"options":options,"names":hills.names,"keys":shortcuts,
         "results":Routes.RESULT_NAMES,
         "open":Routes.OPEN,"confined":Routes.CONFINED,"angles":hills.shifted.values(),
         "ledges":Routes.LEDGES,"steps":Routes.STEPS}
@@ -273,7 +298,7 @@ func run():
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--") and "=" in arg:selected[arg.get_slice("=",0).trim_prefix("--")]=arg.get_slice("=",1)
     group=selected.get("group","core")
-    if group not in ["all","smoke","core","daily","ledges","skin","variants","angles","rim","pilot"]:
+    if group not in ["all","smoke","core","daily","ledges","skin","variants","angles","rim","pilot","cells"]:
         push_error("未知的地形测试组 "+group)
         quit(1)
         return
@@ -321,6 +346,7 @@ func run():
     report=FileAccess.open(folder+"/mountain-%s-%d.jsonl"%[suffix,hz],FileAccess.WRITE)
     if save:_write_course()
     match group:
+        "cells":lanes=Routes.OPEN+Routes.CONFINED+hills.shifted.values()+[hills.edge_station]
         "pilot":lanes=Routes.PILOT.keys()
         "rim":lanes=[hills.edge_station]
         "all":lanes=Routes.OPEN+Routes.CONFINED+Routes.LEDGES
@@ -361,6 +387,10 @@ func run():
             expect(a.fit.set_at_rest(a,cm*.01),"身高")
             for lane in lanes:
                 if selected.has("lane") and lane!=int(selected.lane):continue
+                if group=="cells":
+                    _compositions(lane)
+                    report.flush()
+                    continue
                 if group=="variants":
                     if lane not in Routes.LEDGES:_variants(lane)
                     report.flush()
@@ -382,13 +412,14 @@ func run():
                 for idx in Routes.CHOICE_CAPTURES.size():
                     _choice(Routes.CHOICE_CAPTURES[idx],"option%d"%idx)
                 _nearby_captures()
+                for trial in Routes.PART_CAPTURES:_one_mix(trial[0],trial[1],trial[2])
                 report.flush()
             print("MOUNTAIN_PROFILE ",id," ",cm," total=",count," t=",snappedf(.001*(Time.get_ticks_msec()-start_ms),.1)," errors=",errors)
         a.fit.apply(a,0.)
     report.close()
     expect(count>0,"地形组合为空")
     if group=="skin" and not selected.has("lane") and not selected.has("move"):
-        var per_body:=Routes.CHOICE_CAPTURES.size()
+        var per_body:=Routes.CHOICE_CAPTURES.size()+Routes.PART_CAPTURES.size()
         for captures in Routes.CAPTURES.values():per_body+=captures.size()
         for sample in Routes.NEARBY_CAPTURES:per_body+=sample[2].size()
         expect(count==per_body*(1 if selected.has("body") else 3),"蒙皮用例有遗漏")

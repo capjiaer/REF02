@@ -162,6 +162,7 @@ func mixed() -> void:
 
 func company() -> void:
     cells.restore({})
+    cells.restore_sources({})
     apply(COMPANY)
 
 func set_one(k:String,value:String) -> void:
@@ -183,6 +184,7 @@ func read_local(path:=PATH) -> void:
             values.merge(data.choices,true)
             apply(values)
             if data.get("disabled_cells") is Dictionary:cells.restore(data.disabled_cells)
+            if data.get("cell_sources") is Dictionary:cells.restore_sources(data.cell_sources)
 
 func save_local() -> bool:
     if not persistent:
@@ -190,7 +192,7 @@ func save_local() -> bool:
     var file:=FileAccess.open(_local_path,FileAccess.WRITE)
     if file==null:
         return false
-    file.store_string(JSON.stringify({"version":2,"choices":selected,"disabled_cells":cells.disabled},"  "))
+    file.store_string(JSON.stringify({"version":2,"choices":selected,"disabled_cells":cells.disabled,"cell_sources":cells.sources},"  "))
     file.flush()
     var ok:=file.get_error()==OK
     file.close()

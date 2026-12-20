@@ -84,6 +84,7 @@ var _capsule := CapsuleShape3D.new()
 var perception:=preload("res://library/movement/perception.gd").new(self)
 var motor:=preload("res://library/movement/motor.gd").new(self)
 var _links := preload("res://library/gait_links.gd").new()
+var assembly:=preload("res://library/cells/assembly.gd").new()
 var footing:=preload("res://library/links/footing.gd").new()
 var _sole := preload("res://library/foot_support.gd").new()
 var _tail := preload("res://library/tail_contact.gd").new()
@@ -158,6 +159,7 @@ func _ready() -> void:
 
 
 func _bind_contacts() -> void:
+    assembly.clear(true)
     expression=_model.get_meta("expression")
     _camera.bind_focus(_anim.get_parent() as Skeleton3D)
     surfaces.bind(_anim)
@@ -216,6 +218,7 @@ func release_mouse_look() -> void:
 
 
 func reset_player(lane: int = 0) -> void:
+    assembly.clear()
     practice.clear()
     surfaces.reset(self)
     ref_links.clear()
@@ -472,14 +475,24 @@ func _drive(delta: float, x: int, z: int, sprint: bool, grip := false, jog := fa
     var tick:=_clip_tick
     # R017 is already tucking by frame 2. Only consume the first planted
     # sample until the capsule actually lifts from the floor.
-    if _court_jump and _takeoff>0. and _jump==JUMP and _anim.current_animation==&"ref_017":
-        tick=minf(tick,TUCK_CONTACT*delta/(PRELOAD_TIME*_anim.speed_scale))
+    if _court_jump and _jump==JUMP and _anim.current_animation==&"ref_017":
+        if _takeoff>0.:
+            tick=minf(tick,TUCK_CONTACT*delta/(PRELOAD_TIME*_anim.speed_scale))
+        elif _air_time>0. and _air_time<=delta+.00001:
+            # The first released toe is still blending from planted support.
+            # Limit only its source-clock jump. The launch and fall clocks
+            # and the following cell's time of entry stay with the motor.
+            tick=minf(tick,3.*delta/_anim.speed_scale)
     var hold_last:=choices.chained and not _anim.current_animation.is_empty() and _anim.get_animation(_anim.current_animation).loop_mode==Animation.LOOP_NONE
     if hold_last or transfer_tick or choices.original(_anim.current_animation) in _jump or _links.clip!=&"":
         # A jump stage or step link may last one physics tick longer than the
         # imported take. Hold its last sample instead of starting it again.
         tick=minf(tick,maxf(0.,_anim.current_animation_length-_anim.current_animation_position-.0005)/maxf(.001,_anim.speed_scale))
+    if not assembly.queue.is_empty():assembly.prepare(self,tick)
+    elif not assembly.decision.is_empty() and _action==&"" and _takeoff<=0. and _landing<=0. and not air_link.armed and not air_link.active:
+        assembly.clear()
     _anim.advance(tick)
+    if not assembly.queue.is_empty():assembly.apply(self,delta)
     _links.match_stop(self)
     if _anim.current_animation:
         expression.sample(_anim.current_animation,_anim.current_animation_position,_anim.current_animation_length,delta)
@@ -715,6 +728,10 @@ func start_jump(stair_jump:=false) -> void:
         _jump=JUMP
         _deny_cell("跳跃片段组合未登记")
         return
+    if not choices.cells.sources.is_empty():
+        var drive:Array=assembly.begin(self,"jump",take)
+        if _jump==JUMP:_selected_jump=drive[0]==&"ref_017"
+    else:assembly.clear()
     _court_jump=choices.chained and _selected_jump
     var apex:=jump_apex(_jump,_court_jump)
     if not perception.headroom(apex+.014):
@@ -1112,8 +1129,6 @@ func _play(clip: StringName, label: String, blend := 0.13, rate := 1.0) -> void:
     _anim.speed_scale = rate
 
 
-# Long, short, then in place. Each attempt starts with an untouched
-
 # The link consumes input only. The ordinary route still decides whether
 # the landing roll fits, and a rejection leaves the front flip in control.
 func _request_roll(dt:float) -> void:
@@ -1155,6 +1170,8 @@ func _begin(move: StringName) -> void:
             recent.flip_request(self,move)
             _deny_cell(refusal)
             return
+    var assembled:=intent=="frontflip" and not choices.cells.sources.is_empty()
+    if assembled:move=assembly.begin(self,intent,[move])[0]
     var flight: FlipFlight
     var checked:=false
     if not _anim.has_animation(move):
@@ -1197,6 +1214,8 @@ func _begin(move: StringName) -> void:
         elif not flight and (intent=="sideflip" or move in RefMoves.GROUND or move in ROLLS):_obstruction=_route.obstruction(clip)
         _blocked = 0.76
         return
+    # A refused V must leave the current landing segment untouched.
+    if not assembled:assembly.clear()
     _blocked = 0.0
     _reach_buffer = 0.0
     _links.cancel()

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Shared, read-only action bindings. Individual actors only own switch overrides.
 ## Each source range is half-open. A contact frame belongs to the incoming cell.
+const Parts=preload("res://library/cells/part_library.gd")
 const SOURCE:="res://library/std_cells.json"
 const CATALOG:="res://library/motions/humanoid.json"
 const HZ:=60.
@@ -15,6 +16,8 @@ var ranges:Dictionary={}
 var links:Dictionary={}
 var disabled:Dictionary={}
 var run_enabled:=false
+var library:Dictionary={}
+var sources:Dictionary={}
 
 func _init() -> void:
     if _shared.is_empty():
@@ -33,6 +36,7 @@ func _init() -> void:
     actions=_shared.actions
     ranges=_shared.ranges
     links=_shared.abut
+    library=_shared.library
     restore({})
 
 static func _freeze(value:Variant) -> void:
@@ -117,7 +121,12 @@ static func compile_catalog(cfg:Dictionary,library:Dictionary) -> Dictionary:
     for clip in library:
         if not intervals.has(clip):
             intervals[clip]=[_segment("whole",clip,"",0,int(library[clip].frames))]
-    return {"cells":specs,"actions":plans,"abut":cfg.abut,"ranges":intervals}
+    var book:={"cells":specs,"actions":plans,"abut":cfg.abut,"ranges":intervals}
+    if not cfg.get("composition") is Dictionary:return {"error":"缺少子动作库"}
+    var data:=Parts.compile_parts(book,library,cfg.composition)
+    if data.has("error"):return data
+    book.library=data
+    return book
 
 func at(clip:StringName,seconds:float) -> Dictionary:
     var frame:=maxi(0,floori(seconds*HZ+.0001))
@@ -159,6 +168,20 @@ func restore(values:Dictionary) -> void:
         if pieces.size()==1:set_enabled(pieces[0],"",false)
         elif pieces.size()==2 and not pieces[1].is_empty():set_enabled(pieces[0],pieces[1],false)
     run_enabled=enabled(STRIDE,"run")
+
+func set_source(action:String,cell:String,option:String) -> bool:
+    if not Parts.pickable(self,action,cell,option):return false
+    var key:=action+"/"+cell
+    if option.is_empty():sources.erase(key)
+    else:sources[key]=option
+    return true
+
+func restore_sources(values:Dictionary) -> void:
+    sources={}
+    for key in values:
+        if not key is String or not values[key] is String:continue
+        var tokens:PackedStringArray=key.split("/")
+        if tokens.size()==2:set_source(tokens[0],tokens[1],values[key])
 
 func binding(action:String,clips:Array) -> bool:
     if not actions.has(action) or clips.is_empty():return false

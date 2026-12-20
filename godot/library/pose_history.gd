@@ -147,6 +147,8 @@ func _store_flip(actor) -> void:
             var heading:Vector3=actor._flight.terrain.glance_heading
             _pending.wall_heading_degrees=rad_to_deg(atan2(heading.x,heading.z))
             _pending.wall_offset_m=actor._flight.terrain.wall_offset
+        if not _pending.air and actor.assembly.decision.get("action")=="frontflip" and actor._blocked<=0.:
+            _pending.assembly=actor.assembly.decision.duplicate(true)
         _pending.result=result
         frames[-1].flip=_pending
         _pending={}
@@ -228,6 +230,10 @@ func record(actor,dt: float) -> void:
         "model": actor._model.global_transform, "rotations": rotations, "face": actor.expression.values,
         "pelvis": _rig.get_bone_pose_position(_pelvis)
     })
+    if not actor.assembly.decision.is_empty():
+        frames[-1].motion.assembly=actor.assembly.decision.duplicate(true)
+        if not actor.assembly.current.is_empty():
+            frames[-1].motion.assembly.playing=actor.assembly.current.duplicate()
     if is_finite(actor.footing.gap.x) or actor.footing.rim.active:
         # Save contact locations with the measured gaps. Replaying a
         # frame must not resample the live pose or the current floor.

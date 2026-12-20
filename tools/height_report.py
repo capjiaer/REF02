@@ -376,7 +376,7 @@ def cell_summary(logs, expected):
         '| --- | ---: | ---: | ---: | ---: | ---: |',
     ]
     total = Counter()
-    trials = rejected = 0
+    trials = rejected = direct_count = early_count = 0
     for hz in RATES:
         opened, denied = verify_cell_sources(logs, hz, takes)
         trials += opened
@@ -393,6 +393,20 @@ def cell_summary(logs, expected):
         weights = json.loads(evidence[0])
         require(set(weights) == approved and len(weights) == int(v['pairs'])
                 and min(weights.values()) >= len(expected), (hz, weights))
+        recorded = {}
+        for label in ('ADJACENT', 'EARLY'):
+            entries = re.findall(r'^CELL_' + label + r' (.+)$', raw, re.M)
+            require(len(entries) == 1, (hz, label))
+            recorded[label] = Counter(json.loads(entries[0]))
+        direct, early = recorded['ADJACENT'], recorded['EARLY']
+        contact = Counter({'turn_front>land': counts[-1], 'land>stride': counts[-1]})
+        require(set(direct) == approved and min(direct.values()) >= len(expected)
+                and direct + contact == Counter(weights), (hz, 'direct playback evidence'))
+        require(sum(early.values()) == 2 * len(expected) and
+                all(sum(early[f'{src}>{dst}'] for src in ('takeoff', 'flight')) == len(expected)
+                    for dst in ('turn_front', 'turn_back')), (hz, 'early airborne evidence'))
+        direct_count += sum(direct.values())
+        early_count += sum(early.values())
         total.update(weights)
         lines.append(f"| {hz} Hz | " + " | ".join(map(str, counts)) + " |")
     lines += [
@@ -410,7 +424,7 @@ def cell_summary(logs, expected):
         lines.append('| '+unit['title']+' | '+' | '.join(values)+' |')
     return lines + [
         '',
-        f"以上共观察到 {sum(total.values())} 次衔接。另在三套灰模的原始身高分别切换 9 个动作版本。冲刺切入时交叉测试 3 条跑姿、3 种衔接模式与左右领步。三档频率合计执行 {trials} 次动作和 {rejected} 次禁用测试。每套模型在每档频率均实际播放了登记的 {bound} 个片段，包含步行跨跳、镜像前翻和冲刺侧翻。仅统计通过输入选中的片段。",
+        f"以上共记录 {sum(total.values())} 条衔接，其中 {direct_count} 条为相邻帧实播，{sum(total.values())-direct_count} 条为触地接跑事件。另有 {early_count} 次刚离地时接翻，独立记录前一段实际片源，不充当腾空段实播证据。另在三套灰模的原始身高分别切换 9 个动作版本。冲刺切入时交叉测试 3 条跑姿、3 种衔接模式与左右领步。三档频率合计执行 {trials} 次动作和 {rejected} 次禁用测试。每套模型在每档频率均实际播放了登记的 {bound} 个片段，包含步行跨跳、镜像前翻和冲刺侧翻。仅统计通过输入选中的片段。",
         '',
         '冲刺前翻可在触地当帧进入下一步，按实际触地、支撑脚和跑步入口记录。跳起后接翻沿用这次起跳，独立检查空中是否允许翻转。总开关在动作中途改变时，不中断在途的碰撞和落地处理。',
         '',

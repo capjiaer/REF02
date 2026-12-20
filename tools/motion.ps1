@@ -3,14 +3,15 @@ param([ValidateSet('play','studio','company','office','mountain','test-mountain'
       [ValidateSet(30,60,120)][int]$Rate=60, [ValidateSet('all','dragonkin','woman','man')][string]$Body='all',
       [ValidateSet(0,120,135,150,165,180)][int]$Cm=0,
       [ValidateRange(0,34)][int]$Station=0,
-      [ValidateSet('all','core','smoke','daily','variants','ledges','skin','angles','rim','pilot')][string]$TerrainSet='all',
+      [ValidateSet('all','core','smoke','daily','variants','ledges','skin','angles','rim','pilot','cells')][string]$TerrainSet='all',
       [ValidatePattern('^[a-zA-Z0-9_]+$')][string]$Action,
       [ValidateSet('side')][string]$Family,
       [ValidatePattern('^[a-z_]+$')][string]$Setting,
       [ValidatePattern('^[a-zA-Z0-9_]+$')][string]$RunName,
       [ValidateSet('all','bar','bench','grade','shelf','roof','late','cliff','vanish','join')][string]$Case='all',
       [ValidateScript({ $_ -ge 0 })][int]$RunUpMs=500,
-      [switch]$TraceArc)
+      [switch]$TraceArc,
+      [ValidateRange(1,7)][int]$CellMask)
 $ErrorActionPreference='Stop'
 if ($TraceArc -and ($Mode -ne 'test-mountain' -or $Action -notin @('air_q','leap_q'))) {
     throw 'Use -TraceArc with test-mountain -Action air_q or -Action leap_q.'
@@ -84,10 +85,16 @@ if ($verify -or !(Test-Path -LiteralPath (Join-Path $project '.godot\imported'))
     Invoke-LabGodot 'import' @('--import')
 }
 function Invoke-CellConfigurationChecks {
+    Invoke-LabGodot 'cell-atlas' @('--script','../tests/cell_atlas.gd','--quit-after','900','--','60','--office') '(?s)CELL_MATRIX_OK .*OFFICE_OK'
+    Invoke-LabGodot 'cell-parts-menu' @('--script','../tests/cell_parts_menu.gd','--quit-after','900','--','--office') 'PART_MENU .*errors=0'
     Invoke-LabGodot 'cell-spec' @('--script','../tests/std_cell_spec.gd','--quit-after','180') 'STD_CELL .*errors=0'
     Invoke-LabGodot 'cell-menu' @('--script','../tests/std_cell_menu.gd','--quit-after','600','--','--office') 'CELL_MENU .*errors=0'
 }
 function Invoke-CellConnections([string]$hz) {
+    Invoke-LabGodot "cell-safety-$hz" @('--script','../tests/cell_safety.gd','--quit-after','900','--',$hz,'--office') '(?s)PART_SAFETY .*errors=0.*OFFICE_OK'
+    $playback = @('--script','../tests/cell_playback.gd','--quit-after','1800','--',$hz,'--office')
+    if ($hz -eq '120' -and $verify) { $playback += 'skin' }
+    Invoke-LabGodot "cell-playback-$hz" $playback '(?s)CELL_LIVE_OK .*errors=0.*OFFICE_OK'
     Invoke-LabGodot "cells-$hz" @('--script','../tests/std_cells.gd','--quit-after','900','--',$hz,'--office') '(?s)CELL_ABUT .*errors=0.*OFFICE_OK'
     Invoke-LabGodot "cell-sources-$hz" @('--script','../tests/std_cell_sources.gd','--quit-after','900','--',$hz,'--office') '(?s)CELL_SOURCES .*errors=0.*OFFICE_OK'
 }
@@ -194,6 +201,10 @@ if ($Mode -eq 'test-mountain') {
     if ($PSBoundParameters.ContainsKey('Cm')) { $filters += "--cm=$Cm" }
     if ($Station) { $filters += "--lane=$Station" }
     if ($Action) { $filters += "--move=$Action" }
+    if ($CellMask) {
+        if ($TerrainSet -ne 'cells') { throw 'Use -CellMask with -TerrainSet cells.' }
+        $filters += "--mask=$CellMask"
+    }
     if ($Family) {
         if ($Action -or $TerrainSet -notin @('all','angles','variants','rim')) { throw 'Use -Family side with all, angles, variants or rim, without -Action.' }
         $filters += '--side=1'
@@ -208,7 +219,7 @@ if ($Mode -eq 'test-mountain') {
     if ($group -eq 'skin' -and ($Rate -ne 120 -or $filters.Count -or $RunName)) { throw 'Use -TerrainSet skin -Rate 120 without filters.' }
     $tag = if ($nearby) { 'replay_nearby' } elseif ($filters.Count) { 'replay' } else { $group }
     if ($RunName) { $tag = "replay_$RunName" }
-    if ($Body -eq 'all' -and $group -in @('all','angles','variants')) {
+    if ($Body -eq 'all' -and $group -in @('all','angles','variants','cells')) {
         Invoke-MountainMatrix $Rate $group $filters $tag
     } else {
         Invoke-MountainChecks $Rate $group $filters $tag
@@ -283,6 +294,7 @@ if ($verify) {
     Invoke-LabBlender 'tests\ledge_surface.py'
     Invoke-LabBlender 'tests\ref_surface.py'
     Invoke-LabBlender 'tests\check_surface.py'
+    Invoke-LabBlender 'tests\cell_mesh.py'
     if ($Mode -eq 'test') { Invoke-LabBlender 'tools\height_report.py' }
     if ($Mode -in @('build','motions')) {
         $root = $checkout

@@ -15,6 +15,8 @@ var _drag:=false
 var _old_time_scale:=1.
 var _signature:Array=[]
 const CELL_PAGE:=3
+const PART_PAGE:=4
+var parts:=preload("res://library/cells/assembly_panel.gd").new()
 var cell_panel:=preload("res://library/std_cell_panel.gd").new()
 const HEADER:=164.
 const ROW:=54.
@@ -34,6 +36,7 @@ var _grab:=false
 var _prior_pause:=false
 
 func setup(lab) -> void:
+    parts.book=cell_panel.book
     layer=30
     process_mode=Node.PROCESS_MODE_ALWAYS
     hud=lab.get_node("HUD")
@@ -53,6 +56,7 @@ func open() -> void:
     if cell_panel.actions.is_empty() and page==CELL_PAGE:page=0
     draft=actor.choices.selected.duplicate()
     cell_panel.book.restore(actor.choices.cells.disabled)
+    cell_panel.book.restore_sources(actor.choices.cells.sources)
     _prior_pause=get_tree().paused
     _grab=actor.has_mouse_look()
     actor.release_mouse_look()
@@ -75,6 +79,7 @@ func close(commit:bool) -> void:
     if commit:
         actor.choices.apply(draft)
         actor.choices.cells.restore(cell_panel.book.disabled)
+        actor.choices.cells.restore_sources(cell_panel.book.sources)
         if actor.choices.save_local():
             hud.notice("已应用动作搭配   ·   F4 再调整")
         else:
@@ -89,12 +94,14 @@ func close(commit:bool) -> void:
 
 func _sync() -> void:
     if not visible:return
-    var key:String=cell_panel.family() if page==CELL_PAGE else Choices.PAGES[page][focus][0]
-    var which:=[key,draft.duplicate(),cell_panel.book.disabled.duplicate()]
+    var key:String=parts.family() if page==PART_PAGE else cell_panel.family() if page==CELL_PAGE else Choices.PAGES[page][focus][0]
+    var which:=parts.signature(draft) if page==PART_PAGE else [key,draft.duplicate(),cell_panel.book.disabled.duplicate(),cell_panel.book.sources.duplicate()]
     if _signature!=which:
         _signature=which
         preview.runner.choices.cells.restore(cell_panel.book.disabled)
-        preview.select(key,draft)
+        preview.runner.choices.cells.restore_sources(cell_panel.book.sources)
+        if page==PART_PAGE:parts.sync(preview,draft)
+        else:preview.select(key,draft)
 
 func _physics_process(delta:float) -> void:
     if not visible or not preview.live:return
@@ -102,7 +109,7 @@ func _physics_process(delta:float) -> void:
     screen.queue_redraw()
 
 func _set_page(n:int) -> void:
-    page=posmod(n,CELL_PAGE if cell_panel.actions.is_empty() else CELL_PAGE+1)
+    page=posmod(n,CELL_PAGE if cell_panel.actions.is_empty() else PART_PAGE+1)
     focus=0
     _hover=-1
 
@@ -116,6 +123,7 @@ func _click(action:Array) -> void:
     match action[0]:
         "tab": _set_page(action[1])
         "cell_use","cell_master","cell_focus":cell_panel.click(action)
+        "part_tab","part_source","part_focus","part_browse","part_type","part_view","part_restore":parts.click(action)
         "select":
             focus=action[1]
             var line:Array=Choices.PAGES[page][focus]
@@ -125,9 +133,11 @@ func _click(action:Array) -> void:
             reset.company()
             draft=reset.selected.duplicate()
             cell_panel.book.restore({})
+            cell_panel.book.restore_sources({})
         "classic":
             draft=Choices.new().selected.duplicate()
             cell_panel.book.restore({})
+            cell_panel.book.restore_sources({})
         "apply": close(true)
         "cancel": close(false)
         "row": focus=action[1]
@@ -190,14 +200,14 @@ func _input(event:InputEvent) -> void:
         if event.echo and key not in [KEY_DOWN,KEY_UP,KEY_LEFT,KEY_RIGHT]:
             return
         _hover=-1
-        if page==CELL_PAGE and cell_panel.input(key):
+        if (page==CELL_PAGE and cell_panel.input(key)) or (page==PART_PAGE and parts.key(key)):
             _sync()
             screen.queue_redraw()
             return
-        var lines:Array=[] if page==CELL_PAGE else Choices.PAGES[page]
+        var lines:Array=[] if page>=CELL_PAGE else Choices.PAGES[page]
         match key:
             KEY_TAB: _set_page(page+(-1 if event.shift_pressed else 1))
-            KEY_1, KEY_2, KEY_3, KEY_4: _set_page(key-KEY_1)
+            KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: _set_page(key-KEY_1)
             KEY_UP, KEY_DOWN: focus=posmod(focus+(-1 if key==KEY_UP else 1),lines.size())
             KEY_LEFT, KEY_RIGHT:
                 var line:Array=lines[focus]
@@ -236,6 +246,8 @@ func _button(r:Rect2,label:String,action:Array,selected:bool,accent:=MINT) -> vo
 func _preview(info:Array) -> void:
     _box(Rect2(832,15,510,750),PANEL,14)
     var title:String=info[1]+"   /   "+info[_choice(info)][1]
+    if page==PART_PAGE:
+        title="源片段   /   区间循环" if not preview.isolated.is_empty() else "装配预览   /   "+cell_panel.book.actions[parts.action()].title
     _text(852,58,title,22,WHITE,true,359)
     _text(1212,56,preview.Avatar.title(preview.profile),15,SOFT,false,111,true)
     screen.draw_texture_rect(preview.get_texture(),VIEW,false)
@@ -247,10 +259,18 @@ func _preview(info:Array) -> void:
     _text(867,119,"暂停" if preview.paused else ("0.5 ×" if preview.slow else "1 ×"),15,LIME,true,60,true)
     _box(Rect2(1206,100,101,27),INK,6)
     _text(1206,119,"%.2f m/s"%preview.runner.speed_mps,15,WHITE,true,101,true)
+    if not preview.runner.assembly.current.is_empty() and not meta.is_empty():
+        label="轨迹与计时  "+meta.code+"   /   姿势  "+preview.runner.assembly.current.id.get_slice("/",0)
     _text(854,608,label,17,MINT,true,304)
     _text(1152,608,"拖动旋转   滚轮缩放",15,SOFT,false,178,true)
     var options:Array=preview.options
-    if options.size()>1:
+    if page==PART_PAGE:
+        if parts.browse():
+            _text(854,653,"只看源片段   ·   不执行角色位移",16,SOFT)
+        else:
+            _button(Rect2(850,626,232,39),"完整组合",["part_view",false],not parts.solo)
+            _button(Rect2(1090,626,234,39),"只看选中段",["part_view",true],parts.solo)
+    elif options.size()>1:
         var width:=(VIEW.size.x-8.*(options.size()-1))/options.size()
         for k in options.size():
             _button(Rect2(VIEW.position.x+k*(width+8),626,width,39),options[k],["mode",k],k==preview.mode)
@@ -262,10 +282,11 @@ func _preview(info:Array) -> void:
     _button(Rect2(1208,692,116,45),"重置视角",["view"],false)
 
 func _active_line() -> Array:
-    if page!=CELL_PAGE:return Choices.PAGES[page][focus]
+    if page<CELL_PAGE:return Choices.PAGES[page][focus]
+    var key:=cell_panel.family() if page==CELL_PAGE else parts.family()
     for tab in Choices.PAGES:
         for line in tab:
-            if line[0]==cell_panel.family():return line
+            if line[0]==key:return line
     return Choices.PAGES[0][2]
 
 func _draw_choices() -> void:
@@ -307,12 +328,12 @@ func _paint() -> void:
     _text(52,56,"动作搭配",27,WHITE,true)
     _text(199,54,"训练暂停   /   预览中",16,SOFT)
     _text(529,54,"三套灰模共用   ·   保存在本机",16,SOFT)
-    var tabs:=CELL_PAGE if cell_panel.actions.is_empty() else CELL_PAGE+1
+    var tabs:=CELL_PAGE if cell_panel.actions.is_empty() else PART_PAGE+1
     for i in tabs:
-        var label:String="动作单元" if i==CELL_PAGE else Choices.TABS[i]
+        var label:String="子动作库" if i==PART_PAGE else "动作单元" if i==CELL_PAGE else Choices.TABS[i]
         _button(Rect2(30+153*i,80,144,44),str(i+1)+"    "+label,["tab",i],i==page)
-    _text(657,108,"Tab 换页   ↑ ↓ ← →",15,SOFT)
-    if page==CELL_PAGE:cell_panel.paint(self)
+    if page==PART_PAGE:parts.paint(self)
+    elif page==CELL_PAGE:cell_panel.paint(self)
     else:_draw_choices()
     _button(Rect2(30,692,130,45),"公司全套",["reset"],false)
     _button(Rect2(172,692,133,45),"本地全套",["classic"],false)
@@ -320,3 +341,4 @@ func _paint() -> void:
     _button(Rect2(570,692,236,45),"应用并返回    Enter",["apply"],true,LIME)
     _preview(_active_line())
     if page==CELL_PAGE:cell_panel.overlay(self)
+    if page==PART_PAGE:parts.overlay(self)

@@ -70,6 +70,25 @@ const RESULT_NAMES:={
 }
 # From a lip use the same keyboard commands as on the height field.
 # Forward, inward and outward walks differ only in starting camera yaw.
+# Bit 0 selects the other takeoff, bit 1 the turn/flight, bit 2 the landing.
+# Always send the ordinary registered inputs, including both follow-up cases.
+const COMPOSITIONS:={
+    "front":["frontflip","scissor",[1,2,3,4,5,6,7]],
+    "jump":["jump","local",[1,2,3,4,5,6,7]],
+    "front_roll":["frontflip","scissor",[2]],
+    "air_q":["jump","local",[4]]
+}
+# Additional vertex checks. Include floor, support changes, both corners
+# and both follow-ups. Each tuple uses the same mask as COMPOSITIONS.
+const PART_CAPTURES:=[
+    [10,"front",2],[10,"jump",5],[10,"front_roll",2],[10,"air_q",4],
+    [1,"front",6],[2,"front",4],[3,"front",2],[4,"front",3],[5,"front",5],
+    [1,"jump",3],[2,"jump",2],[3,"jump",4],[4,"jump",1],[5,"jump",6],
+    [8,"front",1],[13,"front",2],[8,"jump",5],[13,"jump",7],
+    [6,"front",2],[7,"front",2],[9,"jump",2],[12,"front",3],
+    [14,"jump",4],[20,"front",1],[21,"front",2],[23,"jump",3],
+    [25,"front",4],[27,"jump",1],[28,"front",2],[31,"front",5]
+]
 const LEDGE_KEYS:=["walk","jump","duck","front","back","right"]
 const FEET:=["idle","walk","run","duck","crawl","jog","backstep","strafe_l","strafe_r",
     "diagonal_l","diagonal_r","brake","reverse","duck_l","duck_r","crawl_back","crawl_l","crawl_r"]

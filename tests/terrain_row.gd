@@ -41,6 +41,8 @@ static func make(driver,lane:int,o:Observation,verdict:Dictionary) -> Dictionary
         row.release=o.window_end.duplicate()
         for k in ["horizontal_m","rise_m","speed_mps"]:row.release[k]=snappedf(row.release[k],.001)
     if not o.request.is_empty():row.request=o.request
+    if not driver.a.choices.cells.sources.is_empty():
+        row.mix=_mix(driver.a.choices.cells,o)
     var follow:=Verdict.follow_up(o)
     if follow!="":row.follow_up=follow
     if o.entry in ["backflip","run_backflip"]:row.wrist_deg=snappedf(o.wrist_turn,.01)
@@ -51,10 +53,26 @@ static func make(driver,lane:int,o:Observation,verdict:Dictionary) -> Dictionary
         row.start_xz_yaw=[spawn.x,spawn.z,rad_to_deg(spawn.y)]
     return row
 
+static func _mix(cells,o:Observation) -> Dictionary:
+    var actual:={}
+    for step in o.parts_played:actual[step[1]]=true
+    var missing:=[]
+    var plan:=o.assembly
+    for id in plan.get("parts",[]):
+        var part:Dictionary=cells.library.parts[id]
+        if cells.sources.has(part.action+"/"+part.cell) and not actual.has(id):missing.append(id)
+    var status:="played"
+    if plan.is_empty():status="not_started"
+    elif plan.has("fallback"):status="fallback"
+    elif not missing.is_empty():status="interrupted"
+    return {"status":status,"configured":cells.sources.duplicate(),"plan":plan,"observed":o.parts_played,
+        "missing":missing}
+
 static func describe(row:Dictionary) -> String:
     var profile:="原身高" if not row.cm else "%d cm"%row.cm
     var choice:String="" if row.variant=="company" else "  "+row.variant
     var note:String="刹步缩短 %.2f m"%row.brake_trim_m if row.brake_trim_m>0. and not row.reason else row.reason
+    if row.has("mix"):note+="  "+row.mix.status+"  "+row.mix.plan.get("fallback","")
     if row.pre_run:
         var pace:="助跑" if row.run_entry else "未到冲刺速度"
         note="%s · %d 帧 · %.2f m/s  %s"%[pace,row.runup_ticks,row.entry_mps,note]

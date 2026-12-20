@@ -9,10 +9,27 @@ var per_size:={}
 var joined:=0
 var inspected:=0
 var contacts:=0
+var adjacent:={}
+var early:={}
+var last_from:=""
+var last_to:=""
+var direct:={}
 
-func mark(src:String,dst:String):
+func tick(k:=0,z:=0,s:=false,x:=0,grab:=false,jog:=false):
+    last_from=pose()
+    super(k,z,s,x,grab,jog)
+    last_to=pose()
+
+func mark(src:String,dst:String,touch:=false):
     var pair:=src+">"+dst
     expect(a.choices.cells.abut(src,dst)=="allowed","不兼容连接 "+pair)
+    if not touch:
+        # Neither a planned chain nor an airborne capsule proves that the
+        # two source intervals were actually consecutive on the player.
+        expect(last_from==src and last_to==dst,"实播断点 "+last_from+">"+last_to+" 期待 "+pair)
+        if last_from!=src or last_to!=dst:return
+        adjacent[pair]=int(adjacent.get(pair,0))+1
+        direct[pair]=true
     evidence[pair]=int(evidence.get(pair,0))+1
     per_size[pair]=true
 
@@ -48,13 +65,15 @@ func basic(action:String,running:=false):
         turned=turned or sk.get_bone_global_pose(head).origin.y<sk.get_bone_global_pose(pelvis).origin.y-.11
         minimum=minf(minimum,a.position.y)
         expect(a.position.distance_to(before)/dt<16.,"物理位置突变")
+        var same_tick:=false
         if part=="stride" and not path.is_empty() and path.back()=="turn_front" and a.is_on_floor():
             var event:Dictionary=a.ref_links.last_exit
             var contact:Dictionary=event.get("contact",{})
             var genuine:bool=contact.get("cell")=="land" and contact.clip==event.from and event.to=="Run" and event.speed>0. and event.at*60.+.01>=contact.first
             expect(genuine,"续跑必须保留真实触地事件 "+str(event))
             if genuine:
-                mark(path.back(),contact.cell)
+                same_tick=true
+                mark(path.back(),contact.cell,true)
                 path.append(contact.cell)
                 contacts+=1
         if part in plan and (path.is_empty() or path.back()!=part):
@@ -62,7 +81,7 @@ func basic(action:String,running:=false):
             elif running:mark(src,part)
             path.append(part)
         if part=="stride" and not path.is_empty() and path.back()=="land":
-            mark("land","stride")
+            mark("land","stride",same_tick)
             break
     if running:expect(pose()=="stride","奔跑出发应能续跑")
     if path!=plan:print("CELL_MISS ",id," ",a.fit.height," ",label," ",path," ",seen.keys())
@@ -94,7 +113,7 @@ func direct_disabled(action:String,unit:String):
     expect("未启用" in reason and a.position.distance_to(before)<.02 and a.is_on_floor() and a._action==&"" and not a.air_link.armed and a._next_window<=0.,"关闭后仍执行或排队 "+reason)
     denied+=1
 
-func air(link:String,blocked:bool):
+func air(link:String,blocked:bool,wait_flight:=false):
     prepare("air_"+link)
     var spin:String=a.choices.cells.actions[link].chain[1]
     # Disabling a *new* takeoff for the flip must not disable the existing
@@ -106,8 +125,9 @@ func air(link:String,blocked:bool):
     var message:=""
     var active:=false
     var previous:=0.
+    var measured:=false
     for i in roundi(hz*1.6):
-        var request:bool=not sent and not a.is_on_floor() and a.velocity.y>0.
+        var request:bool=not sent and not a.is_on_floor() and a.velocity.y>0. and (not wait_flight or pose()=="flight")
         if request:previous=a.velocity.y
         tick(COMMANDS[link] if request else 0)
         if request:
@@ -116,14 +136,22 @@ func air(link:String,blocked:bool):
         if a.air_link.reason!="":message=a.air_link.reason
         if a.air_link.active:
             linked=true
-            if pose()==spin:active=true
+            if pose()==spin and not active:
+                active=true
+                if wait_flight:
+                    mark("flight",spin)
+                    measured=last_from=="flight" and last_to==spin
+                else:
+                    var observed:=last_from+">"+last_to
+                    early[observed]=int(early.get(observed,0))+1
+                    measured=last_from in ["takeoff","flight"] and last_to==spin
     expect(sent and linked!=blocked and active==linked and a.is_on_floor() and a._action==&"" and not a.air_link.armed and a._next_window<=0.,"空中用途或回退不正确 "+message)
     if blocked:
         expect("未启用" in message and seen.has("ref_019"),"应继续普通跳并正常落地")
         denied+=1
     else:
-        if active:mark("flight",spin)
-        joined+=1
+        expect(measured,"未观察到实际起始单元或翻转段")
+        if wait_flight:joined+=1
 
 func toggles():
     prepare("sprint_off")
@@ -146,6 +174,7 @@ func real_course():
         prepare("setup")
         expect(a.fit.set_at_rest(a,h),"不能换身高")
         per_size.clear()
+        direct.clear()
         for action in COMMANDS:
             basic(action)
             for unit in a.choices.cells.actions[action].chain:direct_disabled(action,unit)
@@ -154,6 +183,7 @@ func real_course():
         chain_jump()
         for action in ["frontflip","backflip"]:
             air(action,false)
+            air(action,false,true)
             air(action,true)
         toggles()
         var missing:=[]
@@ -163,8 +193,11 @@ func real_course():
                 inspected+=1
                 if book.abut(src,dst)=="allowed" and not per_size.has(src+">"+dst):missing.append(src+">"+dst)
         expect(missing.is_empty(),"未覆盖的已配置连接 "+str(missing))
+        expect(direct.size()==per_size.size(),"某个允许方向只有接触事件，缺少实播相邻帧")
         print("CELL_HEIGHT ",id," ",roundi(h*100)," pairs=",per_size.size()," errors=",errors)
     a.choices.company()
     if id=="man":
         print("CELL_ABUT hz=%d pairs=%d checked=%d moves=%d linked=%d denied=%d contacts=%d errors=%d"%[hz,evidence.size(),inspected,cases,joined,denied,contacts,errors])
         print("CELL_EDGES ",JSON.stringify(evidence))
+        print("CELL_ADJACENT ",JSON.stringify(adjacent))
+        print("CELL_EARLY ",JSON.stringify(early))

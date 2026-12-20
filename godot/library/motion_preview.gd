@@ -16,6 +16,7 @@ const OPTIONS:={
 }
 const FLIGHT:=["front","back","side","jump","air","links"]
 var runner:Runner
+var isolated:Dictionary={}
 var camera:=Camera3D.new()
 var floor_mat:=ShaderMaterial.new()
 var profile:=""
@@ -117,6 +118,7 @@ func end() -> void:
     render_target_update_mode=SubViewport.UPDATE_DISABLED
 
 func select(key:String,data:Dictionary,variant:=-1) -> void:
+    isolated={}
     if not live:return
     if key!=family:
         mode=0
@@ -130,6 +132,24 @@ func _add(time:float,key:=0,x:=0,z:=0,sprint:=false,jog:=false) -> void:
     duration+=time
     _tape.append([duration,key,x,z,sprint,jog])
 
+# Standalone source inspection is confined to this viewport. Keep the
+# subject centered and never let the player advance into an adjacent cell.
+func isolate(part:Dictionary):
+    isolated=part
+    family="part"
+    mode=0
+    options=[]
+    replay()
+
+func _part_pose():
+    var player:=runner._anim
+    var t:=minf((isolated.limit-1)/60.,isolated.first/60.+at*isolated.rate)
+    player.seek(t,true)
+    var curve:Animation=player.get_animation(isolated.clip)
+    var path:PackedVector3Array=curve.get_meta("trajectory",PackedVector3Array())
+    var lift:=runner.MotionPath.sample(path,t/maxf(.001,curve.length)).y
+    runner._model.position.y=maxf(lift,.002-runner._sole.lowest(true)*runner.fit.ratio)
+
 func replay() -> void:
     _tape.clear()
     duration=0.
@@ -142,6 +162,15 @@ func replay() -> void:
     runner.footwork.enabled=(family=="strafe" or (family=="side" and mode==SideFlip.KEEP_FACING)
         or (family=="turn" and mode==1) or (family=="sneak" and mode!=0))
     runner.reset_player()
+    if not isolated.is_empty():
+        var clip:StringName=isolated.clip
+        duration=(isolated.limit-isolated.first)/(60.*isolated.rate)+.12
+        _headroom=0.
+        runner._anim.speed_scale=1.
+        runner._anim.play(clip,0.)
+        _part_pose()
+        _frame(0.)
+        return
     # Each demo is an isolated input tape. Do not inherit the previous
     # preview's strafe, including after switching from left to running.
     runner._side_preference=1
@@ -249,6 +278,11 @@ func advance(dt:float) -> void:
                 runner.position-=Vector3(roundf(runner.position.x),0.,roundf(runner.position.z))
                 _snap=true
             at=_tape[-2][0]
+    if not isolated.is_empty():
+        _part_pose()
+        at+=dt
+        _frame(dt)
+        return
     var enter:=at<=.00001
     while _step+1<_tape.size() and at>=_tape[_step][0]-.00001:
         _step+=1
@@ -281,6 +315,14 @@ func _frame(dt:float) -> void:
     anchor.z=lerpf(anchor.z,hips.z,.72)
     var pad:=0. if jumping else _headroom
     anchor.y=h*height+pad*.5
+    if not isolated.is_empty():
+        var low_y:=INF
+        var high_y:=-INF
+        for idx in range(1,_sk.get_bone_count()):
+            var y:=_sk.to_global(_sk.get_bone_global_pose(idx).origin).y
+            low_y=minf(low_y,y)
+            high_y=maxf(high_y,y)
+        anchor.y=(low_y+high_y)*.5
     if family=="crawl" and runner._pose==runner.PRONE:
         anchor.y=.47*height
     if _snap:
@@ -292,6 +334,7 @@ func _frame(dt:float) -> void:
     if long_tail and family in ["front","roll","links"]:
         span=3.48 if family!="roll" else 3.22
     if jumping:span=maxf(span,3.62)
+    if not isolated.is_empty():span=3.55
     camera.size=(span*height+pad)/zoom
     camera.position=_look+Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))*6.
     camera.look_at(_look)
