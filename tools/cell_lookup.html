@@ -34,7 +34,7 @@ nav button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);font-we
 .label{color:var(--muted);font-size:13px}
 .label strong{color:var(--text)}
 #links{margin-top:14px}
-#links button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+#clocks button[aria-pressed=true],#links button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
 #links .examples{margin-top:6px}
 .matrix{width:100%;margin:15px 0 9px;table-layout:fixed;border-spacing:4px;font-size:13px;text-align:center}
 th,td{padding:0}th{font-weight:500;color:var(--muted)}.matrix th:first-child{width:74px}
@@ -184,6 +184,10 @@ header{gap:3px 9px}nav{gap:20px;padding-top:7px}.bar{margin:13px 0}.line{gap:7px
 <div class="edge"><span>实际播到的区间 · 括号内为操作帧</span><b id="trace"></b></div>
 <div class="figures" id="physical"></div>
 <p class="detail" id="tally"></p>
+<div class="rule"></div>
+<p class="note">同样的站位和输入 · 点选频率对照水平距离</p>
+<div class="examples" id="clocks"></div>
+<p class="note" id="press" style="margin-top:8px"></p>
 </div>
 </section>
 <footer><span>REF02 · 离线实测</span><a href="子动作实测.md">完整报告</a><a href="标准动作单元.md">使用说明</a><a href="山地动作查询.html">原版地形对照</a><a href="子动作库.json" download>下载接口数据</a></footer>
@@ -395,7 +399,7 @@ function showField(){
  const data=F.trial[[move,mask,body,size,hz,site].join("|")];
  if(!data){
   tone("outcome","这条记录尚未生成","warn");
-  for(const k of ["trace","reason","physical","tally"])text(k,"");
+  for(const k of ["trace","reason","physical","tally","clocks","press"])text(k,"");
   return;
  }
  const [flag,result,why,trace,reason,follow]=data.slice(0,6).map(i=>F.strings[i]);
@@ -405,6 +409,23 @@ function showField(){
  text("reason",info.length?info.join("。")+"。":"控制器走完本次输入并恢复。");
  text("trace",trace||"没有进入已登记的区间");
  fig("physical",[["水平移动",distance+" m"],["起终点高差",rise+" m"],["最低间隙",low==null?null:low+" mm"],["收势最大转角",joint+"°"],["蹬地支撑间隙",push==null?null:push+" mm"],["落地支撑间隙",land==null?null:land+" mm"]]);
+ const choices=$("clocks");
+ choices.replaceChildren();
+ for(const option of $("hz").options){
+  const rate=option.value;
+  const other=F.trial[[move,mask,body,size,rate,site].join("|")];
+  if(!other)continue;
+  const b=tag("button",rate+" Hz · "+other[6].toFixed(3)+" m");
+  b.setAttribute("aria-pressed",String(rate===hz));
+  b.title=F.status[F.strings[other[0]]]+" · "+F.labels[F.strings[other[1]]];
+  b.onclick=()=>{$("hz").value=rate;showField();choices.querySelector('[aria-pressed=true]').focus()};
+  choices.append(b);
+ }
+ const tap=data[12],gain=data[13];
+ const notes=[];
+ if(tap!=null)notes.push("后续按键在第 "+tap+" 帧，约 "+Math.round(1000*tap/+hz)+" 毫秒");
+ if(gain!=null)notes.push("接翻时预计前向增程 "+gain.toFixed(3)+" m");
+ text("press",notes.join("。"));
  const stats=F.by_site[site];
  text("tally","本站位全部装配输入合计，"+Object.entries(F.status).map(([k,v])=>v+" "+(stats[k]||0)+" 次").join("，")+"。");
 }

@@ -99,6 +99,7 @@ class Field:
         self.sites = sorted(spec["open"] + spec["confined"] + spec["angles"] + [32])
         self.trials = {}
         self.by_site = defaultdict(Counter)
+        self.conditions = defaultdict(dict)
         self.open = Counter()
         self.open_done = 0
         self.by_move = defaultdict(Counter)
@@ -115,6 +116,8 @@ class Field:
         mix = row["mix"]
         move, lane, result = row["move"], row["station"], row["result"]
         flag = mix["status"]
+        key = "|".join(str(x) for x in (move, mask, row["body"], row["cm"], row["hz"], lane))
+        require(key not in self.trials, f"重复地形样本 {key}")
         description = row["reason"]
         if flag == "fallback":
             why = mix["plan"]["fallback"]
@@ -133,12 +136,32 @@ class Field:
         self.results[flag][result] += 1
         self.outcomes[result] += 1
         self.counts[flag] += 1
-        key = "|".join(str(x) for x in (move, mask, row["body"], row["cm"], row["hz"], lane))
+        identity = move, mask, row["body"], row["cm"], lane
+        next_key = row["events"].get("follow")
+        gain = row.get("request", {}).get("gain_m")
+        seq = tuple(uid for _, uid in mix["observed"])
+        self.conditions[identity][row["hz"]] = (flag, result, seq, row.get("follow_up"), row["horizontal_m"])
         trace = " → ".join(f"{uid.split('/')[0]} ({tick})" for tick, uid in mix["observed"])
         self.trials[key] = [self.intern(flag), self.intern(result), self.intern(why), self.intern(trace),
                             self.intern(description), self.intern(row.get("follow_up", "")), row["horizontal_m"],
                             row["rise_m"], row["min_mm"], row["joint_deg"],
-                            row["push_mm"] if row["push_ticks"] else None, row["land_mm"] if row["land_ticks"] else None]
+                            row["push_mm"] if row["push_ticks"] else None, row["land_mm"] if row["land_ticks"] else None,
+                            next_key, round(gain, 3) if gain is not None else None]
+
+    def frequencies(self):
+        """Compare the same actor, input and launch site. Sampling times can differ."""
+        changed = Counter()
+        widest = {}
+        for key, rates in sorted(self.conditions.items()):
+            require(set(rates) == set(HZ), f"缺少同条件物理频率 {key}")
+            for i, label in enumerate(("selection", "result", "sequence", "follow_up")):
+                changed[label] += int(len({v[i] for v in rates.values()}) > 1)
+            dist = [rates[hz][4] for hz in HZ]
+            delta = round(max(dist) - min(dist), 3)
+            move, mask, body, cm, lane = key
+            if move not in widest or delta > widest[move]["range_m"]:
+                widest[move] = dict(mask=mask, body=body, cm=cm, lane=lane, distances_m=dist, range_m=delta)
+        return dict(hz=HZ, cases=len(self.conditions), differences=dict(changed), widest=widest)
 
     def summary(self):
         return {"sites": {k: self.spec["names"][k - 1] for k in self.sites},
@@ -178,6 +201,7 @@ def outputs(folder):
     for body, rig in data["rigs"].items():
         rig["verified"] = verified[body]
     data.update(engine=spec["version"], rules=rules, recipes=recipes, terrain=field.summary(),
+                frequency_comparison=field.frequencies(),
                 units={"p": "m", "q": "xyzw", "v": "m/s", "omega": "deg/s",
                        "first": "inclusive", "limit": "exclusive", "pose": "rebased rig, source path included"})
     return {"子动作库.json": packed(data) + "\n",
@@ -317,7 +341,27 @@ def document(data, trials, skins, hills, field):
     ]
     table(lines, ["站位", *STATUS.values()],
           [[f"{n} · {field.spec['names'][n-1]}", *(field.by_site[n][k] for k in STATUS)] for n in field.sites])
+    compare = data["frequency_comparison"]
+    d = compare["differences"]
     lines += [
+        "## 同一输入在三档物理频率下的表现", "",
+        f"按角色、身高、站位、输入和装配编号配对，共 {compare['cases']:,} 组。"
+        f"换段状态不同 {d['selection']} 组，实播片段顺序不同 {d['sequence']} 组，"
+        f"动作结果不同 {d['result']} 组，后续按键结果不同 {d['follow_up']} 组。"
+        "即使片源相同，实际按键时机、水平移动距离也可能不同。", "",
+        "每种输入列出水平距离差最大的一组。距离按毫米取整后比较，相同差值只列一个站位。", "",
+    ]
+    cases = []
+    for move, witness in compare["widest"].items():
+        n = witness["lane"]
+        cm = witness["cm"]
+        cases.append([field.spec["commands"][move], witness["mask"], BODIES[witness["body"]],
+                      f"{cm} cm" if cm else "原身高", f"{n} · {field.spec['names'][n-1]}",
+                      *(f"{x:.3f}" for x in witness["distances_m"]), f"{witness['range_m']:.3f}"])
+    table(lines, ["操作", "编号", "角色", "身高", "站位", "30 Hz · m", "60 Hz · m", "120 Hz · m", "极差 m"], cases)
+    lines += [
+        "选[查询页](子动作查询.html)的地形复测区可对照同一输入各档的距离。"
+        "跳接 Q 的后续键按 0.14 秒取最近物理帧，预测增程由当时的位置、速度和支撑面共同决定。", "",
         "## 复测", "",
         "第一条只重放女性灰模 135 厘米在 8 号上坡点的剪式中段。其余命令从头重建并校验本页。", "",
         "```powershell",
@@ -328,6 +372,7 @@ def document(data, trials, skins, hills, field):
         "}",
         "python tools/cell_report.py", "python tools/cell_report.py --check",
         "```", "",
+        "地形循环可以在命令末尾加 `-Resume`，按身体和身高保留完成的批次。详见[续测说明](动作回归指南.md#按身高分批续测)。", "",
         "单测一个频率可用 `.\\tools\\motion.ps1 test-cells -Rate 60`。"
         "完整报告还需要三档装配、地形和 120 Hz 蒙皮结果。"
         "生成器会重新核对源文件、测试脚本、全部有向对、实播顺序、身体和站位，检查不通过时不会写报告。", "",

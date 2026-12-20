@@ -116,6 +116,24 @@ class Live(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_terrain(dict(item, **update), FIELD, PARTS)
 
+    def test_same_sequence_can_have_different_travel(self):
+        group = Field(FIELD)
+        group.add(hill(), 2)
+        with self.assertRaises(ValueError):
+            group.frequencies()
+        with self.assertRaises(ValueError):
+            group.add(hill(), 2)
+        group.add(dict(hill(), hz=120, horizontal_m=2.565), 2)
+        other = hill()
+        other["hz"] = 30
+        other["mix"]["observed"][1][0] = 7
+        group.add(other, 2)
+        summary = group.frequencies()
+        self.assertEqual(summary["cases"], 1)
+        self.assertEqual(sum(group.counts.values()), 3)
+        self.assertEqual(sum(summary["differences"].values()), 0)
+        self.assertEqual(summary["widest"]["front"]["range_m"], .305)
+
     def test_obstacle_fallback_is_separate_from_completion(self):
         item = hill()
         trial = item["mix"]
