@@ -11,8 +11,14 @@ param([ValidateSet('play','studio','company','office','mountain','test-mountain'
       [ValidateSet('all','bar','bench','grade','shelf','roof','late','cliff','vanish','join')][string]$Case='all',
       [ValidateScript({ $_ -ge 0 })][int]$RunUpMs=500,
       [switch]$TraceArc,
-      [ValidateRange(1,7)][int]$CellMask)
+      [ValidateRange(1,7)][int]$CellMask,
+      [switch]$Resume)
 $ErrorActionPreference='Stop'
+if ($Resume -and ($Mode -ne 'test-mountain' -or $TerrainSet -notin @('all','angles','variants','cells') -or
+    $Body -ne 'all' -or $RunName -or $Action -or $Station -or $Family -or $Setting -or $CellMask -or
+    $PSBoundParameters.ContainsKey('Cm') -or $PSBoundParameters.ContainsKey('RunUpMs') -or $PSBoundParameters.ContainsKey('Seed'))) {
+    throw 'Use -Resume for a full test-mountain run with -TerrainSet all, angles, variants or cells, without replay filters.'
+}
 if ($TraceArc -and ($Mode -ne 'test-mountain' -or $Action -notin @('air_q','leap_q'))) {
     throw 'Use -TraceArc with test-mountain -Action air_q or -Action leap_q.'
 }
@@ -160,11 +166,24 @@ function Invoke-MountainChecks([string]$hz, [string]$group, [string[]]$filters=@
 function Invoke-MountainMatrix([int]$hz, [string]$group, [string[]]$filters, [string]$tag) {
     $data = Join-Path $root 'build\validation'
     $parts = @()
+    if ($Resume) {
+        . (Join-Path $PSScriptRoot 'terrain_resume.ps1')
+        $version = Get-MountainSuiteVersion $hz $group
+    }
     foreach ($actorId in @('dragonkin','woman','man')) {
+        if ($Resume) {
+            foreach ($height in @(0,120,135,150,165,180)) {
+                $parts += Invoke-MountainProfile $data $hz $group $actorId $height $version
+            }
+            continue
+        }
         $part = "r_${tag}_$actorId"
         if ($tag -like 'replay*') { $part = "${tag}_$actorId" }
         Invoke-MountainChecks $hz $group ($filters + @("--body=$actorId")) $part
         $parts += Join-Path $data "mountain-$part-$hz.jsonl"
+    }
+    if ($Resume -and (Get-MountainSuiteVersion $hz $group) -ne $version) {
+        throw 'Terrain inputs changed during the run. Rerun the same command to refresh affected batches.'
     }
     $target = Join-Path $data "mountain-$tag-$hz.jsonl"
     $temp = "$target.partial"
