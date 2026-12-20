@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>子动作查询 · REF02</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1c2b;--pane:#14293c;--well:#102235;--line:#30475c;--text:#e5eef7;--muted:#a9bed2;--mint:#64e0cd;--green:#c2f569;--orange:#ffd18c;--alert:#ffadad}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1160px,96%);margin:0 auto;padding:24px 10px 40px}
+h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:.04em;display:flex;align-items:center;gap:12px}
+h1:before{content:"";background:var(--green);width:5px;height:25px;border-radius:10px}
+h2{font-size:18px;font-weight:650}small,label,footer,.note{font-size:13px;color:var(--muted)}
+header,nav,.bar,.line,.legend,.copybar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}
+header small{font:13px/1.5 ui-monospace,Consolas,monospace}
+nav{border-bottom:1px solid var(--line);padding:14px 0 0;gap:28px}
+button,select,input{font:inherit;color:inherit;border-radius:7px;border:1px solid var(--line);background:var(--well);min-height:40px;max-width:100%;min-width:0}
+button,select{cursor:pointer;padding:6px 12px}
+select{color:var(--text);display:block;width:100%;text-overflow:ellipsis}
+button:hover,select:hover{border-color:var(--mint)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+nav button{border:0;border-bottom:3px solid transparent;background:none;border-radius:0;color:var(--muted);padding:7px 3px 11px}
+nav button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);font-weight:700}
+.bar{margin:18px 0 16px}
+.line>label{display:flex;align-items:center;gap:8px}
+.line select{width:auto}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:15px;align-items:start}
+.box{background:var(--pane);border:1px solid var(--line);border-radius:13px;padding:18px;min-width:0}
+.box>h2{margin-bottom:6px}
+.label{color:var(--muted);font-size:13px}
+.label strong{color:var(--text)}
+#links{margin-top:14px}
+#links button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+#links .examples{margin-top:6px}
+.matrix{width:100%;margin:15px 0 9px;table-layout:fixed;border-spacing:4px;font-size:13px;text-align:center}
+th,td{padding:0}th{font-weight:500;color:var(--muted)}.matrix th:first-child{width:74px}
+.matrix button{display:block;width:100%;min-height:38px;font-size:16px;padding:0;font-weight:bold;border:1px solid transparent}
+.matrix .y{color:var(--mint);background:#164848}
+.matrix .n{background:#23394d;color:#94a9bf}
+.matrix .x{color:#849ab1;background:#102335}
+.matrix .active{background:var(--green);color:#132137;border-color:var(--green)}
+.matrix button:hover{border-color:var(--text)}
+.legend{font-size:13px;margin:5px 0 15px;gap:8px 17px;color:var(--muted)}
+.pass{color:var(--mint)}.warn{color:var(--orange)}.red{color:var(--alert)}
+.rule{height:1px;background:var(--line);margin:16px 0}
+.examples{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.examples button,#reverse{color:var(--text);font-size:13px;min-height:34px;padding:4px 9px}
+.flexrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.flexrow label{display:grid;align-content:start;gap:5px;min-width:0}
+.flexrow select{font-size:14px}
+#connections{margin-top:14px}
+.port{color:var(--muted);font-size:13px;line-height:1.72;overflow-wrap:anywhere}
+.port b{color:var(--text);font-weight:500}
+.result{margin:16px 0 8px;font-size:18px;font-weight:600;overflow-wrap:anywhere}
+.detail{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;padding:13px 0}
+.figures>div{background:var(--well);padding:9px 12px;border-radius:7px}
+.figures span{display:block;font-size:12px;color:var(--muted)}.figures b{font-size:18px;font-weight:550;overflow-wrap:anywhere}
+#proof{padding-top:12px;border-top:1px solid var(--line)}
+#proof b{color:var(--green);display:block;font-weight:600}
+#proof button,#showField{margin-top:10px}
+.primary{border:none;background:var(--mint);color:#092138;font-weight:600;font-size:14px}
+.primary:hover{background:var(--green)}
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.phases button{position:relative;text-align:left;padding:9px 11px}
+.phases button[aria-pressed=true]{background:#153f45;color:var(--mint);border-color:var(--mint)}
+.phases b{font:600 19px/1.6 Consolas,monospace;display:block}.phases small{display:block;color:inherit;font-size:13px}
+.phases span{color:var(--muted);display:block;font-size:12px}
+#selection{color:var(--mint);margin:10px 0}
+#cases p+div{margin-top:12px}
+.edge{background:var(--well);padding:10px 14px;margin-top:10px;border-radius:8px}
+.edge b{display:block;font-size:15px;font-weight:550}
+.edge span{color:var(--muted);font-size:13px}
+.edge button{margin-top:6px;min-height:32px;font-size:13px;padding:3px 10px}
+.copybar{margin:10px 0 0;gap:8px}
+.copybar input{flex:1;padding:7px 9px;font:13px/1.5 Consolas,monospace}
+#paste{background:var(--well);color:var(--text);padding:12px 14px;border-radius:8px;overflow-wrap:anywhere;white-space:pre-wrap;font:14px/1.6 Consolas,monospace}
+#trace{overflow-wrap:anywhere;font-size:17px}
+#sampleNote{margin-top:6px}
+#copyState{margin-top:5px;min-height:23px}
+footer{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}
+a{color:var(--mint);text-underline-offset:4px}
+@media(max-width:940px){.grid{grid-template-columns:minmax(0,1fr)}main{max-width:740px}.bar{align-items:start}.matrix th:first-child{width:90px}}
+@media(max-width:550px){main{width:100%;padding:14px 11px 26px}h1{font-size:22px}header small{font-size:12px}
+header{gap:3px 9px}nav{gap:20px;padding-top:7px}.bar{margin:13px 0}.line{gap:7px}.line label{display:block;font-size:12px}
+.bar select{font-size:13px;padding:5px 7px;min-height:36px}.box{padding:13px}.matrix{font-size:12px;border-spacing:3px;margin-top:9px}
+.matrix button{min-height:33px;font-size:14px}.matrix th:first-child{width:49px}.legend{font-size:12px;gap:3px 12px;margin-bottom:8px}
+.figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.figures>div{padding:7px 9px}
+.figures b{font-size:16px}.flexrow{gap:9px;grid-template-columns:minmax(0,1fr)}.port{font-size:12px}.phases button{padding:7px}
+.phases small{font-size:12px}.phases b{font-size:17px}.examples{gap:6px}.examples button{font-size:12px;padding:5px 8px}
+.result{font-size:16px}.bar .note{font-size:12px}#modeSummary{width:100%}.phases span{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>子动作查询</h1><small id="version"></small></header>
+<nav aria-label="查看证据">
+<button data-page="pair" aria-pressed="true">衔接判断</button>
+<button data-page="play" aria-pressed="false">实播组合</button>
+<button data-page="terrain" aria-pressed="false">地形复测</button>
+</nav>
+<div class="bar">
+<div class="line">
+<label>灰模<select id="body"></select></label>
+<label hidden>身高<select id="size"></select></label>
+<label hidden>物理频率<select id="hz"></select></label>
+<label hidden>衔接<select id="mode"></select></label>
+<label hidden>场地<select id="course"><option value="office">公司庭院</option><option value="local">本地场</option></select></label>
+</div>
+<p id="modeSummary" class="note"></p>
+</div>
+<section class="grid" id="pair">
+<div class="box">
+<h2>先看接续方向</h2>
+<p class="note">左侧是前一段，顶栏是后一段。点任意一格查看片源。</p>
+<table class="matrix" aria-label="7 种阶段的衔接方向" id="matrix"></table>
+<div class="legend"><span class="pass">✓ 已登记</span><span>○ 方向未登记</span><span>× 地面与空中不匹配</span></div>
+<div class="rule"></div>
+<p class="note">典型接法</p>
+<div class="examples">
+<button data-example="mixed">团身起跳 → 剪式</button>
+<button data-example="air">腾空 → 侧翻</button>
+<button data-example="bad">前翻 → 起跳</button>
+</div>
+<div id="links" hidden><p class="note" id="optionsTitle"></p><div class="examples" id="alternates"></div></div>
+</div>
+<div class="box" aria-live="polite">
+<div class="bar" style="margin:0"><h2>再看片源</h2><button id="reverse">交换前后段 ⇄</button></div>
+<div class="flexrow" id="connections">
+<label>前段 · 出口<select id="from"></select><span class="port" id="out"></span></label>
+<label>后段 · 入口<select id="to"></select><span class="port" id="in"></span></label>
+</div>
+<p id="answer" class="result"></p><p class="detail" id="because"></p>
+<div id="metrics" class="figures"></div>
+<div id="proof"><b id="available"></b><p id="observed" class="detail"></p>
+<button id="showPlay" class="primary">查看包含这个接缝的组合 →</button></div>
+</div>
+</section>
+<section class="grid" id="play" hidden>
+<div class="box" id="cases">
+<h2>站定装配</h2>
+<p class="note">以公司全套为起点。点击任意阶段切换来源。</p>
+<div class="flexrow">
+<label>动作<select id="action"></select></label>
+<label>组合编号和片源<select id="recipe"></select></label>
+</div>
+<div id="parts" class="phases"></div>
+<p id="selection"></p><p id="instructions" class="detail"></p>
+<div class="rule"></div><p class="note" id="scope"></p>
+<button id="showField" class="primary">查看这组输入的地形结果 →</button>
+</div>
+<div class="box" aria-live="polite">
+<h2>控制器逐帧实播</h2>
+<div id="motion" class="figures"></div>
+<p class="detail" id="confirm"></p>
+<div id="cuts"></div>
+<p class="note" id="sampleNote">关节角度是换段当帧的最大单步变化。离地记录取首次升高超过 25 毫米的采样。</p>
+</div>
+</section>
+<section class="grid" id="terrain" hidden>
+<div class="box">
+<h2>复测站位和输入</h2>
+<div style="margin:12px 0">
+<label>站位<select id="site"></select></label>
+</div>
+<div class="flexrow">
+<label>实际按键<select id="move"></select></label>
+<label>更换的阶段<select id="mask"></select></label>
+</div>
+<p class="result pass" id="requested"></p><p class="note" id="fieldNote"></p>
+<div class="rule"></div>
+<p class="note">在仓库根目录用 PowerShell 复测</p>
+<pre id="paste"></pre>
+<div class="copybar"><button id="copy" class="primary">复制命令</button><span id="copyState" class="note" role="status"></span></div>
+</div>
+<div class="box" aria-live="polite">
+<h2>这一次发生了什么</h2>
+<p id="outcome" class="result"></p>
+<p id="reason" class="detail"></p>
+<div class="edge"><span>实际播到的区间 · 括号内为操作帧</span><b id="trace"></b></div>
+<div class="figures" id="physical"></div>
+<p class="detail" id="tally"></p>
+</div>
+</section>
+<footer><span>REF02 · 离线实测</span><a href="子动作实测.md">完整报告</a><a href="标准动作单元.md">使用说明</a><a href="山地动作查询.html">原版地形对照</a><a href="子动作库.json" download>下载接口数据</a></footer>
+</main>
+<script type="application/json" id="data">__CELL_PAYLOAD__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const D=JSON.parse($('data').textContent), F=D.field;
+const text=(id,s)=>{$(id).textContent=s};
+const val=id=>$(id).value;
+const rig=()=>D.rigs[val("body")];
+const unit=key=>D.cells[key].title;
+const tag=(type,content)=>{const el=document.createElement(type);el.textContent=content;return el};
+const opt=(id,items,value)=>{
+ const el=$(id);
+ el.replaceChildren(...items.map(([key,label])=>new Option(label,key)));
+ if(value!=null)el.value=value;
+ if(el.selectedIndex<0)el.selectedIndex=0;
+};
+const num=v=>Number(v).toLocaleString('zh-CN');
+const fig=(id,values)=>$(id).replaceChildren(...values.map(([k,v])=>{
+ const item=document.createElement('div');
+ item.append(tag('span',k),tag('b',v==null?'未测到':v));
+ return item;
+}));
+const tone=(id,label,style)=>{$(id).className='result '+style;text(id,label)};
+const examples={mixed:['R043/takeoff','R061/turn_front'],air:['R018/flight','R058/turn_side'],bad:['R043/turn_front','R043/takeoff']};
+const short={stride:'奔跑',takeoff:'起跳',flight:'腾空',turn_front:'前翻',turn_back:'后翻',turn_side:'侧翻',land:'落地'};
+const foot={left:'左脚',right:'右脚',both:'双脚',air:'空中'};
+const code=id=>D.parts[id].code;
+const sequence=ids=>ids.map(code).join(" → ");
+const byStage=role=>Object.keys(D.parts).filter(id=>D.parts[id].cell===role).sort((a,b)=>a.localeCompare(b,"en"));
+let page="pair";
+function status(a,b){
+ if(D.cells[a].output!==D.cells[b].input)return "x";
+ return (D.abut[a]||[]).includes(b)?"y":"n";
+}
+function initMatrix(){
+ const row=$("matrix").createTHead().insertRow();
+ for(const label of ["前 ↘ 后",...Object.values(short)])row.append(tag("th",label));
+ const body=$("matrix").createTBody();
+ for(const from in short){
+  const line=body.insertRow();
+  line.append(tag("th",short[from]));
+  for(const to in short){
+   const key=status(from,to);
+   const button=tag("button",{x:"×",n:"○",y:"✓"}[key]);
+   button.className=key;
+   button.dataset.head=from;
+   button.dataset.tail=to;
+   button.title=unit(from)+" → "+unit(to)+" · "+({x:"接口不符",n:"方向未登记",y:"已登记"})[key];
+   button.setAttribute("aria-label",button.title);
+   button.onclick=()=>{
+    const matches=Object.values(rig().verified).filter(p=>D.parts[p.from].cell===from&&D.parts[p.to].cell===to);
+    const a=D.parts[val("from")]?.cell===from?val("from"):matches[0]?.from||byStage(from)[0];
+    const b=D.parts[val("to")]?.cell===to?val("to"):matches.find(p=>p.from===a)?.to||byStage(to)[0];
+    choose(a,b);
+   };
+   line.insertCell().append(button);
+  }
+ }
+}
+function choose(a,b){
+ for(const [key,id] of [["from",a],["to",b]]){
+  const role=D.parts[id].cell;
+  opt(key,byStage(role).map(v=>[v,code(v)+" · "+D.parts[v].title]),id);
+ }
+ showPair();
+}
+function port(target,p,edge){
+ const [hint,speed,omega,yaw]=rig().ports[p.id][edge];
+ const host=$(target);
+ host.replaceChildren();
+ for(const s of [unit(p.cell)+" · "+p.first+"–"+(p.limit-1)+" 帧",p.source,
+  "支撑提示 "+foot[hint]+" · 朝向 "+yaw+"°","骨盆 "+speed+" m/s · "+omega+"°/s"]){
+  const item=tag("span",s);item.style.display="block";host.append(item);
+ }
+}
+function links(a,b){
+ const pairs=Object.values(rig().verified);
+ const next=pairs.filter(p=>p.from===a.id);
+ const onward=pairs.find(p=>p.from===b.id);
+ $("links").hidden=!next.length&&!onward;
+ text("optionsTitle",next.length?a.code+" "+unit(a.cell)+" 在站定测试中接过":"从后段继续查看");
+ $("alternates").replaceChildren();
+ for(const p of next){
+  const dest=D.parts[p.to];
+  const btn=tag("button",dest.code+" · "+unit(dest.cell));
+  btn.setAttribute("aria-pressed",String(dest.id===b.id));
+  btn.onclick=()=>choose(a.id,dest.id);
+  $("alternates").append(btn);
+ }
+ if(onward){
+  const btn=tag("button","接着查 "+b.code+" 的下一段 →");
+  btn.id="nextEdge";
+  btn.onclick=()=>choose(b.id,onward.to);
+  $("alternates").append(btn);
+ }
+}
+function showPair(){
+ const a=D.parts[val("from")],b=D.parts[val("to")];
+ for(const button of $("matrix").querySelectorAll("button")){
+  const on=button.dataset.head===a.cell&&button.dataset.tail===b.cell;
+  button.classList.toggle("active",on);
+  button.setAttribute("aria-pressed",String(on));
+ }
+ port("out",a,"exit");port("in",b,"entry");
+ links(a,b);
+ const k=a.id+">"+b.id, s=status(a.cell,b.cell);
+ const m=rig().pairs[k], direct=rig().verified[k];
+ const host=$("metrics");
+ host.hidden=!m;
+ const state={ground:"地面",air:"空中"};
+ if(s==="x"){
+  tone("answer","接口不符","red");
+  text("because","前段结束时在"+state[a.out.state]+"，后段要求从"+state[b.in.state]+"开始。");
+ }else if(s==="n"){
+  tone("answer","方向未登记","warn");
+  text("because","两端都在"+state[a.out.state]+"，当前允许表没有这条方向。");
+ }else if(!m){
+  tone("answer","用途已停用","warn");
+  text("because","检查项目设置中的总开关和用途开关。");
+ }else{
+  const x=Object.fromEntries(D.metrics.map((field,i)=>[field,m[i]]));
+  const method=x.mode==="continuous"?"原片相邻区间连播":"统一起点，用通用过渡连接";
+  tone("answer",x.flags.length?"需适配 · "+x.flags.join("、"):"通过初筛",x.flags.length?"warn":"pass");
+  text("because",method+"。原始手脚位置差至多 "+x.raw_limb_mm+" mm，骨盆位置差 "+x.raw_pelvis_mm+" mm。");
+  const stats=[["直接切片角差",x.raw_deg+"°"],["6 帧最大单步",x.degrees+"°"],["骨盆峰值",x.pelvis_mps+" m/s"]];
+  if(a.out.state==="ground")stats.push(["相对平面最低",x.surface_mm+" mm"],["近地位移",x.slide_mm==null?null:x.slide_mm+" mm"],["连续近地采样",x.contact_pairs+" 对"]);
+  fig("metrics",stats);
+ }
+ $("showPlay").hidden=!direct;
+ if(direct){
+  text("available","已有站定实播 · "+num(direct.runs)+" 次相邻接缝");
+  text("observed","当前灰模，两处场地、三种衔接与三档频率合计。切换当帧最大单步转角 "+direct.max_step_deg+"°。");
+  $("showPlay").onclick=()=>{
+   const matches=D.recipes.filter(r=>r.parts.some((v,i)=>v===a.id&&r.parts[i+1]===b.id));
+   const match=matches.find(v=>v.mask===2)||matches[0];
+   $("action").value=match.action;
+   listRecipes(match.mask);
+   navigate("play");
+  };
+ }else{
+  text("available",s==="y"?"本轮站定装配未验证此接缝":"没有执行换段");
+  text("observed",s==="y"?"通过初筛只代表值得试接。游戏还会检查用途、起步方式、方向、支撑和净空。":"未采样的指标不计为零。");
+ }
+}
+const current=()=>D.recipes.find(r=>r.action===val("action")&&r.mask===+val("recipe"));
+function listRecipes(mask=2){
+ const list=D.recipes.filter(v=>v.action===val("action"));
+ opt("recipe",list.map(r=>[r.mask,r.mask+" · "+sequence(r.parts)]),mask);
+}
+function showMotion(){
+ const sel=current();
+ const run=D.play[[sel.action,sel.mask,val("body"),val("size"),val("hz"),val("course"),val("mode")].join("|")];
+ $("parts").replaceChildren();
+ sel.parts.forEach((id,i)=>{
+  const p=D.parts[id];
+  const b=tag("button","");
+  b.setAttribute("aria-pressed",String(!!(sel.mask&(1<<i))));
+  b.append(tag("small",unit(p.cell)),tag("b",p.code),tag("span",p.first+"–"+(p.limit-1)+" 帧"));
+  b.title=p.title+" · "+p.source;
+  b.onclick=()=>{$("recipe").value=sel.mask^(1<<i);showMotion();$("parts").children[i].focus()};
+  $("parts").append(b);
+ });
+ text("selection","起跳与物理轨迹跟随 "+code(sel.parts[0]));
+ const front=sel.action==="frontflip";
+ const mode=val("mode")==="company"?"":"第 2 页「动作衔接」选「"+D.modes[val("mode")]+"」，";
+ const changed=sel.parts.filter((_,i)=>sel.mask&(1<<i)).map(id=>unit(D.parts[id].cell));
+ const instruction=changed.length?"把「"+changed.join("、")+"」改成"+(front?"剪式 R061":"动捕跳跃")+"。":"三个阶段都选「跟随搭配」。";
+ text("instructions","F4 选「公司全套」，"+mode+"第 5 页选"+(front?"前翻":"原地跳")+"装配。"+instruction+"按 Enter 应用，站定按"+(front?" Q。":"空格。"));
+ text("scope","这条序列在三种衔接和两套预设下合计实播 "+sel.runs+" 次。庭院 120 Hz 复核 "+sel.meshes+" 条蒙皮记录，主体最小间隙 "+sel.mesh_min_mm+" mm。"+
+  (sel.land_step_mm==null?"落地近地顶点没有连续采样。":"落地时近地顶点单步水平移动最多 "+sel.land_step_mm.toFixed(2)+" mm。")+
+  (front?"前翻会换脚，需结合回放检查。":""));
+ $("showField").hidden=!sel.mask;
+ if(!run){text("confirm","这条记录尚未生成。");$("motion").replaceChildren();$("cuts").replaceChildren();return}
+ const [first,highest,end,ticks,degrees,mps,surface,n,seams,push,land,arrival]=run;
+ fig("motion",[["离地采样","第 "+first+" 帧"],["最高点",highest+" m"],["水平距离",end+" m"],["全程最大单步",degrees+"°"],["骨盆峰值",mps+" m/s"],["主体最低间隙",surface+" mm"]]);
+ text("confirm",ticks+" 个物理采样。"+(n?n+" 个区间在骨架上确认了片源替换。":"三段都来自同一套动作。")+"支撑脚最大间隙为蹬地 "+push+" mm、落地 "+land+" mm。"+(arrival>0?"已在下落时提前对齐腿姿。":""));
+ $("cuts").replaceChildren();
+ seams.forEach(([t,angle,v,mm],i)=>{
+  const box=tag("div","");box.className="edge";
+  const head=sel.parts[i],tail=sel.parts[i+1];
+  const q=tag("button","查这条衔接");
+  q.onclick=()=>{choose(head,tail);navigate("pair")};
+  box.append(tag("b",unit(D.parts[head].cell)+" "+code(head)+" → "+unit(D.parts[tail].cell)+" "+code(tail)),
+    tag("span","第 "+t+" 帧 · 最大转角 "+angle+"° · 骨盆 "+v+" m/s · 手脚最大位移 "+mm+" mm"),
+    tag("div",""));
+  box.lastChild.append(q);
+  $("cuts").append(box);
+ });
+}
+function listMasks(mask=2){
+ const [key,,masks]=F.exercise[val("move")];
+ const parts=D.recipes.find(r=>r.action===key).parts;
+ opt("mask",masks.map(m=>[m,m+" · "+parts.filter((_,i)=>m&(1<<i)).map(v=>short[D.parts[v].cell]).join(" + ")]),mask);
+}
+function showField(){
+ const move=val("move"),mask=+val("mask"),body=val("body"),size=val("size"),hz=val("hz"),site=val("site");
+ const action=F.exercise[move][0];
+ const rec=D.recipes.find(r=>r.action===action&&r.mask===mask);
+ text("requested",sequence(rec.parts));
+ text("fieldNote",move==="air_q"?"只替换普通跳的落地段。中途按 Q 接入前翻，空中段以实际记录为准。":
+    move==="front_roll"?"只替换前翻的翻转段，随后排队接 V。后续按键单独判断。":"公司全套起步，按选择更换片段。地形受限时可能保留原动作。");
+ text("paste",".\\tools\\motion.ps1 test-mountain -TerrainSet cells -Body "+body+" -Cm "+size+" -Rate "+hz+
+    " -Station "+site+" -Action "+move+" -CellMask "+mask);
+ text("copyState","");
+ const data=F.trial[[move,mask,body,size,hz,site].join("|")];
+ if(!data){
+  tone("outcome","这条记录尚未生成","warn");
+  for(const k of ["trace","reason","physical","tally"])text(k,"");
+  return;
+ }
+ const [flag,result,why,trace,reason,follow]=data.slice(0,6).map(i=>F.strings[i]);
+ const [, , , , , ,distance,rise,low,joint,push,land]=data;
+ tone("outcome",F.status[flag]+" · "+F.labels[result],flag==="played"&&["done","braked","stationary","short"].includes(result)?"pass":"warn");
+ const info=[why,reason,follow?"后续输入"+F.follow[follow]:""].filter(Boolean);
+ text("reason",info.length?info.join("。")+"。":"控制器走完本次输入并恢复。");
+ text("trace",trace||"没有进入已登记的区间");
+ fig("physical",[["水平移动",distance+" m"],["起终点高差",rise+" m"],["最低间隙",low==null?null:low+" mm"],["收势最大转角",joint+"°"],["蹬地支撑间隙",push==null?null:push+" mm"],["落地支撑间隙",land==null?null:land+" mm"]]);
+ const stats=F.by_site[site];
+ text("tally","本站位全部装配输入合计，"+Object.entries(F.status).map(([k,v])=>v+" "+(stats[k]||0)+" 次").join("，")+"。");
+}
+function render(){
+ if(page==="pair")showPair();
+ else if(page==="play")showMotion();
+ else showField();
+}
+function navigate(next){
+ page=next;
+ document.querySelectorAll("nav button").forEach(node=>{
+  const active=node.dataset.page===page;
+  $(node.dataset.page).hidden=!active;
+  node.setAttribute("aria-pressed",String(active));
+ });
+ for(const k of ["hz","size","course","mode"])$(k).parentElement.hidden=page==="pair"||(["course","mode"].includes(k)&&page!=="play");
+ text("modeSummary",page==="pair"?"原身高 · 60 Hz · 6 帧初筛":page==="play"?"16 种序列 · 3 种衔接":"公司衔接 · "+num(F.total)+" 次输入 · "+Object.keys(F.sites).length+" 个站位");
+ render();
+}
+$("copy").onclick=async()=>{
+ const dest=$("paste");
+ try{await navigator.clipboard.writeText(dest.textContent);text("copyState","命令已复制。")}
+ catch{
+  const range=document.createRange();
+  range.selectNodeContents(dest);
+  const sel=window.getSelection();
+  sel.removeAllRanges();sel.addRange(range);
+  text("copyState","已选中命令，按 Ctrl + C 复制。");
+ }
+};
+$("showField").onclick=()=>{
+ const r=current();
+ $("move").value=r.action==="frontflip"?"front":"jump";
+ listMasks(r.mask);
+ navigate("terrain");
+};
+text("version","REF02 / "+D.version);
+opt("body",Object.entries(D.bodies),"woman");
+opt("mode",Object.entries(D.modes),"company");
+opt("size",D.sizes.map(n=>[n,n?n+" cm":"原身高"]),0);
+opt("hz",D.hz.map(n=>[n,n+" Hz"]),60);
+opt("site",Object.entries(F.sites).map(([k,v])=>[k,k+" · "+v]),10);
+opt("move",Object.keys(F.exercise).map(k=>[k,F.commands[k]+" · "+F.bindings[k]]),"front");
+opt("action",Object.entries(D.options),"frontflip");
+listRecipes();listMasks();initMatrix();choose(...examples.mixed);navigate("pair");
+$("reverse").onclick=()=>choose(val("to"),val("from"));
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.page));
+document.querySelectorAll("[data-example]").forEach(b=>b.onclick=()=>choose(...examples[b.dataset.example]));
+for(const el of document.querySelectorAll("select")){
+ el.onchange=()=>{
+  if(el.id==="action")listRecipes();
+  if(el.id==="move")listMasks();
+  render();
+ };
+}
+</script>
+</body>
+</html>

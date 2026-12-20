@@ -83,7 +83,7 @@ def evidence(r):
     return text
 
 
-def validate_observation(r):
+def validate_observation(r, *, cell_sources=None):
     """Reject partial timing evidence and empty motion outcomes independently of Godot."""
     key = (r["body"], r["cm"], r["station"], r["move"], r["variant"], r["hz"])
     require(r["result"] in LABEL and (r["settled"] or r["result"] == "grip"), f"异常结束 {key}")
@@ -92,7 +92,10 @@ def validate_observation(r):
     expected = {}
     if r["variant"] != "company":
         family, value = r["variant"].split("=", 1)
-        if r["variant"] != "turn=company":
+        if family == "cells":
+            require(cell_sources and r.get("mix", {}).get("configured") == cell_sources,
+                    f"子动作来源与登记不符 {key}")
+        elif r["variant"] != "turn=company":
             expected[family] = value
         if family == "turn":
             expected["direction"] = "free"
@@ -502,6 +505,7 @@ class Survey:
         lengths = [len(s[k]) for k in ("open", "confined", "angles", "ledges")]
         cases, frames, minimum, turn, phases = self.skin()
         nearby = sum(ep.startswith("near") for ep in self.episodes) * len(BODIES)
+        mixed = sum(ep.startswith("mix") for ep in self.episodes) * len(BODIES)
         n = self.per_cell
         q = self.checked
         full = q["all"] + q["angles"]
@@ -528,7 +532,8 @@ class Survey:
             f"- F4 备选搭配中，侧翻完成 {share(self.side_choices)}，"
             f"跳接翻完成 {share(self.air_choices)}。这两组都要求头部翻过骨盆且动作正常结束。",
             "- 折返备选 turn=local 同时启用了自由朝向。比较两种折返时可加 `-TerrainSet variants -Setting turn`，让两组都用自由朝向。",
-            "- 另测 F 和跳接 F。矮台、高沿有可用目标。空地和过高的墙保留为对照。", "",
+            "- 另测 F 和跳接 F。矮台、高沿有可用目标。空地和过高的墙保留为对照。",
+            f"- [子动作装配](子动作实测.md)另表统计。下方蒙皮复核含 {mixed} 条装配路线，未重复计入上面的操作次数。", "",
             "**怎么看数字**　每格是按这组输入做完动作的次数。侧翻缩短或回到原点也算完成。"
             "冲刺输入先持续半秒。撞墙后已经停住的试次，按实际做出的动作统计，单列在助跑栏。"
             "这里的次数只适用于固定站位，不能换算成任意地图的成功概率。", "",

@@ -49,7 +49,10 @@ def reference_rows(folder, trials):
     for hz in sorted({r["hz"] for r in trials.values()}):
         if hz not in (30, 60, 120):
             raise ValueError(f"未知物理频率 {hz}")
-        for group in ("all", "angles", "variants", "rim"):
+        groups = ["all", "angles", "variants", "rim"]
+        if any(key[3].startswith("cells=") for key in wanted):
+            groups.append("cells")
+        for group in groups:
             path = folder / f"mountain-{group}-{hz}.jsonl"
             if not path.is_file():
                 continue
@@ -85,7 +88,7 @@ def changes(before, after, include_new=True):
         a, b = before.get(field, MISSING), after.get(field, MISSING)
         if field in before and field in after and a == b:
             continue
-        if field in ("events", "request") and isinstance(a, dict) and isinstance(b, dict):
+        if field in ("events", "request", "mix", "plan") and isinstance(a, dict) and isinstance(b, dict):
             for part, value in changes(a, b, include_new or field == "events").items():
                 diff[field + "." + part] = value
         else:
@@ -98,22 +101,27 @@ def first_difference(diff):
     for k in BEFORE:
         if k in diff:
             return "触发前", k, None
-    for k in ("request.clip", "request.origin_m", "request.facing_degrees", "request.speed_mps", "request.side", "clip"):
+    for k in ("mix.configured", "mix.plan.requested", "mix.plan.parts", "mix.plan.carrier",
+              "request.clip", "request.origin_m", "request.facing_degrees", "request.speed_mps", "request.side", "clip"):
         if k in diff:
             return "选片", k, None
     timeline = []
     for k, pair in diff.items():
         if k.startswith("events."):
             timeline.extend((tick, k) for tick in pair if isinstance(tick, int))
-    if "sequence" in diff:
-        a, b = diff["sequence"]
+    # A donor can change or disappear while the driver animation and
+    # final mechanical outcome remain identical. Date that difference too.
+    for key in ("sequence", "mix.observed"):
+        if key not in diff:
+            continue
+        a, b = diff[key]
         if isinstance(a, list) and isinstance(b, list):
             offset = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
-            timeline.extend((steps[offset][0], "sequence") for steps in (a, b) if offset < len(steps))
+            timeline.extend((steps[offset][0], key) for steps in (a, b) if offset < len(steps))
     if timeline:
         frame, field = min(timeline)
         return "逐帧", field, frame
-    for k in SUMMARY:
+    for k in ("mix.plan.fallback", "mix.status", "mix.missing", *SUMMARY):
         if k in diff:
             return "出口", k, None
     return "观测", min(diff), None
@@ -147,7 +155,7 @@ def run(files, baseline=False, limit=6, output=None):
                 continue
             changed += 1
             fields.update(diff.keys())
-            timing += int(any(k.startswith("events.") or k in ("clip", "sequence", "seen", "time",
+            timing += int(any(k.startswith("events.") or k in ("clip", "sequence", "mix.observed", "seen", "time",
                               "command_ticks", "observed_ticks") for k in diff))
             landing += int(any(k in diff for k in ("horizontal_m", "rise_m", "end_m")))
             stage, first, frame = first_difference(diff)

@@ -92,6 +92,21 @@ class Comparison(unittest.TestCase):
             self.assertEqual(main(args), 2)
             self.assertEqual(output.read_bytes(), report)
 
+    def test_assembly_is_visible_when_carrier_and_outcome_are_identical(self):
+        track = [[0, "R043/takeoff"], [13, "R061/turn_front"], [51, "R043/land"]]
+        before = dict(ROW, variant="cells=2", clip="ref_043", result="done",
+                      mix=dict(status="played", plan={"carrier": ["ref_043"]}, observed=track))
+        self.sample("mountain-cells-60.jsonl", before)
+        after = dict(before, mix=dict(before["mix"], observed=[track[0], [13, "R043/turn_front"], track[2]],
+                                      status="fallback"))
+        output = StringIO()
+        with redirect_stdout(StringIO()):
+            self.assertEqual(run([(self.folder, self.sample("trial", after))], output=output), 1)
+        diff = json.loads(output.getvalue())
+        self.assertEqual((diff["stage"], diff["field"], diff["frame"]), ("逐帧", "mix.observed", 13))
+        after["mix"]["plan"] = {"carrier": ["ref_061"]}
+        self.assertEqual(first_difference(changes(before, after)), ("选片", "mix.plan.carrier", None))
+
     def test_detailed_report(self):
         output = StringIO()
         with redirect_stdout(StringIO()):
