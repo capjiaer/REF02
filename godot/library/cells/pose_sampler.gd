@@ -6,6 +6,7 @@ var _rig:Skeleton3D
 var _animation:Animation
 var _rotation:=PackedInt32Array()
 var _bones:=PackedInt32Array()
+var _stance:=PackedByteArray()
 var _pelvis:=-1
 var _position:=-1
 
@@ -18,6 +19,7 @@ func bind(player:AnimationPlayer,take:StringName) -> bool:
     _position=-1
     _rotation.clear()
     _bones.clear()
+    _stance.clear()
     for track in _animation.get_track_count():
         var path:=_animation.track_get_path(track)
         if path.get_subname_count()!=1:continue
@@ -30,13 +32,18 @@ func bind(player:AnimationPlayer,take:StringName) -> bool:
             Animation.TYPE_ROTATION_3D:
                 _rotation.append(track)
                 _bones.append(idx)
+                var joint:=String(path.get_subname(0)).get_slice("_",0)
+                _stance.append(int(idx==_pelvis or joint in ["thigh","calf","foot","ball"]))
             _:return false
     return _position>=0 and _pelvis in _bones
 
-func sample(part:Dictionary,frame:float,weight:=1.) -> void:
+func sample(part:Dictionary,frame:float,weight:=1.,stance:=false) -> void:
     if weight<=0.:return
     var at:=clampf(frame,part.first,part.limit-1)/HZ
     for slot in _rotation.size():
+        # Feet can prepare for impact in flight. Pulling the hands into
+        # an early compression pose can instead drive fingers into a slope.
+        if stance and not _stance[slot]:continue
         var bone:=_bones[slot]
         var q:=_animation.rotation_track_interpolate(_rotation[slot],at).normalized()
         if weight<1.:

@@ -5,6 +5,7 @@ const Sampler=preload("res://library/cells/pose_sampler.gd")
 const Grade=preload("res://library/links/grade.gd")
 const Parts=preload("res://library/cells/part_library.gd")
 const BLEND_SECONDS:=.145
+const ARRIVAL_SECONDS:=.125
 var queue:Array=[]
 var decision:Dictionary={}
 var current:Dictionary={}
@@ -197,4 +198,25 @@ func apply(a,dt:float):
         _bank[part.clip].align(_touch,smoothstep(part.limit-12.,part.limit,frame))
     current={"id":part.id,"cell":part.cell,"clip":part.clip,"source_frame":donor,
         "weight":1.,"bridge":a._bridge.busy(),"carrier":base.clip,"carrier_frame":frame}
+    # A confirmed landing needs its stance at contact. Finish matching
+    # in the descending part of the current flight, while the feet are
+    # still free, instead of pulling a planted foot across the ground.
+    if part.cell=="flight" and a.velocity.y<0. and not a.air_link.active:
+        var arrival:Dictionary=queue[-1].part
+        var ahead:=_approach(a)
+        if ahead>0.:
+            _bank[arrival.clip].sample(arrival,arrival.first,ahead,true)
+            current.arrival=arrival.id
+            current.arrival_weight=ahead
     _age+=dt
+
+func _approach(a) -> float:
+    var t:=ARRIVAL_SECONDS
+    var g:float=a.jump_gravity()
+    var v:float=-a.velocity.y
+    var reach:float=v*t+.5*g*t*t
+    var hit:Dictionary=a.perception.ground(a.global_position,.015,reach+.02,Grade.MIN_UP)
+    if hit.is_empty() or not a.GroundPatch.safe_surface(hit.collider):return 0.
+    var drop:float=maxf(0.,a.global_position.y-hit.position.y)
+    var remaining:float=(sqrt(v*v+2.*g*drop)-v)/g
+    return 1.-smoothstep(0.,t,remaining)

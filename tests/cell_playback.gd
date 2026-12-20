@@ -47,6 +47,7 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
     var previous_tick:=-1
     var intervals:=[]
     var loaded:={"push":[],"land":[]}
+    var arrival_weight:=0.
     var gaps:={"push":0.,"land":0.}
     var planned:=[]
     var fallback:=""
@@ -81,6 +82,9 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
             gaps[phase]=maxf(gaps[phase],1000.*minf(now.gap.x,now.gap.y))
         var q:Dictionary=a.assembly.current
         if not q.is_empty():
+            if q.has("arrival"):
+                expect(q.cell=="flight" and q.arrival==expected[2] and not a.is_on_floor(),"提前对齐了错误的落地片段")
+                arrival_weight=maxf(arrival_weight,q.arrival_weight)
             var prior:float=high.get(q.id,0.)
             high[q.id]=maxf(prior,q.weight)
             # Verify the actual local forearm rotation of a substituted
@@ -128,6 +132,8 @@ func _combo(action:String,owner:int,mask:int) -> Dictionary:
     var row:=probe.summary()
     row.loaded=loaded
     row.gap_mm=gaps
+    row.arrival_weight=arrival_weight
+    expect((arrival_weight>0.)==(action=="jump" and not changes.is_empty()),"触地前未准备落地姿势 "+str(actual))
     row.merge({"stamp":stamp,"mode":mode,"spans":intervals,"seams":seams,"substituted":bindings.keys(),"confirmed":confirmed.keys(),"profile":id,"cm":cm,"hz":hz,"site":site,"action":action,"owner":owner,"mask":mask,
         "parts":planned,"actual":actual,"weights":high,"fallback":fallback,"inverted":turned,"first_air":first_air,
         "peak_m":peak,"end_m":(a.global_position-origin).slide(Vector3.UP).length(),"recovered":settled>0})

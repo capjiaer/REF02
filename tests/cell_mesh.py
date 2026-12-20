@@ -47,6 +47,8 @@ def verify():
             previous = [None, None]
             motion = []
             seam_motion = []
+            windows = {phase: set(indices) for phase, indices in info["loaded"].items()}
+            on_floor = {phase: [] for phase in windows}
 
             def sample(i, xyz):
                 for j, ids in enumerate(masks):
@@ -62,6 +64,9 @@ def verify():
                     step = np.linalg.norm((foot[low] - prior[low])[:, [0, 2]], axis=1)
                     value = round(float(np.median(step)) * 1000, 3)
                     motion.append(value)
+                    for phase, marks in windows.items():
+                        if i in marks and i - 1 in marks:
+                            on_floor[phase].append(value)
                     if min(abs(i - t) for t in cut) <= 12:
                         seam_motion.append(value)
 
@@ -73,6 +78,7 @@ def verify():
                 assert ids and ids == sorted(set(ids)) and 0 <= ids[0] <= ids[-1] < len(frames)
                 pressure[phase + "_mm"] = round(float(ground[ids].max()), 3)
                 pressure[phase + "_frames"] = len(ids)
+                pressure[phase + "_step_mm"] = max(on_floor[phase], default=None)
             result.append(dict(profile=body, mode=key[0], action=key[1], cm=key[2], mask=key[3],
                                stamp=row["stamp"], minimum=worst,
                                turn=rotation, frames=len(frames), close_pairs=len(motion),
@@ -84,7 +90,8 @@ def verify():
     target = DIRECTORY / "cell_skin.json"
     target.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf8")
     bad = [r for r in result if r["minimum"][0] < -3 or r["turn"][0] > 50
-           or r["push_mm"] > 24 or r["land_mm"] > 24]
+           or r["push_mm"] > 24 or r["land_mm"] > 24
+           or (r["action"] == "jump" and r["land_step_mm"] is not None and r["land_step_mm"] > 25)]
     if bad:
         raise AssertionError((len(bad), bad[:3]))
     print("PART_SKIN_OK", len(result), sum(r["frames"] for r in result), flush=True)
