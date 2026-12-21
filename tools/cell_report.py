@@ -237,7 +237,7 @@ def document(data, trials, skins, hills, field):
         "[三栏对照](预览/子动作对照.mp4) · [离线查询](子动作查询.html) · [操作与约束](标准动作单元.md) · [全部接口和测量值](子动作库.json) · [山地对照](山地实测.md)", "",
         f"Godot {data['engine']['engine']}，地形与控制器版本 `{data['stamp']['suite'][:12]}`，"
         f"子动作测量版本 `{data['stamp']['measure'][:12]}`。", "",
-        "在公司庭院站定。F4 打开第 5 页，保留公司团身起跳和落地，只把「向前翻转」换成「剪式 R061」。"
+        "在公司庭院站定，按 F4，选择「公司全套」后按 5。保留团身起跳和落地，只把「向前翻转」换成「剪式 R061」。"
         "用 V 对比单段和完整动作，Enter 应用，再按 Q。F1 可看当前来源，K 可记录问题。", "",
         "![团身起跳、剪式翻转、团身落地](预览/子动作装配.png)", "",
         "## 从规则到实际动作", "",
@@ -266,7 +266,7 @@ def document(data, trials, skins, hills, field):
         "允许按剩余腾空时间匹配跳跃姿势，前翻末段提前对齐落地姿势。两种测量结果分别保留。", "",
         "## 两处场地实播", "",
         f"原地跳和站定前翻各有 8 种实际序列，包含各自两种整套基线。"
-        f"从两端预设分别搭出同一序列。3 种身体 × 原身高与 5 档指定身高 × 2 处场地 × 3 种衔接 × 3 档频率，共 "
+        f"16 种序列 × 2 套起始预设 × 3 种身体 × 6 种身高（含原身高）× 2 处场地 × 3 种衔接 × 3 档频率，共 "
         f"**{len(trials):,} 次**，记录 {sum(len(r['seams']) for r in trials):,} 条实际相邻接缝。"
         f"其中 {sum(len(r['confirmed']) for r in trials):,} 个与轨迹来源不同的区间，"
         "在实际骨架上确认过上臂或前臂旋转与目标一致，且与底片有可测差异。", "",
@@ -316,9 +316,27 @@ def document(data, trials, skins, hills, field):
           [[NAMES[t["action"]], " → ".join(p.split("/")[0] for p in t["parts"]),
             value(t["push_step_mm"]), value(t["land_step_mm"]), f"{t['land_samples']} / {t['meshes']}"]
            for t in data["recipes"]])
+    def actor(s):
+        size = f"{s['cm']} 厘米" if s["cm"] else "原身高"
+        return f"{size}{BODIES[s['profile']]}，{MODES[s['mode']]}，{NAMES[s['action']]}编号 {s['mask']}"
+
+    front = [s for s in skins if s["action"] == "frontflip" and s["push_step_mm"] is not None]
+    worst = max(front, key=lambda s: (s["push_step_mm"], s["mask"] in (0, 7)))
+    no_step = [s for s in skins if s["land_step_mm"] is None]
+    lines += [
+        f"可以先回看垫步位移最大的一组，{actor(worst)}。蹬地窗口内，连续近地顶点的单步水平移动中位数最高 "
+        f"{worst['push_step_mm']:.2f} 毫米。可以在 F4 选对应整套来源，按 P 半速观察前后脚换重。", "",
+    ]
+    if no_step:
+        witness = no_step[0]
+        lines += [
+            f"有 {len(no_step)} 段缺少可比的连续近地顶点。其中一例使用 {actor(witness)}，"
+            f"落地窗口共 {witness['land_frames']} 帧，最大支撑间隙 {witness['land_mm']:.2f} 毫米。"
+            "这些帧可以检查离地高度，水平移动项保留为空。", "",
+        ]
     lines += [
         "## 地形与接续输入", "",
-        f"此表固定公司衔接，共 {len(field.sites)} 个站位、{len(field.trials):,} 次真实按键，含上坡、下坡、横坡、起伏路、贴墙、"
+        f"固定公司衔接，在 {len(field.sites)} 个站位向游戏控制器回放 {len(field.trials):,} 组按键输入，含上坡、下坡、横坡、起伏路、贴墙、"
         "正对墙、内外角及台沿。下表按所选区间是否出现统计。前翻接滚翻和跳接前翻还要单看后续输入的结果。", "",
         f"在 {len(field.spec['open'])} 处开阔地，{field.open_done:,} / {sum(field.open.values()):,} 次播到所选片源并完成。"
         f"合并受限站位后，{field.counts['played']:,} 次播到所选段，{field.counts['fallback']:,} 次回到原片，"
