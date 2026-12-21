@@ -175,7 +175,8 @@ header{gap:3px 9px}nav{gap:20px;padding-top:7px}.bar{margin:13px 0}.line{gap:7px
 <div class="rule"></div>
 <p class="note">在仓库根目录用 PowerShell 复测</p>
 <pre id="paste"></pre>
-<div class="copybar"><button id="copy" class="primary">复制命令</button><span id="copyState" class="note" role="status"></span></div>
+<div class="copybar"><button id="copy" class="primary">复制命令</button><a id="reference" target="_blank" rel="noopener">同条件看公司全套 ↗</a>
+<span id="copyState" class="note" role="status"></span></div>
 </div>
 <div class="box" aria-live="polite">
 <h2>这一次发生了什么</h2>
@@ -390,13 +391,15 @@ function showField(){
  const move=val("move"),mask=+val("mask"),body=val("body"),size=val("size"),hz=val("hz"),site=val("site");
  const action=F.exercise[move][0];
  const rec=D.recipes.find(r=>r.action===action&&r.mask===mask);
- text("requested",sequence(rec.parts));
+ text("requested","起始组合　"+sequence(rec.parts));
  text("fieldNote",move==="air_q"?"只替换普通跳的落地段。中途按 Q 接入前翻，空中段以实际记录为准。":
     move==="front_roll"?"只替换前翻的翻转段，随后排队接 V。后续按键单独判断。":"公司全套起步，按选择更换片段。地形受限时可能保留原动作。");
  text("paste",".\\tools\\motion.ps1 test-mountain -TerrainSet cells -Body "+body+" -Cm "+size+" -Rate "+hz+
     " -Station "+site+" -Action "+move+" -CellMask "+mask);
  text("copyState","");
  const data=F.trial[[move,mask,body,size,hz,site].join("|")];
+ $("reference").hidden=!data;
+ if(data)$("reference").href="山地动作查询.html#"+new URLSearchParams({match:move,site,body,cm:size,hz,mask,v:D.version});
  if(!data){
   tone("outcome","这条记录尚未生成","warn");
   for(const k of ["trace","reason","physical","tally","clocks","press"])text(k,"");
@@ -471,6 +474,20 @@ opt("site",Object.entries(F.sites).map(([k,v])=>[k,k+" · "+v]),10);
 opt("move",Object.keys(F.exercise).map(k=>[k,F.commands[k]+" · "+F.bindings[k]]),"front");
 opt("action",Object.entries(D.options),"frontflip");
 listRecipes();listMasks();initMatrix();choose(...examples.mixed);navigate("pair");
+// Only local, measured rows may be opened by a link from the main table.
+const incoming=new URLSearchParams(location.hash.slice(1));
+if(incoming.has("match")){
+ const move=incoming.get("match"),mask=incoming.get("mask");
+ const fields={body:"body",size:"cm",hz:"hz",site:"site"};
+ const parts=[move,mask,...Object.values(fields).map(k=>incoming.get(k))];
+ if(incoming.get("v")===D.version && parts.every(v=>v&&!v.includes("|")) &&
+    Object.hasOwn(F.trial,parts.join("|"))){
+  for(const [id,k] of Object.entries(fields))$(id).value=incoming.get(k);
+  $("move").value=move;
+  listMasks(mask);
+  navigate("terrain");
+ }else text("modeSummary","对照版本或样本不匹配，已显示默认数据");
+}
 $("reverse").onclick=()=>choose(val("to"),val("from"));
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.page));
 document.querySelectorAll("[data-example]").forEach(b=>b.onclick=()=>choose(...examples[b.dataset.example]));

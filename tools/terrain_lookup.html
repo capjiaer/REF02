@@ -93,6 +93,7 @@ dt{color:var(--sub)}dd{margin:0;text-align:right}
 #samples{width:100%;margin:9px 0 10px;font-size:13px;padding-right:0}
 #individual{background:#101b21;border-radius:7px;padding:10px 12px;font-size:13px}
 #individual strong{color:var(--fg)}
+.cell-link{display:inline-block;font-size:13px;color:var(--accent);margin-top:7px;text-decoration:underline;text-underline-offset:3px}
 #individual p+p{margin-top:5px}
 #individual .sub{overflow-wrap:anywhere}
 .clock-data{color:var(--sub);font-size:12px;border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
@@ -324,6 +325,31 @@ nav button{padding:0 7px}
 "use strict";
 const $ = id => document.getElementById(id);
 const {index: db, cells} = JSON.parse($("source").textContent);
+// Accept only cases present in this version. Never turn URL text into
+// a command. A replay command is always built from the selected sample.
+const incoming = new URLSearchParams(location.hash.slice(1));
+function linkedTrial() {
+    const move = incoming.get("match"), lane = incoming.get("site");
+    if (!move || incoming.get("v") !== db.version || !Object.hasOwn(db.cell_masks, move)) return null;
+    const profileIndex = db.profiles.findIndex(([who, height, fps]) => who === incoming.get("body") &&
+        String(height) === incoming.get("cm") && String(fps) === incoming.get("hz"));
+    if (profileIndex < 0 || !db.cell_masks[move].map(String).includes(incoming.get("mask"))) return null;
+    const area = Object.keys(db.areas).find(key => db.areas[key].map(String).includes(lane));
+    if (lane === "32" ? !db.rim?.[move] : !area || !cells["company/" + move + "/" + lane]) return null;
+    return {move, lane, area, profileIndex};
+}
+const linked = linkedTrial();
+function addCellLink(target, move, lane, body, height, hz) {
+    const list = db.cell_masks[move];
+    if (!list?.length) return;
+    const prior = Number(incoming.get("mask"));
+    const mask = linked?.move === move && list.includes(prior) ? prior : list.includes(2) ? 2 : list[0];
+    const params = new URLSearchParams({match:move, site:lane, body, cm:height, hz, mask, v:db.version});
+    const jump = el(target, "a", "同条件查看子动作 · 编号 " + mask + " ↗", "cell-link");
+    jump.href = "子动作查询.html#" + params;
+    jump.target = "_blank";
+    jump.rel = "noopener";
+}
 const numbers = new Intl.NumberFormat("zh-CN");
 const fmt = n => numbers.format(n);
 const cm = h => h ? h + " cm" : "原身高";
@@ -615,6 +641,7 @@ function renderSample() {
         }
     }
     const alt = choice !== "company";
+    if (!alt) addCellLink(box, current.move, current.lane, body, height, hz);
     const trace = current.move === "leap_q" || current.move === "air_q";
     $("command").value = ".\\tools\\motion.ps1 test-mountain" + (alt ? " -TerrainSet variants" : "") +
         (choice === "turn=local" ? " -Setting turn" : "") +
@@ -686,7 +713,23 @@ option("height", "*", "全部身高");
 for (const h of db.cm) option("height", h, cm(h));
 option("hz", "*", "全部频率");
 for (const hz of db.hz) option("hz", hz, hz + " Hz");
+if (linked) {
+    const [actor, height, hz] = db.profiles[linked.profileIndex];
+    $("body").value = actor;
+    $("height").value = height;
+    $("hz").value = hz;
+    if (linked.lane !== "32") {
+        area = linked.area;
+        focusMove = linked.move;
+        focusLane = linked.lane;
+        profile = linked.profileIndex;
+    }
+} else if (incoming.has("match")) {
+    $("version").textContent += " · 对照版本或样本不匹配，已显示默认数据";
+}
 redraw();
+if (linked && linked.lane !== "32" && matchMedia("(max-width:940px)").matches)
+    $("details").scrollIntoView({block:"start"});
 // The finite platform uses all foot vertices at 120 Hz. Do not count
 // these separate episodes as additional fixed-station input attempts.
 if (db.ledge) {
@@ -750,6 +793,7 @@ if (db.ledge) {
             if (info.reason) el(sample, "p", info.reason);
             for (const line of info.info) el(sample, "p", line);
             if (info.clip) el(sample, "p", info.clip, "sub");
+            addCellLink(sample, move, 32, body, h, hz);
             $("rim-command").value = ".\\tools\\motion.ps1 test-mountain -TerrainSet rim -Body " + body +
                 " -Cm " + h + " -Rate " + hz + " -Action " + move +
                 (["leap_q", "air_q"].includes(move) ? " -TraceArc" : "");
@@ -789,7 +833,11 @@ if (db.ledge) {
         displayRim(!!db.rim && location.hash === "#rim-actions");
         box.showModal();
     };
-    if (["#rim", "#rim-actions"].includes(location.hash)) $("rim-open").click();
+    if (linked?.lane === "32") {
+        $("rim-open").click();
+        action.value = linked.move;
+        displayRim(true);
+    } else if (["#rim", "#rim-actions"].includes(location.hash)) $("rim-open").click();
 }
 </script>
 </body>

@@ -358,6 +358,7 @@ class Survey:
             "options": s["options"], "events": list(self.events), "pass": PASS, "label": LABEL,
             "reach": REACH, "attempts": sum(self.checked.values()), "ledge": self.ledge(),
             "rim": self.rim, "version": self.suite_id[:12],
+            "cell_masks": {move: value[2] for move, value in s.get("compositions", {}).items()},
         }
         lines = []
         for key, cell in sorted(self.samples.items()):
@@ -577,11 +578,12 @@ class Survey:
             f"独立样本覆盖 {len(self.names)} 种输入，其中含未能起动的实测。另抽查公司剪式前翻、本地后翻、跑酷 144 侧翻和自动选片。"
             f"其中 {nearby:,} 段在偏离原起点、朝向也变化的墙边和内角复测。"
             "服饰、角、翼和其他次要部件不参与本次检测。", "",
-            "站稳后取左右脚间隙中较大的值。迈步、半蹲和单翻支撑阶段取较小的值，"
+            "站稳后取左右脚间隙中较大的值。迈步、半蹲、起跳和落地支撑阶段取较小的值，"
             "容许摆动脚抬起。先逐帧算间隙，再取最坏一帧。"
             "跑步腾空、空翻腾空和匍匐不按站姿判断。", "",
             "单翻用片段的离地和触地标记，两端各留 25 毫秒给脚尖离地和首次接触。"
-            "助跑可能正好在换步，只查落地。连翻和跳接空翻不套用单次起落标记。", "",
+            "助跑可能正好在换步，只查落地。连翻和跳接空翻不套用单次起落标记。"
+            "装配样本中的原地跳和跳接前翻另取控制器确认着地的蹬地和缓冲帧，纳入下方独立网格统计。", "",
         ))
         ledge = self.ledge()
         if ledge:
@@ -594,7 +596,7 @@ class Survey:
                 "在[查询表](山地动作查询.html#rim)打开「台沿落脚」可对照各身高。"
                 "其他频率、窄台与转身下落见[身高实测](身高实测.md#站在台沿)。", "",
             ))
-        labels = dict(standing="站立双脚", support="步行与半蹲", push="单翻起跳前", land="单翻落地后")
+        labels = dict(standing="站立双脚", support="步行与半蹲", push="蹬地支撑", land="落地支撑")
         table(out, ["独立网格复核", "采样帧", "最大间隙 mm", "上限 mm"],
               [[labels[k], f"{count:,}", f"{gap:.2f}", 15 if k == "standing" else 24]
                for k, (count, gap) in phases.items()])
@@ -697,7 +699,8 @@ class Survey:
             "python tools/terrain_report.py --require-rim --check",
             "```", "",
             "生成的[离线查询表](山地动作查询.html)可以直接在本机打开。点击结果格选择身体、身高与频率，"
-            "可复制复测命令。选 F4 单项时，同一格也会显示公司全套的对照。", "",
+            "可复制复测命令。选 F4 单项时，同一格也会显示公司全套的对照。"
+            "在公司全套的前翻、原地跳、前翻接滚翻和跳接前翻样本中，可打开[同条件子动作记录](子动作查询.html)。", "",
             "用 `-Seed` 在原起点附近复测。相同种子能复现位置和角度。"
             "例如 87231 让角色斜背向山地 L 形角，测试起跳时能否同时识别两面墙。"
             "偏移样本另存，不混进固定站位的完成次数。", "",
